@@ -12,6 +12,20 @@ const timerSermon = fixtureJson("timer-sermon.json");
 const DEFAULT_SERMON_FONTS = fontList(EXPECTED.FONTS[0].sermon);
 const DEFAULT_READING_FONTS = fontList(EXPECTED.FONTS[0].reading);
 
+// Browsers re-serialize some family names in computed values (Chromium turns BlinkMacSystemFont into
+// "system-ui"), so expected stacks are compared with what the browser computes for them on a probe element.
+const computedStack = async (page, stack) =>
+  fontList(
+    await page.evaluate((value) => {
+      const probe = document.createElement("span");
+      probe.style.fontFamily = value;
+      document.body.append(probe);
+      const computed = getComputedStyle(probe).fontFamily;
+      probe.remove();
+      return computed;
+    }, stack)
+  );
+
 async function hold(page) {
   await page.keyboard.press("t");
   await page.clock.runFor(300);
@@ -31,11 +45,15 @@ test.describe("dark theme oracle", () => {
     await expect(html(page)).toHaveAttribute("data-theme", "dark");
     await expect(page.locator("body")).toHaveCSS("background-color", "rgb(14, 15, 17)");
     await expect(page.locator("body")).toHaveCSS("color", "rgb(242, 240, 234)");
-    expect(fontList(await page.locator("body").evaluate((el) => getComputedStyle(el).fontFamily))).toEqual(DEFAULT_SERMON_FONTS);
+    expect(fontList(await page.locator("body").evaluate((el) => getComputedStyle(el).fontFamily))).toEqual(
+      await computedStack(page, EXPECTED.FONTS[0].sermon)
+    );
     expect(DEFAULT_SERMON_FONTS).toEqual(["-apple-system", "BlinkMacSystemFont", "SF Pro Display", "Segoe UI", "Inter", "Roboto", "sans-serif"]);
 
     await expect(one("#stage .capa h1.titulo")).toHaveCSS("font-weight", "700");
-    expect(fontList(await one("#stage .capa h1.titulo").evaluate((el) => getComputedStyle(el).fontFamily))).toEqual(DEFAULT_SERMON_FONTS);
+    expect(fontList(await one("#stage .capa h1.titulo").evaluate((el) => getComputedStyle(el).fontFamily))).toEqual(
+      await computedStack(page, EXPECTED.FONTS[0].sermon)
+    );
     await expect(one("#stage .capa .rotulo")).toHaveCSS("color", "rgb(227, 179, 91)");
     await expect(one("#stage .capa .dica")).toHaveCSS("color", "rgb(85, 85, 79)");
     await expect(one("#stage .capa kbd")).toHaveCSS("border-top-color", "rgb(58, 59, 64)");
@@ -278,7 +296,7 @@ test("[N-8.1][N-8.2] the font group: five radios, exact labels, each label set i
     await expect(radio(page, f.label)).toBeAttached();
     const label = page.locator("#fontGroup label").filter({ hasText: f.label });
     await expect(label).toHaveCount(1);
-    expect(fontList(await label.evaluate((el) => getComputedStyle(el).fontFamily)), f.id).toEqual(fontList(f.sermon));
+    expect(fontList(await label.evaluate((el) => getComputedStyle(el).fontFamily)), f.id).toEqual(await computedStack(page, f.sermon));
   }
   await expect(radio(page, "Padrão (sistema + Iowan)")).toBeChecked();
 
@@ -339,7 +357,7 @@ test("[N-8.1] every font choice applies its own stack on the presenter", async (
     await page.reload();
     await expect(html(page)).toHaveAttribute("data-font", f.id);
     const used = await page.locator("#stage .capa h1.titulo").evaluate((el) => getComputedStyle(el).fontFamily);
-    expect(fontList(used), f.id).toEqual(fontList(f.sermon));
+    expect(fontList(used), f.id).toEqual(await computedStack(page, f.sermon));
   }
 });
 

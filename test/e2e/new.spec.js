@@ -9,7 +9,7 @@ test("[N-9.7][N-9.8] Novo sermão: an empty title shows the error; a title opens
   await expect(page.locator("#newHeading")).toHaveText("Novo sermão");
   await expect(page.locator("#view-new").getByText("Comece pelo título. Depois você poderá adicionar os slides no editor.", { exact: true })).toBeVisible();
   await expect(page.locator("#newSermonForm")).toHaveAttribute("novalidate", "");
-  await expect(page.getByLabel("Título do sermão", { exact: true })).toHaveAttribute("id", "newTitle");
+  await expect(page.locator("#view-new").getByLabel("Título do sermão", { exact: true })).toHaveAttribute("id", "newTitle");
   await expect(page.locator("#newTitle")).toHaveAttribute("maxlength", "300");
   await expect(page.locator("#btnCreateSermon")).toHaveText("Criar sermão");
   await expect(page.locator("#btnCreateSermon")).toHaveAttribute("type", "submit");

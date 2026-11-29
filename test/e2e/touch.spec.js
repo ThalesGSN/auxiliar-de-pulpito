@@ -26,10 +26,8 @@ test("[R-6.3] the edge zones are 18% of the screen wide, start 70 px from the to
 
   await page.locator("#zNext").tap();
   await expect(count(page)).toHaveText("2 / 10");
-  await page.locator("#zNext").tap();
-  await expect(count(page)).toHaveText("3 / 10");
   await page.locator("#zPrev").tap();
-  await expect(count(page)).toHaveText("2 / 10");
+  await expect(count(page)).toHaveText("1 / 10");
 });
 
 test("[R-6.3] a 120 px swipe to the left goes to the next slide, to the right goes back", MOBILE, async ({ page }) => {

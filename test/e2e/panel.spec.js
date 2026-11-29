@@ -34,7 +34,9 @@ test("[R-7.2] placeholders: reading slide, other slides and the cover", async ({
   await toSlide(page, 1);
   await expect(page.locator("#panelTitle")).toHaveText("Oração inicial");
   await expect(page.locator("#panelBody .nada")).toHaveText("Sem detalhes para este item.");
-  await toSlide(page, 3);
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("ArrowRight");
+  await expect(count(page)).toHaveText("3 / 10");
   await expect(page.locator("#panelTitle")).toHaveText("Tiago 2.1-13");
   await expect(page.locator("#panelBody .nada")).toHaveText("Ler o texto em voz alta.");
 });
@@ -58,8 +60,13 @@ test("[R-7.3] the panel closes with the X button, Escape and the scrim", async (
 
   await page.keyboard.press("d");
   await expect.poll(() => scrimActive(page)).toBe(true);
-  const panelBox = await page.locator("#panel").boundingBox();
-  await page.mouse.click(panelBox.x / 2, 450);
+  let panelX = 0;
+  await expect(async () => {
+    const box = await page.locator("#panel").boundingBox(); // the panel slides in (transition: transform .3s)
+    expect(Math.abs(box.x + box.width - page.viewportSize().width)).toBeLessThanOrEqual(1);
+    panelX = box.x;
+  }).toPass();
+  await page.mouse.click(panelX / 2, 450);
   await expect(body(page)).not.toHaveClass(/panel-open/);
   await expect(count(page), "clicking the scrim must not change the slide").toHaveText("2 / 10");
   await expect.poll(() => scrimActive(page)).toBe(false);
@@ -91,14 +98,17 @@ test("[R-7.4] at 1366 px, F pins the panel: body.pinned, no scrim, no Detalhes b
   await expect(page.locator("#btnDet")).toBeHidden();
   await expect.poll(() => scrimActive(page)).toBe(false);
 
-  const panel = await page.locator("#panel").boundingBox();
-  const stage = await page.locator("#stage").boundingBox();
-  const top = await page.locator(".top").boundingBox();
   const vw = page.viewportSize().width;
-  expect(panel.width).toBeGreaterThan(200);
-  expect(Math.abs(stage.x + stage.width - (vw - panel.width))).toBeLessThanOrEqual(1);
-  expect(Math.abs(top.x + top.width - (vw - panel.width))).toBeLessThanOrEqual(1);
-  expect(Math.abs(panel.x + panel.width - vw)).toBeLessThanOrEqual(1);
+  // the stage and the panel animate (transition: right / transform .3s): wait for the geometry to settle
+  await expect(async () => {
+    const panel = await page.locator("#panel").boundingBox();
+    const stage = await page.locator("#stage").boundingBox();
+    const top = await page.locator(".top").boundingBox();
+    expect(panel.width).toBeGreaterThan(200);
+    expect(Math.abs(stage.x + stage.width - (vw - panel.width))).toBeLessThanOrEqual(1);
+    expect(Math.abs(top.x + top.width - (vw - panel.width))).toBeLessThanOrEqual(1);
+    expect(Math.abs(panel.x + panel.width - vw)).toBeLessThanOrEqual(1);
+  }).toPass();
   await expect(count(page)).toHaveText("2 / 10");
 });
 

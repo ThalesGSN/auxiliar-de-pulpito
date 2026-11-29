@@ -102,7 +102,10 @@ test(
     // (c) the removed first-person anecdote must not be present
     const anecdote = orig.slides?.[2]?.details?.[1]?.paragraphs?.[0];
     assert.equal(typeof anecdote, "string", "the original has the paragraph to compare against");
-    for (const w of windows(anecdote)) {
+    // *...* spans are titles of works (public, kept in the example as a third-person illustration): break the text there
+    const anecdoteWindows = windows(anecdote.replace(/\*[^*\n]+\*/g, "\n")).filter((w) => !w.includes("\n"));
+    assert.ok(anecdoteWindows.length > 0, "positive control: there are windows left to compare");
+    for (const w of anecdoteWindows) {
       for (const file of published) assert.ok(!file.includes(w), "the removed anecdote leaked into a published file");
     }
 

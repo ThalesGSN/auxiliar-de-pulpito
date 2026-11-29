@@ -67,20 +67,26 @@ test("[N-13.4] the Content Security Policy blocks every network request type and
     const script = document.createElement("script");
     script.src = "https://blocked.invalid/x.js";
     document.head.append(script);
-    let evalResult;
-    try {
-      evalResult = "ran:" + eval("1 + 1");
-    } catch (e) {
-      evalResult = e.name;
-    }
-    let fnResult;
-    try {
-      fnResult = "ran:" + new Function("return 2")();
-    } catch (e) {
-      fnResult = e.name;
-    }
+    // page.evaluate runs over the DevTools protocol, which is exempt from the CSP eval check:
+    // run eval and new Function from a timer callback, which is subject to it
+    const fromPage = await new Promise((resolve) => {
+      setTimeout(() => {
+        const out = {};
+        try {
+          out.evalResult = "ran:" + eval("1 + 1");
+        } catch (e) {
+          out.evalResult = e.name;
+        }
+        try {
+          out.fnResult = "ran:" + new Function("return 2")();
+        } catch (e) {
+          out.fnResult = e.name;
+        }
+        resolve(out);
+      }, 0);
+    });
     await new Promise((resolve) => setTimeout(resolve, 800));
-    return { seen, evalResult, fnResult };
+    return { seen, evalResult: fromPage.evalResult, fnResult: fromPage.fnResult };
   });
   expect(result.evalResult).toBe("EvalError");
   expect(result.fnResult).toBe("EvalError");

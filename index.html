@@ -313,7 +313,7 @@ const LIMITS = deepFreeze({
   maxMinutes: 600, maxIdLength: 64, maxIssues: 100,
   len: {
     title: 300, passage: 200, reference: 200, version: 50, label: 200, slideTitle: 300, point: 500,
-    blockLabel: 200, blockText: 10000, verseText: 5000, libraryName: 200,
+    blockLabel: 200, blockText: 10000, verseText: 100000, libraryName: 200,
   },
 });
 
@@ -629,12 +629,13 @@ function parseJson(text) {
 /** The region of `text` where the JSON object is searched: the first fenced block holding a brace, else all. */
 function searchRegion(text) {
   const fence = "```";
-  for (let from = 0; ; ) {
+  let brace = text.indexOf("{");
+  for (let from = 0; brace >= 0; ) {
     const open = text.indexOf(fence, from);
     if (open < 0) break;
     const close = text.indexOf(fence, open + 3);
     const end = close < 0 ? text.length : close;
-    const brace = text.indexOf("{", open + 3);
+    if (brace < open + 3) brace = text.indexOf("{", open + 3); // only ever moves forward: linear overall
     if (brace >= 0 && brace < end) return { start: open + 3, end };
     if (close < 0) break;
     from = close + 3;
@@ -747,13 +748,18 @@ function createValidation(input) {
     });
   }
 
+  /** After splitting and cover rules the canonical list may still be too long (unless the input list already was). */
+  function checkCanonicalCount(input, canonical, path, max) {
+    if (input.length <= max && canonical.length > max) error("too-many", path, `tem itens demais (${canonical.length}; máximo ${max}).`);
+  }
+
   function warnUnknownKeys(object, known, path) {
     for (const key of Object.keys(object)) {
       if (!known.includes(key)) warn("unknown-field", join(path, key), "desconhecido; foi ignorado.", join(path, shorten(key)));
     }
   }
 
-  return { issues, isOk: () => !failed, error, warn, wrongType, optionalString, readList, readStrings, warnUnknownKeys, report };
+  return { issues, isOk: () => !failed, error, warn, wrongType, optionalString, readList, readStrings, checkCanonicalCount, warnUnknownKeys, report };
 }
 
 function readSchemaVersion(raw, v) {
@@ -873,7 +879,9 @@ function readBlock(raw, path, v) {
 function readDetails(raw, path, v) {
   if (isAbsent(raw)) return [];
   const list = v.readList(raw, path, LIMITS.maxBlocks) || [];
-  return list.flatMap((block, k) => readBlock(block, at(path, k), v) || []);
+  const blocks = list.flatMap((block, k) => readBlock(block, at(path, k), v) || []);
+  v.checkCanonicalCount(raw, blocks, path, LIMITS.maxBlocks);
+  return blocks;
 }
 
 function readSlideType(raw, path, v) {
@@ -949,6 +957,7 @@ function readSlides(raw, referenceTitle, v) {
     v.warn("cover-added", "slides", "o primeiro slide não era a capa; uma capa foi adicionada no início.");
     kept.unshift({ type: "cover" });
   }
+  v.checkCanonicalCount(raw, kept, "slides", LIMITS.maxSlides);
   return kept;
 }
 
@@ -1097,7 +1106,7 @@ function parseVerses(raw) {
   const marker = (n) => new RegExp("(^|[\\s.;:!?”\"’)])" + n + "(?=\\s*[A-ZÀ-Úa-zà-ú“\"‘(])");
   let next = 1;
   const first = text.match(marker(next));
-  if (!first) return text ? [{ n: 1, text: cut(text, LIMITS.len.verseText) }] : [];
+  if (!first) return text ? [{ n: 1, text }] : [];
   const verses = [];
   let pos = first.index + first[1].length + String(next).length;
   for (;;) {
@@ -1111,7 +1120,7 @@ function parseVerses(raw) {
     verses.push({ n: current, text: rest.slice(0, following.index + following[1].length).trim() });
     pos += following.index + following[1].length + String(current).length;
   }
-  return verses.slice(0, LIMITS.maxVerses).map((v) => ({ n: v.n, text: cut(v.text, LIMITS.len.verseText) }));
+  return verses;
 }
 
 /** Stored verses: a list of { n, text } (or the legacy { n, t }); invalid entries are skipped. */
@@ -1138,7 +1147,7 @@ function parseVerseLines(text) {
     else if (verses.length > 0) verses[verses.length - 1].text += " " + line.trim();
     else verses.push({ n: 1, text: line.trim() });
   }
-  return verses.slice(0, LIMITS.maxVerses).map((v) => ({ n: v.n, text: cut(v.text, LIMITS.len.verseText) }));
+  return verses.slice(0, LIMITS.maxVerseNumber).map((v) => ({ n: v.n, text: cut(v.text, LIMITS.len.verseText) }));
 }
 
 const formatVerseLines = (verses) => verses.map((v) => v.n + " " + v.text).join("\n");
@@ -1401,35 +1410,49 @@ function readLibrary(storage) {
   return raw.entries.map(readLibraryEntry).filter(Boolean).sort(byDateThenName);
 }
 
+/** The entries array exactly as stored (readable or not); empty when the stored value has another shape. */
+function rawLibraryEntries(storage) {
+  const raw = readJson(storage, STORAGE_KEYS.library);
+  return isObject(raw) && raw.version === 1 && Array.isArray(raw.entries) ? raw.entries : [];
+}
+
 const writeLibrary = (storage, entries) => writeJson(storage, STORAGE_KEYS.library, { version: 1, entries });
 const libraryIds = (storage) => readLibrary(storage).map((entry) => entry.id);
 const libraryGet = (storage, id) => readLibrary(storage).find((entry) => entry.id === id) || null;
 
+/**
+ * Writes the library with `replacement` in place of the raw entry whose id is `id` (removed when null,
+ * appended when there was none). Every other raw entry stays exactly as stored, readable or not.
+ */
+function writeLibraryChange(storage, id, replacement) {
+  const raw = rawLibraryEntries(storage);
+  const matches = (entry) => isObject(entry) && entry.id === id;
+  const rest = raw.flatMap((entry) => (matches(entry) ? (replacement ? [replacement] : []) : [entry]));
+  return writeLibrary(storage, raw.some(matches) || !replacement ? rest : [...rest, replacement]);
+}
+
 /** Saves (inserts or updates by id). An existing entry keeps its name. */
 function librarySave(storage, sermon, nowMs) {
-  const entries = readLibrary(storage);
-  const existing = entries.find((entry) => entry.id === sermon.id);
+  const existing = libraryGet(storage, sermon.id);
   const name = existing ? existing.name : cut(sermon.title.trim() || sermon.id, LIMITS.len.libraryName);
   const entry = { id: sermon.id, name, savedAt: new Date(nowMs).toISOString(), sermon: clone(sermon) };
-  const result = writeLibrary(storage, existing ? entries.map((e) => (e.id === sermon.id ? entry : e)) : [...entries, entry]);
+  const result = writeLibraryChange(storage, sermon.id, entry);
   return result.ok ? { ok: true, created: !existing, entry } : result;
 }
 
 function libraryRename(storage, id, name) {
   const clean = cut(String(name).trim(), LIMITS.len.libraryName);
   if (clean === "") return { ok: false, error: "empty-name" };
-  const entries = readLibrary(storage);
-  const existing = entries.find((entry) => entry.id === id);
+  const existing = libraryGet(storage, id);
   if (!existing) return { ok: false, error: "not-found" };
   const entry = { ...existing, name: clean };
-  const result = writeLibrary(storage, entries.map((e) => (e.id === id ? entry : e)));
+  const result = writeLibraryChange(storage, id, entry);
   return result.ok ? { ok: true, entry } : result;
 }
 
 function libraryDelete(storage, id) {
-  const entries = readLibrary(storage);
-  if (!entries.some((entry) => entry.id === id)) return { ok: false, error: "not-found" };
-  return writeLibrary(storage, entries.filter((entry) => entry.id !== id));
+  if (!libraryGet(storage, id)) return { ok: false, error: "not-found" };
+  return writeLibraryChange(storage, id, null);
 }
 
 /* ---------- 13. Colors, theme and fonts ---------- */
@@ -1655,7 +1678,7 @@ globalThis.PulpitCore = Object.freeze({
 /* ==========================================================================
    Appearance, applied before the first paint (this block runs in <head>, before
    <style>), so the page never flashes the wrong theme, accent or font.
-   Any failure leaves the CSS defaults, which are the dark theme.
+   If the media query itself fails, the CSS defaults (the dark theme) stay.
    ========================================================================== */
 
 const core = PulpitCore;
@@ -1676,10 +1699,19 @@ function applyAppearance(settings) {
   return theme;
 }
 
+/** The stored settings, or the defaults when storage cannot be read at all (even the property access can throw). */
+function storedSettings() {
+  try {
+    return core.readSettings(localStorage);
+  } catch (e) {
+    return core.normalizeSettings(null);
+  }
+}
+
 try {
-  applyAppearance(core.readSettings(localStorage));
+  applyAppearance(storedSettings());
 } catch (e) {
-  // storage or media queries unavailable: keep the CSS defaults
+  // media queries unavailable: keep the CSS defaults
 }
 
 globalThis.PulpitBoot = Object.freeze({ applyAppearance });
@@ -1844,6 +1876,7 @@ globalThis.PulpitBoot = Object.freeze({ applyAppearance });
     width: 100%; height: 34vh; background: var(--panel); color: var(--fg); border: 1px solid var(--faint);
     border-radius: 12px; padding: 14px; font: 17px/1.5 Georgia, serif; -webkit-user-select: text; user-select: text;
   }
+  .colar .erro { color: var(--danger); font-size: 15px; margin: 8px 0 0; }
   .colar .acoes { display: flex; gap: 12px; margin-top: 10px; }
   .colar .acoes button { padding: .5em 1.3em; border-radius: 999px; border: 1px solid var(--muted); }
   .colar .acoes .ok { background: var(--fg); color: var(--bg); border-color: var(--fg); }
@@ -1903,6 +1936,22 @@ globalThis.PulpitBoot = Object.freeze({ applyAppearance });
     .topicos li { font-size: clamp(20px, 3.6vw, 34px); }
   }
 
+  /* barra superior em telas de celular: o contador desce para baixo do cronômetro do item */
+  @media (max-width: 480px) {
+    .top { padding-left: max(12px, env(safe-area-inset-left)); padding-right: max(12px, env(safe-area-inset-right)); }
+    .top-left { flex-direction: column; align-items: flex-start; gap: 0; }
+    .count { padding-left: 6px; }
+    .slide-timer, .timer { padding-left: 6px; padding-right: 6px; }
+    .slide-timer { gap: 6px; }
+    .top-right { gap: 4px; }
+    .count, .btn-det, .timer { white-space: nowrap; }
+    .btn-det { padding: 8px; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
+  }
+
   /* ==========================================================================
      Telas novas (prompt, editor, novo, biblioteca, aparência)
      Cobrem a tela inteira e rolam por dentro; o body continua com overflow hidden.
@@ -1920,6 +1969,7 @@ globalThis.PulpitBoot = Object.freeze({ applyAppearance });
   :root[data-theme="light"] .view { color-scheme: light; }
   .view-wide { --view-w: 920px; }
   .view :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .view [tabindex="-1"]:focus { outline: none; }
   .view h1 { font-size: 28px; line-height: 1.2; margin: 12px 0 14px; }
   .view h2 { font-size: 20px; margin: 30px 0 10px; }
   .view h3 { font-size: 17px; margin: 0; }
@@ -1929,7 +1979,7 @@ globalThis.PulpitBoot = Object.freeze({ applyAppearance });
   .view .hint { color: var(--muted); font-size: 14px; }
   .view .error { color: var(--danger); }
   .view .error:empty { display: none; }
-  .view [role="status"]:empty { display: none; }
+  .view :is(p, div):empty { margin: 0; padding: 0; border: 0; }
   .view .notice {
     border: 1px solid var(--muted); border-radius: 12px; padding: 12px 14px; color: var(--fg);
   }
@@ -1959,10 +2009,10 @@ globalThis.PulpitBoot = Object.freeze({ applyAppearance });
   }
 
   /* resultado da importação */
-  .import-result { margin-top: 14px; }
-  .import-result[data-state=""] { display: none; }
+  .import-result:not([data-state=""]) { margin-top: 14px; }
   .import-summary { font-weight: 600; color: var(--fg) !important; }
   .import-result[data-state="error"] .import-summary { color: var(--danger) !important; }
+  .import-save-failed { color: var(--danger) !important; font-weight: 600; }
   .import-warnings-title { font-weight: 600; margin-bottom: 6px !important; }
   .import-issues { display: grid; gap: 6px; margin-bottom: 12px !important; }
   .import-issues li { padding: 8px 12px; border-left: 3px solid var(--muted); background: var(--panel); border-radius: 0 8px 8px 0; color: var(--fg); overflow-wrap: anywhere; }
@@ -2034,7 +2084,7 @@ globalThis.PulpitBoot = Object.freeze({ applyAppearance });
 <main class="stage" id="stage"></main>
 
 <div class="scrim" id="scrim"></div>
-<aside class="panel" id="panel" aria-label="Detalhes">
+<aside class="panel" id="panel" aria-label="Detalhes" inert>
   <div class="panel-head">
     <h2 id="panelTitle"></h2>
     <div class="acts">
@@ -2237,6 +2287,9 @@ const MSG = {
   fileRead: "Não foi possível ler o arquivo.",
   accentAdjusted: (theme, accent) => `Para manter a leitura no tema ${theme === "dark" ? "escuro" : "claro"}, a cor exibida foi ajustada para ${accent}.`,
   moved: (k) => `Slide movido para a posição ${k}.`,
+  readingTooLong:
+    "Este texto é longo demais para ser guardado: cada versículo pode ter até 100.000 caracteres, e a leitura, até 999 versículos.",
+  libraryWriteFailed: "Não foi possível alterar a biblioteca: o armazenamento do navegador está cheio ou indisponível. Nada foi mudado.",
 };
 
 /* ---------- 2. DOM helpers ---------- */
@@ -2318,28 +2371,36 @@ function loadSessionOf(sermon) {
 
 const saveSession = () => core.writeSession(storage, working.sermon.id, session);
 
-/** Writes the working copy; a failure stays visible in the editor status until the next success. */
+/** Writes the working copy and returns the WriteResult. A failure stays in the editor status until the next success. */
 function saveWorking() {
   const result = core.writeWorkingCopy(storage, working);
   const status = $("editorStatus");
   if (!result.ok) status.textContent = MSG.workingSaveFailed;
-  else if (status.textContent === MSG.workingSaveFailed) status.textContent = "";
+  else if (status.textContent.includes(MSG.workingSaveFailed)) status.textContent = "";
+  return result;
+}
+
+/** Shows `message` in a status element, followed by the working-copy warning when `write` failed. */
+function showStatus(status, message, write) {
+  status.textContent = write.ok ? message : `${message} ${MSG.workingSaveFailed}`.trim();
 }
 
 /**
  * Makes `sermon` the working copy (after confirming if there are unsaved edits).
  * `fresh` marks an id just produced by uniqueId: whatever an older sermon left under it is removed.
+ * Returns false when cancelled, else the WriteResult of storing the new working copy.
  */
 function activate(sermon, fresh = false) {
   if (working.dirty && !window.confirm(MSG.unsaved(working.sermon.title))) return false;
   if (fresh) core.removeSermonData(storage, sermon.id);
   const loaded = core.applyReadingOverride(storage, sermon);
   working = { sermon: loaded, dirty: false };
-  saveWorking();
+  const written = saveWorking();
   core.syncReadingOverride(storage, loaded);
   session = loadSessionOf(loaded);
   restorePinnedPanel();
-  return true;
+  renderLibrary();
+  return written;
 }
 
 const takenIds = () => [example.id, working.sermon.id, ...core.libraryIds(storage)];
@@ -2431,13 +2492,18 @@ function readingSlide(slide) {
   const paste = el("textarea", { id: "txtIn", placeholder: "Cole aqui o texto com os números dos versículos (ex.: 1 Meus irmãos... 2 Porque, se...)" });
   const save = el("button", { class: "ok", id: "btnOk" }, "Salvar");
   const cancel = el("button", { id: "btnCancel" }, "Cancelar");
-  const form = el("div", { class: "colar", id: "colar" }, paste, el("div", { class: "acoes" }, save, cancel));
+  const error = el("p", { class: "erro", id: "pasteError", role: "alert", hidden: true });
+  const form = el("div", { class: "colar", id: "colar" }, paste, error, el("div", { class: "acoes" }, save, cancel));
   on(openPaste, "click", () => {
+    showPasteError(error, "");
     form.classList.add("on");
     paste.focus();
   });
-  on(cancel, "click", () => form.classList.remove("on"));
-  on(save, "click", () => savePastedVerses(paste.value));
+  on(cancel, "click", () => {
+    showPasteError(error, "");
+    form.classList.remove("on");
+  });
+  on(save, "click", () => savePastedVerses(paste.value, error));
   const missing = el(
     "div", { class: "vazio" },
     version ? `O texto da ${version} ainda não foi inserido.` : "O texto ainda não foi inserido.", el("br"), openPaste
@@ -2501,10 +2567,19 @@ function render() {
   tick();
 }
 
+function showPasteError(error, message) {
+  error.textContent = message;
+  error.hidden = message === "";
+}
+
 /** The reading text pasted on the slide: kept under its own key and in the working copy (not "unsaved"). */
-function savePastedVerses(text) {
+function savePastedVerses(text, error) {
   const verses = core.parseVerses(text);
   if (verses.length === 0) return;
+  if (verses.length > LIMITS.maxVerseNumber || verses.some((verse) => verse.text.length > LIMITS.len.verseText)) {
+    showPasteError(error, MSG.readingTooLong);
+    return;
+  }
   working.sermon.reading.verses = verses;
   saveWorking();
   core.writeReadingOverride(storage, working.sermon.id, verses);
@@ -2552,8 +2627,14 @@ function resetSession() {
   render();
 }
 
-function setPanel(open) {
+/** The panel class and the inert attribute go together: a closed panel is out of the tab order. */
+function setPanelOpen(open) {
   body.classList.toggle("panel-open", open);
+  $("panel").inert = !open;
+}
+
+function setPanel(open) {
+  setPanelOpen(open);
   $("btnDet").classList.toggle("on", open);
   render();
 }
@@ -2563,14 +2644,14 @@ const togglePanel = () => setPanel(!body.classList.contains("panel-open"));
 function togglePin() {
   session.pinned = !session.pinned;
   saveSession();
-  if (session.pinned) body.classList.add("panel-open");
+  if (session.pinned) setPanelOpen(true);
   render();
 }
 
 /** A pinned panel is restored when a started session is opened on a wide screen. */
 function restorePinnedPanel() {
   const open = session.pinned && session.started && innerWidth >= 1100;
-  body.classList.toggle("panel-open", open);
+  setPanelOpen(open);
   $("btnDet").classList.toggle("on", open);
 }
 
@@ -2580,9 +2661,12 @@ const NEXT_KEYS = ["ArrowRight", "PageDown", " ", "Enter"];
 const PREVIOUS_KEYS = ["ArrowLeft", "PageUp", "Backspace"];
 
 function handleKey(e) {
-  const typing = e.target instanceof Element && e.target.closest("input, textarea, select, [contenteditable]");
-  const followsLink = e.key === "Enter" && e.target instanceof Element && e.target.closest("a[href]");
-  if (!inPresenter() || typing || followsLink || e.ctrlKey || e.metaKey || e.altKey) return;
+  const target = e.target instanceof Element ? e.target : null;
+  const typing = target && target.closest("input, textarea, select, [contenteditable]");
+  const activation = e.key === "Enter" || e.key === " ";
+  // Enter follows a focused link, and Enter or Space press a focused button inside the slide
+  const native = target && ((e.key === "Enter" && target.closest("a[href]")) || (activation && target.closest("#stage button")));
+  if (!inPresenter() || typing || native || e.ctrlKey || e.metaKey || e.altKey) return;
   const key = e.key;
   if (NEXT_KEYS.includes(key)) {
     e.preventDefault();
@@ -2631,7 +2715,7 @@ function issueList(kind, issues, noun) {
   return el("ul", { class: `import-issues ${kind}` }, items);
 }
 
-/** outcome: { state: "error", errors } | { state: "success", sermon, warnings } | { state: "cancelled" } */
+/** outcome: { state: "error", errors } | { state: "success", sermon, warnings, saveFailed } | { state: "cancelled" } */
 function showImportResult(container, outcome) {
   container.dataset.state = outcome.state;
   container.replaceChildren();
@@ -2646,6 +2730,7 @@ function showImportResult(container, outcome) {
     });
     appendNodes(container, [
       el("p", { class: "import-summary" }, MSG.importLoaded(outcome.sermon.title, outcome.sermon.slides.length - 1)),
+      outcome.saveFailed && el("p", { class: "import-save-failed" }, MSG.workingSaveFailed),
       outcome.warnings.length > 0 && [el("p", { class: "import-warnings-title" }, "Avisos:"), issueList("warnings", outcome.warnings, "avisos")],
       present,
     ]);
@@ -2658,8 +2743,10 @@ function importSermonText(text, container) {
   if (!read.ok) return showImportResult(container, { state: "error", errors: read.errors });
   const holders = [example, working.sermon, ...core.readLibrary(storage).map((entry) => entry.sermon)];
   const { sermon, warning } = core.resolveIdCollision(read.sermon, holders);
-  if (!activate(sermon, warning !== null)) return showImportResult(container, { state: "cancelled" });
-  showImportResult(container, { state: "success", sermon, warnings: warning ? [...read.warnings, warning] : read.warnings });
+  const written = activate(sermon, warning !== null);
+  if (!written) return showImportResult(container, { state: "cancelled" });
+  const warnings = warning ? [...read.warnings, warning] : read.warnings;
+  showImportResult(container, { state: "success", sermon, warnings, saveFailed: !written.ok });
 }
 
 async function importFile(file, container) {
@@ -2687,8 +2774,7 @@ function saveToLibrary(status) {
     return;
   }
   working.dirty = false;
-  saveWorking();
-  status.textContent = MSG.saved;
+  showStatus(status, MSG.saved, saveWorking());
   renderLibrary();
 }
 
@@ -2701,8 +2787,7 @@ function exportWorking(status) {
   link.remove();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
   working.dirty = false;
-  saveWorking();
-  status.textContent = MSG.exported(filename);
+  showStatus(status, MSG.exported(filename), saveWorking());
   renderLibrary();
 }
 
@@ -2743,7 +2828,9 @@ async function copyPrompt() {
 /* ---------- 11. View: Sermões salvos ---------- */
 
 function libraryItem(entry) {
-  const meta = `${entry.sermon.passage ? entry.sermon.passage + " · " : ""}salvo em ${core.formatDateTimeBR(new Date(entry.savedAt))}`;
+  const saved = new Date(entry.savedAt);
+  const savedText = Number.isNaN(saved.getTime()) ? "" : `salvo em ${core.formatDateTimeBR(saved)}`;
+  const meta = [entry.sermon.passage, savedText].filter(Boolean).join(" · ");
   const action = (name, text) => el("button", { type: "button", "data-action": name, "aria-label": `${text} ${entry.name}` }, text);
   return el(
     "li", { class: "lib-item", "data-id": entry.id },
@@ -2767,32 +2854,43 @@ function renderLibrary() {
 
 const libraryActions = {
   open(entry) {
-    if (activate(entry.sermon)) location.hash = "#/";
+    openSermon(entry.sermon);
   },
   rename(entry) {
     const name = window.prompt(MSG.rename(entry.name), entry.name);
     if (name === null) return;
     const result = core.libraryRename(storage, entry.id, name);
-    $("libraryStatus").textContent = result.ok ? MSG.renamed : MSG.emptyName;
+    const failure = result.error === "empty-name" ? MSG.emptyName : MSG.libraryWriteFailed;
+    $("libraryStatus").textContent = result.ok ? MSG.renamed : failure;
     renderLibrary();
   },
   delete(entry) {
     if (!window.confirm(MSG.deleteEntry(entry.name))) return;
-    core.libraryDelete(storage, entry.id);
+    if (!core.libraryDelete(storage, entry.id).ok) {
+      $("libraryStatus").textContent = MSG.libraryWriteFailed;
+      return;
+    }
+    let written = { ok: true };
     if (entry.id === working.sermon.id) {
       working.dirty = true; // no longer saved anywhere: protect it with the confirm again
-      saveWorking();
+      written = saveWorking();
     } else {
       core.removeSermonData(storage, entry.id);
     }
-    $("libraryStatus").textContent = MSG.deleted(entry.name);
+    showStatus($("libraryStatus"), MSG.deleted(entry.name), written);
     renderLibrary();
   },
 };
 
-function loadExample() {
-  if (activate(freshExample())) location.hash = "#/";
+/** Makes the sermon current from the library view and goes to the presentation. */
+function openSermon(sermon) {
+  const written = activate(sermon);
+  if (!written) return;
+  showStatus($("libraryStatus"), "", written);
+  location.hash = "#/";
 }
+
+const loadExample = () => openSermon(freshExample());
 
 /* ---------- 12. View: Novo sermão ---------- */
 
@@ -2952,7 +3050,7 @@ function textField(label, id, value, maxLength, input) {
 function minutesField(slide, k) {
   const id = `ed-s${k}-minutes`;
   const control = el("input", {
-    id, type: "number", min: 0, max: LIMITS.maxMinutes, step: 0.5, inputmode: "decimal", value: slide.minutes === undefined ? null : slide.minutes,
+    id, type: "text", inputmode: "decimal", autocomplete: "off", value: slide.minutes === undefined ? null : slide.minutes,
   });
   on(control, "input", () => {
     const minutes = core.parseMinutesInput(control.value);
@@ -3267,7 +3365,8 @@ function refreshEditor() {
   $("edReadingVersion").value = sermon.reading.version;
   $("edVerses").value = core.formatVerseLines(sermon.reading.verses);
   $("editorExampleNotice").hidden = !core.isExampleSermon(sermon);
-  $("editorStatus").textContent = "";
+  const status = $("editorStatus");
+  if (!status.textContent.includes(MSG.workingSaveFailed)) status.textContent = "";
   renderSlides();
 }
 

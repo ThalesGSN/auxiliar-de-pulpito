@@ -28,8 +28,8 @@ Before Sunday, save a copy: **Sermões salvos → Salvar JSON no computador**. S
 | Import errors name the slide and the field | Editor |
 | ![Saved sermons, with the storage notice](docs/screenshots/library.png) | ![Appearance settings: theme, accent color and sermon font](docs/screenshots/appearance.png) |
 | Saved sermons | Appearance |
-| <img src="docs/screenshots/mobile-slide.png" alt="An item slide on a phone" width="260"> | |
-| On a phone | |
+| <img src="docs/screenshots/mobile-slide.png" alt="An item slide on a phone" width="260"> | ![The reading slide with Tiago 2.1-13 in the Bíblia Livre Para Todos](docs/screenshots/reading-dark.png) |
+| On a phone | Reading slide, with the text of the Bíblia Livre Para Todos |
 
 ## Features
 
@@ -129,8 +129,8 @@ A complete example is in [`examples/sermao-exemplo.json`](examples/sermao-exempl
 | Field | Type | Notes |
 |---|---|---|
 | `reference` | string | Shown as the reading slide's heading. |
-| `version` | string | Translation abbreviation, e.g. `NAA`. |
-| `verses` | array of `{ "n": integer, "text": string }` | Can be `[]`: you can paste the text later on the reading slide or in the editor. |
+| `version` | string | Translation abbreviation, e.g. `BLT` or `NAA`. |
+| `verses` | array of `{ "n": integer, "text": string }` | Can be `[]`: the reading slide then shows a **Colar texto** button, so you can paste the passage from your Bible app (or use the editor). |
 
 ### Slides
 
@@ -224,11 +224,15 @@ Issues and pull requests are welcome. For a larger change, open an issue first t
 
 ## About the example sermon
 
-The built-in example (“Sem área VIP na casa do Rei”, Tiago 2.1-13) ships **without the Bible text** on purpose. Modern translations such as the NAA are copyrighted. On the reading slide, click **Colar texto NAA** and paste the passage from your own Bible app. The text stays in your browser.
+The built-in example (“Sem área VIP na casa do Rei”, Tiago 2.1-13) shows the passage in the **[Bíblia Livre Para Todos (BLT)](https://ebible.org/porblt/)**, a modern Brazilian Portuguese translation that is free to share:
+
+> Tiago 2.1-13 na Bíblia Livre Para Todos (BLT), © 2022 Free Bible Ministry, Inc. Used without changes under the [Creative Commons Attribution-ShareAlike 4.0 International license](https://creativecommons.org/licenses/by-sa/4.0/). Source: [ebible.org/porblt](https://ebible.org/porblt/JAS02.htm).
+
+The same credit appears in the notes panel of the example's reading slide. Most modern translations, such as the NAA, are copyrighted. For your own sermons, leave `verses` empty, then click **Colar texto** on the reading slide and paste the passage from your Bible app. The text stays in your browser.
 
 ## License
 
-[MIT](LICENSE)
+The code is under the [MIT license](LICENSE). The Bible text in the example sermon ([`examples/sermao-exemplo.json`](examples/sermao-exemplo.json), embedded in `index.html`, and the test copy in `test/fixtures/blt-tiago-2.json`) belongs to Free Bible Ministry, Inc. and keeps its own license, [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
 
 ---
 
@@ -243,5 +247,7 @@ O **Auxiliar de púlpito** mostra o sermão na tela, uma parte por vez, em letra
 3. Copie a resposta do chatbot, cole em **Resposta do chatbot (JSON)** e clique em **Gerar slides**.
 
 Também é possível criar ou ajustar o sermão no **editor**, salvar sermões no navegador e mudar o tema, a cor de destaque e a fonte.
+
+O sermão de exemplo traz Tiago 2.1-13 na **Bíblia Livre Para Todos (BLT)**, © 2022 Free Bible Ministry, Inc., licença [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). Nos seus sermões, cole o texto da sua versão preferida no slide de leitura.
 
 **Atenção:** os sermões salvos ficam só neste navegador. Limpar os dados de navegação ou usar uma janela anônima pode apagá-los. Use **Salvar JSON no computador** e guarde os arquivos numa pasta fácil de encontrar.

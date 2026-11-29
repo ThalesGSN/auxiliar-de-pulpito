@@ -225,6 +225,10 @@ try {
     run: (page) => presentTo(page, 6, 40),
   });
 
+  await shot(browser, "reading-dark", {
+    run: (page) => presentTo(page, 3, 45),
+  });
+
   await shot(browser, "prompt", {
     run: async (page) => {
       await openView(page, "#/prompt");

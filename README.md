@@ -1,0 +1,247 @@
+# Auxiliar de púlpito
+
+A distraction-free presenter for preaching from a laptop, tablet or phone. It shows one part of the sermon at a time in very large type, counts down the time planned for each part, and keeps your full notes one tap away.
+
+The whole app is a single HTML file. It runs entirely in your browser: no server, no account, no tracking.
+
+**[Open the app](https://thalesgsn.github.io/auxiliar-de-pulpito/)** · [Generate slides with AI](https://thalesgsn.github.io/auxiliar-de-pulpito/#/prompt) · [Resumo em português](#resumo-em-português)
+
+![Demo: presenting the example sermon with its timers and notes, copying the prompt, pasting a chatbot's JSON reply, presenting the new sermon, and switching to the light theme](docs/screenshots/demo.png)
+
+## Quick start
+
+1. **Generate the prompt.** Open the app and choose **Gerar com IA**. Optionally type how many minutes the sermon should last, then click **Copiar prompt**.
+2. **Ask any chatbot.** Paste the prompt into the chatbot you use (ChatGPT, Claude, Gemini, Copilot and so on), then paste your sermon text right after it, or attach the file if the chatbot accepts files. It replies with a block of JSON.
+3. **Paste the reply back.** Paste the chatbot's reply into **Resposta do chatbot (JSON)** and click **Gerar slides**. Then click **Ir para a apresentação** and **Start**.
+
+Before Sunday, save a copy: **Sermões salvos → Salvar JSON no computador**. See [your data](#your-data-stays-in-your-browser) for why.
+
+## Screenshots
+
+| | |
+|---|---|
+| ![Cover of the example sermon, dark theme](docs/screenshots/cover-dark.png) | ![An item slide with its countdown and the total timer, with the notes panel pinned beside it](docs/screenshots/slide-pinned-dark.png) |
+| Cover, dark theme | Notes panel pinned beside the slide |
+| ![The same app in the light theme, with a blue accent and the Charter font; the item timer has turned yellow](docs/screenshots/slide-light-custom.png) | ![The prompt generator, with a 30-minute total](docs/screenshots/prompt.png) |
+| Light theme, blue accent, Charter font | Prompt generator |
+| ![Human-readable import errors that name the slide and the field](docs/screenshots/import-errors.png) | ![The editor](docs/screenshots/editor.png) |
+| Import errors name the slide and the field | Editor |
+| ![Saved sermons, with the storage notice](docs/screenshots/library.png) | ![Appearance settings: theme, accent color and sermon font](docs/screenshots/appearance.png) |
+| Saved sermons | Appearance |
+| <img src="docs/screenshots/mobile-slide.png" alt="An item slide on a phone" width="260"> | |
+| On a phone | |
+
+## Features
+
+### While preaching
+- One sermon part per screen: a short title you can read at a glance and up to three reminders.
+- A countdown for each part that turns **yellow** in its last 20% and **red** when time runs out, then counts the overrun (`+00:42`).
+- A total timer for the whole sermon. Click it or press `T` to pause and resume both timers.
+- Full notes in a side panel (`D`). On wide screens you can pin it beside the slide (`F`).
+- A reading slide for the Bible passage, with the text in a comfortable serif font. Paste the text from your Bible app on the slide itself.
+- Full screen, and the screen stays awake (where the browser supports it).
+- If the page reloads or the device crashes, the sermon resumes on the same slide with the timers intact.
+
+### Preparing
+- **Prompt generator** for any chatbot: plain text, no plugins, no special syntax.
+- **JSON import** that tolerates chatbot habits (code fences, text around the JSON, `"2,5"` minutes) and explains every problem in plain Portuguese, naming the slide and the field.
+- **Editor** to write a sermon from scratch or adjust an imported one: title first, then slides, reminders, planned minutes and notes. Reorder slides by drag and drop (mouse or touch) or with the ↑/↓ buttons.
+- **Saved sermons** in the browser (save, open, rename, delete), plus **Salvar JSON** and **Abrir arquivo JSON** to keep real files.
+- A **Sermão de exemplo** that is always available, so the app is never empty.
+
+### Making it yours
+- Light and dark themes. The app follows your device's setting until you choose one.
+- An accent color: five presets or any custom color. It is adjusted automatically so labels keep a contrast of at least 4.5:1.
+- Five sermon fonts suited to reading from the pulpit. All are system fonts, so they work offline.
+
+### Keyboard and touch
+
+| Keys | Action |
+|---|---|
+| `→` `PageDown` `Space` `Enter` | Next slide (on the cover: Start) |
+| `←` `PageUp` `Backspace` | Previous slide |
+| `Home` / `End` | First / last slide |
+| `D` | Show or hide the notes panel |
+| `T` | Pause or resume the timers |
+| `F` | Pin or unpin the notes panel (screens 1100 px or wider) |
+| `Esc` | Close the notes panel |
+
+On touch screens, tap the left or right edge, or swipe sideways, to change slides. Swipe left from the right edge to open the notes.
+
+## Your data stays in your browser
+
+- There is no server and no account, and nothing is tracked. The page cannot load anything from the network: a strict Content Security Policy (`default-src 'none'`) blocks every request, and the tests check it.
+- Your sermons, settings and timers are stored in this browser's `localStorage`.
+- **`localStorage` is not a backup.** Clearing browsing data, using a private window, or switching browser or device can erase it. Use **Salvar JSON no computador** and keep the files in a folder that is easy to find.
+- Your sermon only leaves your device when you paste it into a chatbot yourself.
+
+## Using it offline
+
+The app is one self-contained file. Download [`index.html`](index.html) and open it in any modern browser: it works from disk, without internet. On an iPad or iPhone, open the live site in Safari and choose **Share → Add to Home Screen** to get a full-screen app.
+
+## Sermon file format (schema v1)
+
+A sermon is one JSON object. The file you get from **Salvar JSON** looks like this (shortened):
+
+```json
+{
+  "schemaVersion": 1,
+  "id": "o-bom-pastor",
+  "title": "O Bom Pastor",
+  "passage": "João 10.11-18",
+  "reading": { "reference": "João 10.11-18", "version": "", "verses": [] },
+  "slides": [
+    { "type": "cover" },
+    { "type": "item", "label": "", "title": "Oração inicial", "minutes": 1, "points": [] },
+    { "type": "reading", "label": "Leitura", "title": "João 10.11-18", "minutes": 2 },
+    {
+      "type": "item",
+      "label": "I · vv. 11-13",
+      "title": "O Bom Pastor dá a vida",
+      "minutes": 6,
+      "points": ["Pastor × mercenário", "*Dar a vida* é a marca do Bom Pastor"],
+      "details": [
+        { "label": "Explicação", "items": ["O mercenário foge quando vem o lobo.", "O Bom Pastor **dá a vida** pelas ovelhas."] },
+        { "label": "Aplicação", "paragraphs": ["Em quem você confia quando o perigo chega?", "Cristo não foge: ele permanece com os seus."] }
+      ]
+    }
+  ]
+}
+```
+
+A complete example is in [`examples/sermao-exemplo.json`](examples/sermao-exemplo.json).
+
+### Sermon
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `schemaVersion` | number | yes¹ | Always `1`. Files with version 2 or higher are refused. |
+| `id` | string | no | Short identifier: lowercase letters, digits and hyphens. Generated from the title when missing, and made unique when it clashes with another sermon. |
+| `title` | string | **yes** | Shown on the cover. |
+| `passage` | string | no | Main Bible reference, shown on the cover. |
+| `reading` | object | no | The passage read on the reading slide. See below. |
+| `slides` | array | **yes** | In preaching order. Up to 200, cover included. |
+
+¹ When `schemaVersion` is missing, the importer assumes `1` and shows a warning.
+
+### `reading`
+
+| Field | Type | Notes |
+|---|---|---|
+| `reference` | string | Shown as the reading slide's heading. |
+| `version` | string | Translation abbreviation, e.g. `NAA`. |
+| `verses` | array of `{ "n": integer, "text": string }` | Can be `[]`: you can paste the text later on the reading slide or in the editor. |
+
+### Slides
+
+Every slide has a `type`.
+
+| `type` | Fields | Notes |
+|---|---|---|
+| `cover` | `details` (optional) | Always the first slide, and only once. Added automatically when missing. It shows the title, the passage and the estimated total time. |
+| `item` | `label`, `title`, `minutes`, `points`, `details` | A part of the sermon. `title` is the large text; `points` are up to 3 short reminders (more are allowed, with a warning). |
+| `reading` | `label`, `title`, `minutes`, `details` | Shows `reading.reference` and the verses. `title` is used as the notes panel heading. |
+
+| Field | Type | Notes |
+|---|---|---|
+| `label` | string | Small line above the title, e.g. `Introdução` or `I · vv. 1-7`. The planned time is appended automatically. |
+| `title` | string | Short, readable at a glance. |
+| `minutes` | number | Planned minutes, decimals allowed (`2.5`). Drives the countdown. `0` or missing means no countdown. Maximum 600. |
+| `points` | array of strings | Reminders under the title. |
+| `details` | array of blocks | Notes for the side panel. |
+
+A **details block** has a `label` (its heading) and exactly one of:
+
+- `items`: an array of strings, shown as a list lettered a), b), c);
+- `text`: one paragraph;
+- `paragraphs`: an array of paragraphs.
+
+Text fields accept `*italic*` and `**bold**`. Nothing else is interpreted: HTML shows up as plain text.
+
+### What the importer accepts, and what it reports
+
+The importer treats every file as untrusted. It never runs or renders HTML from it, and it ignores unknown fields. It is forgiving with common chatbot habits:
+
+- the JSON may be wrapped in a code fence or surrounded by text;
+- a missing cover is added, and extra covers are removed;
+- a slide without `type` is treated as `item`;
+- `"minutes": "2,5"` becomes `2.5`;
+- `null` counts as a missing optional field.
+
+Everything it changes is reported as a warning. Problems it cannot fix are errors that name the slide and the field, for example:
+
+```
+JSON inválido na linha 3, coluna 3: caractere inesperado “"”.
+Campo "title": é obrigatório.
+Slide 2 (“Ok”), campo "points[1]": deve ser um texto (recebido: número).
+Slide 4 (“Tempo”), campo "minutes": deve estar entre 0 e 600 (recebido: -1).
+```
+
+Limits: 1 MB per file, 200 slides (cover included), 20 reminders and 50 notes blocks per slide. [`PLAN.md`](PLAN.md) §2 has the complete rules.
+
+## Running the tests
+
+```bash
+npm install
+npx playwright install chromium
+npm test
+```
+
+- `npm run test:unit` runs the unit tests for the app's pure logic with Node's built-in `node:test`. They need no browser.
+- `npm run test:e2e` runs the end-to-end tests with Playwright, on desktop and mobile Chromium.
+- `PW_WEBKIT=1 npx playwright test --project=webkit` runs an optional smoke test on WebKit, the engine behind Safari. Install it once with `npx playwright install webkit`.
+- `npm run serve` serves the app at http://127.0.0.1:4173 for manual testing.
+- `npm run screenshots` regenerates the images and the animated demo in `docs/screenshots/`.
+
+## How it is built
+
+- [`index.html`](index.html) is the whole app: inline CSS and four inline scripts. The example sermon is a JSON block. The pure logic (`PulpitCore`: validation, parsing, storage, colors, the prompt) never touches the page, so Node can test it directly. A tiny boot script applies the theme before the first paint, and the last script draws the interface.
+- There is no build step and there are no dependencies at run time.
+- The interface is in Brazilian Portuguese. The JSON field names are in English.
+- It was developed test-first. [`PLAN.md`](PLAN.md) is the specification, and [`auxiliar-pulpito-requirements.md`](auxiliar-pulpito-requirements.md) lists every requirement. The tests were written from those documents before the implementation, and each test names the requirements it covers.
+
+```
+index.html                         the app
+examples/sermao-exemplo.json       the example sermon (also embedded in index.html)
+test/unit/                         node:test unit tests for PulpitCore
+test/e2e/                          Playwright end-to-end tests
+test/fixtures/                     sermons used by the tests
+scripts/serve.mjs                  zero-dependency static server
+scripts/screenshots.mjs            README screenshots and demo
+PLAN.md                            specification
+auxiliar-pulpito-requirements.md   requirements (R-x existing, N-x new)
+```
+
+## Contributing
+
+Issues and pull requests are welcome. For a larger change, open an issue first to discuss it.
+
+- Keep the app a single file, with no dependencies and no network access.
+- Never use `innerHTML` or similar APIs. Build elements with `createElement` and set text with `textContent`. A test scans for forbidden APIs.
+- Write interface strings in Brazilian Portuguese.
+- Work test-first: add or update the tests for the requirement, then the code. `npm test` must pass.
+- When behavior changes, update `PLAN.md` and the requirements file too.
+
+## About the example sermon
+
+The built-in example (“Sem área VIP na casa do Rei”, Tiago 2.1-13) ships **without the Bible text** on purpose. Modern translations such as the NAA are copyrighted. On the reading slide, click **Colar texto NAA** and paste the passage from your own Bible app. The text stays in your browser.
+
+## License
+
+[MIT](LICENSE)
+
+---
+
+## Resumo em português
+
+O **Auxiliar de púlpito** mostra o sermão na tela, uma parte por vez, em letras grandes. Ele tem um cronômetro para cada parte e as anotações completas num painel lateral. É um único arquivo HTML que funciona no navegador, até sem internet. Não usa servidor, conta nem rastreamento.
+
+**Como usar com qualquer chatbot de IA:**
+
+1. Abra o [app](https://thalesgsn.github.io/auxiliar-de-pulpito/), clique em **Gerar com IA** e depois em **Copiar prompt**.
+2. Cole o prompt no chatbot (ChatGPT, Claude, Gemini…) e, logo depois, o texto do seu sermão, ou anexe o arquivo.
+3. Copie a resposta do chatbot, cole em **Resposta do chatbot (JSON)** e clique em **Gerar slides**.
+
+Também é possível criar ou ajustar o sermão no **editor**, salvar sermões no navegador e mudar o tema, a cor de destaque e a fonte.
+
+**Atenção:** os sermões salvos ficam só neste navegador. Limpar os dados de navegação ou usar uma janela anônima pode apagá-los. Use **Salvar JSON no computador** e guarde os arquivos numa pasta fácil de encontrar.

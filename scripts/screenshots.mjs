@@ -1,0 +1,267 @@
+// Captures the README screenshots with Playwright: `npm run screenshots`.
+//
+// Starts the local static server, drives the app with a fake clock (so the
+// timers show realistic values) and writes PNG files to docs/screenshots/.
+import { chromium } from "@playwright/test";
+import { spawn } from "node:child_process";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const outDir = path.join(root, "docs", "screenshots");
+const PORT = process.env.PORT || "4183";
+const BASE = `http://127.0.0.1:${PORT}/index.html`;
+const T0 = new Date("2026-03-01T09:30:00-03:00");
+
+const DESKTOP = { viewport: { width: 1280, height: 800 }, deviceScaleFactor: 1 };
+const PHONE = { viewport: { width: 393, height: 852 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true };
+
+// Seconds spent on each slide of the example before moving on, so the total
+// timer and the item countdown look like a real sermon in progress.
+const PACE = [115, 200, 125, 55, 62, 170];
+
+async function startServer() {
+  const server = spawn(process.execPath, [path.join(root, "scripts", "serve.mjs")], {
+    env: { ...process.env, PORT },
+    stdio: "ignore",
+  });
+  for (let i = 0; i < 50; i++) {
+    try {
+      if ((await fetch(BASE)).ok) return server;
+    } catch {}
+    await new Promise((r) => setTimeout(r, 100));
+  }
+  server.kill();
+  throw new Error("The static server did not start.");
+}
+
+// Starts the presentation and walks to `slide` (1-based), then stays `seconds` on it.
+async function presentTo(page, slide, seconds) {
+  await page.click("#btnStart");
+  for (let i = 1; i < slide; i++) {
+    await page.clock.runFor(PACE[i - 1] * 1000);
+    await page.keyboard.press("ArrowRight");
+  }
+  await page.clock.runFor(seconds * 1000);
+}
+
+async function openView(page, hash) {
+  await page.evaluate((h) => { location.hash = h; }, hash);
+  await page.locator('body[data-view]:not([data-view="presenter"])').waitFor();
+}
+
+async function shot(browser, name, { device = DESKTOP, colorScheme = "dark", settings, run }) {
+  const context = await browser.newContext({ ...device, colorScheme, locale: "pt-BR", timezoneId: "America/Sao_Paulo" });
+  const page = await context.newPage();
+  await page.clock.install({ time: T0 });
+  if (settings) {
+    await page.addInitScript((s) => localStorage.setItem("pulpito-app:settings", s), JSON.stringify(settings));
+  }
+  await page.goto(BASE);
+  if (run) await run(page);
+  // Opening a view focuses its heading for keyboard users; a mouse user never sees that ring.
+  await page.evaluate(() => document.activeElement?.blur?.());
+  await page.waitForTimeout(500); // let the slide fade-in finish (CSS runs on real time)
+  await page.screenshot({ path: path.join(outDir, `${name}.png`) });
+  await context.close();
+  console.log(`wrote docs/screenshots/${name}.png`);
+}
+
+// ---- Animated demo ----------------------------------------------------------
+// An APNG (animated PNG) plays in every modern browser, GitHub included, and can
+// be assembled from Playwright's PNG screenshots without any extra dependency:
+// each frame's compressed image data is reused as is.
+
+const CRC_TABLE = Array.from({ length: 256 }, (_, n) => {
+  let c = n;
+  for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+  return c >>> 0;
+});
+function crc32(buf) {
+  let c = 0xffffffff;
+  for (const b of buf) c = CRC_TABLE[(c ^ b) & 0xff] ^ (c >>> 8);
+  return (c ^ 0xffffffff) >>> 0;
+}
+function pngChunks(png) {
+  const out = [];
+  for (let p = 8; p < png.length; ) {
+    const len = png.readUInt32BE(p);
+    out.push({ type: png.toString("latin1", p + 4, p + 8), data: png.subarray(p + 8, p + 8 + len) });
+    p += 12 + len;
+  }
+  return out;
+}
+function pngChunk(type, data) {
+  const typeAndData = Buffer.concat([Buffer.from(type, "latin1"), data]);
+  const len = Buffer.alloc(4);
+  len.writeUInt32BE(data.length);
+  const crc = Buffer.alloc(4);
+  crc.writeUInt32BE(crc32(typeAndData));
+  return Buffer.concat([len, typeAndData, crc]);
+}
+/** frames: [{ png: Buffer, ms: number }], all the same size and PNG format. */
+function assembleApng(frames) {
+  const parsed = frames.map((f) => pngChunks(f.png));
+  const ihdr = parsed[0].find((c) => c.type === "IHDR").data;
+  for (const p of parsed) {
+    if (!p.find((c) => c.type === "IHDR").data.equals(ihdr)) throw new Error("APNG frames must share one PNG header.");
+  }
+  const actl = Buffer.alloc(8);
+  actl.writeUInt32BE(frames.length, 0); // number of frames
+  actl.writeUInt32BE(0, 4); // loop forever
+  const parts = [Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), pngChunk("IHDR", ihdr), pngChunk("acTL", actl)];
+  let seq = 0;
+  parsed.forEach((p, i) => {
+    const fctl = Buffer.alloc(26); // offsets 0 and blend/dispose 0 stay zero
+    fctl.writeUInt32BE(seq++, 0);
+    fctl.writeUInt32BE(ihdr.readUInt32BE(0), 4);
+    fctl.writeUInt32BE(ihdr.readUInt32BE(4), 8);
+    fctl.writeUInt16BE(frames[i].ms, 20);
+    fctl.writeUInt16BE(1000, 22);
+    parts.push(pngChunk("fcTL", fctl));
+    for (const c of p.filter((c) => c.type === "IDAT")) {
+      if (i === 0) {
+        parts.push(pngChunk("IDAT", c.data));
+      } else {
+        const s = Buffer.alloc(4);
+        s.writeUInt32BE(seq++);
+        parts.push(pngChunk("fdAT", Buffer.concat([s, c.data])));
+      }
+    }
+  });
+  parts.push(pngChunk("IEND", Buffer.alloc(0)));
+  return Buffer.concat(parts);
+}
+
+// The core flow: present the example, open the notes, generate the prompt,
+// paste a chatbot's JSON reply, present it, then switch to the light theme.
+async function demo(browser) {
+  const context = await browser.newContext({ viewport: { width: 1024, height: 640 }, deviceScaleFactor: 1, colorScheme: "dark", locale: "pt-BR", timezoneId: "America/Sao_Paulo" });
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  const page = await context.newPage();
+  await page.clock.install({ time: T0 });
+  await page.goto(BASE);
+  const frames = [];
+  const frame = async (ms) => {
+    await page.evaluate(() => document.activeElement?.blur?.());
+    await page.waitForTimeout(450); // CSS transitions run on real time
+    frames.push({ png: await page.screenshot(), ms });
+  };
+  const toView = async (hash) => {
+    await page.evaluate((h) => { location.hash = h; }, hash);
+    await page.waitForFunction((h) => location.hash === h, hash);
+  };
+
+  await frame(1800);
+  await page.click("#btnStart");
+  await page.clock.runFor(70_000);
+  await frame(1300);
+  for (let i = 0; i < 4; i++) {
+    await page.clock.runFor(PACE[i] * 1000);
+    await page.keyboard.press("ArrowRight");
+  }
+  await page.clock.runFor(100_000);
+  await frame(1500);
+  await page.keyboard.press("d");
+  await frame(2000);
+  await page.keyboard.press("Escape");
+
+  await toView("#/prompt");
+  await frame(2000);
+  await page.locator("#btnCopyPrompt").scrollIntoViewIfNeeded();
+  await page.click("#btnCopyPrompt");
+  await frame(1600);
+  const reply = await page.evaluate(() => "```json\n" + JSON.stringify(globalThis.PulpitCore.PROMPT_EXAMPLE, null, 2) + "\n```");
+  await page.fill("#jsonInput", reply);
+  await page.locator("#jsonInput").scrollIntoViewIfNeeded();
+  await frame(1500);
+  await page.click("#btnLoadJson");
+  await page.locator("#jsonResult").scrollIntoViewIfNeeded();
+  await frame(2200);
+  await page.locator("#jsonResult .import-go").click();
+  await frame(1600);
+  await page.click("#btnStart");
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("ArrowRight");
+  await page.clock.runFor(150_000);
+  await frame(1600);
+
+  await toView("#/aparencia");
+  await page.locator('input[name="theme"][value="light"]').check();
+  await frame(1600);
+  await toView("#/");
+  await frame(2600);
+
+  await writeFile(path.join(outDir, "demo.png"), assembleApng(frames));
+  await context.close();
+  console.log(`wrote docs/screenshots/demo.png (${frames.length} frames)`);
+}
+
+const invalidSermon = await readFile(path.join(root, "test", "fixtures", "invalid-schema.json"), "utf8");
+
+await mkdir(outDir, { recursive: true });
+const server = await startServer();
+const browser = await chromium.launch();
+try {
+  await shot(browser, "cover-dark", {});
+
+  await shot(browser, "slide-pinned-dark", {
+    run: async (page) => {
+      await presentTo(page, 6, 95);
+      await page.keyboard.press("f");
+    },
+  });
+
+  await shot(browser, "slide-light-custom", {
+    colorScheme: "light",
+    settings: { theme: "system", accent: "#6ea8fe", font: "charter" },
+    run: (page) => presentTo(page, 7, 125),
+  });
+
+  await shot(browser, "mobile-slide", {
+    device: PHONE,
+    run: (page) => presentTo(page, 6, 40),
+  });
+
+  await shot(browser, "prompt", {
+    run: async (page) => {
+      await openView(page, "#/prompt");
+      await page.fill("#promptMinutes", "30");
+    },
+  });
+
+  await shot(browser, "import-errors", {
+    run: async (page) => {
+      await openView(page, "#/prompt");
+      await page.fill("#jsonInput", invalidSermon);
+      await page.click("#btnLoadJson");
+      await page.locator("#jsonResult").scrollIntoViewIfNeeded();
+    },
+  });
+
+  await shot(browser, "editor", {
+    run: (page) => openView(page, "#/editar"),
+  });
+
+  await shot(browser, "library", {
+    run: async (page) => {
+      await openView(page, "#/prompt");
+      const json = await page.evaluate(() => JSON.stringify(globalThis.PulpitCore.PROMPT_EXAMPLE, null, 2));
+      await page.fill("#jsonInput", json);
+      await page.click("#btnLoadJson");
+      await openView(page, "#/biblioteca");
+      await page.click("#btnLibSave");
+    },
+  });
+
+  await shot(browser, "appearance", {
+    run: (page) => openView(page, "#/aparencia"),
+  });
+
+  await demo(browser);
+} finally {
+  await browser.close();
+  server.kill();
+}

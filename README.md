@@ -81,28 +81,35 @@ The app is one self-contained file. Download [`index.html`](index.html) and open
 
 ## Sermon file format (schema v1)
 
-A sermon is one JSON object. The file you get from **Salvar JSON** looks like this (shortened):
+A sermon is one JSON object. The file you get from **Salvar JSON** looks like this (shortened: two verses of the BLT text and a few slides):
 
 ```json
 {
   "schemaVersion": 1,
-  "id": "o-bom-pastor",
-  "title": "O Bom Pastor",
-  "passage": "João 10.11-18",
-  "reading": { "reference": "João 10.11-18", "version": "", "verses": [] },
+  "id": "sermao-exemplo",
+  "title": "Sem área VIP na casa do Rei",
+  "passage": "Tiago 2.1-13",
+  "reading": {
+    "reference": "Tiago 2.1-13",
+    "version": "BLT",
+    "verses": [
+      { "n": 1, "text": "Meus amigos, como irmãos na fé em nosso glorioso Senhor Jesus Cristo, vocês não devem demonstrar favoritismo." },
+      { "n": 2, "text": "Imaginem que um homem entre em sua sinagoga usando anéis de ouro e roupas finas e, logo em seguida, entre um homem pobre, vestido com trapos." }
+    ]
+  },
   "slides": [
     { "type": "cover" },
-    { "type": "item", "label": "", "title": "Oração inicial", "minutes": 1, "points": [] },
-    { "type": "reading", "label": "Leitura", "title": "João 10.11-18", "minutes": 2 },
+    { "type": "item", "label": "", "title": "Oração inicial", "minutes": 2, "points": [] },
+    { "type": "reading", "label": "Leitura", "title": "Tiago 2.1-13", "minutes": 2 },
     {
       "type": "item",
-      "label": "I · vv. 11-13",
-      "title": "O Bom Pastor dá a vida",
-      "minutes": 6,
-      "points": ["Pastor × mercenário", "*Dar a vida* é a marca do Bom Pastor"],
+      "label": "Tese",
+      "title": "Na mesa do Senhor não há espaço para parcialidade",
+      "minutes": 1,
+      "points": ["Por isso, devemos amar sem favoritismo", "Tiago nos dá *três razões*"],
       "details": [
-        { "label": "Explicação", "items": ["O mercenário foge quando vem o lobo.", "O Bom Pastor **dá a vida** pelas ovelhas."] },
-        { "label": "Aplicação", "paragraphs": ["Em quem você confia quando o perigo chega?", "Cristo não foge: ele permanece com os seus."] }
+        { "label": "Anunciar", "text": "Na casa do Senhor não há espaço para parcialidade." },
+        { "label": "As três razões", "items": ["Deus honra quem o mundo despreza (vv. 1-7)", "O Rei ordena um amor sem exceções (vv. 8-11)", "A **misericórdia** triunfa sobre o juízo (vv. 12-13)"] }
       ]
     }
   ]
@@ -129,7 +136,7 @@ A complete example is in [`examples/sermao-exemplo.json`](examples/sermao-exempl
 | Field | Type | Notes |
 |---|---|---|
 | `reference` | string | Shown as the reading slide's heading. |
-| `version` | string | Translation abbreviation, e.g. `BLT` or `NAA`. |
+| `version` | string | Translation abbreviation, e.g. `BLT` (the example sermon's version) or `NVI`. |
 | `verses` | array of `{ "n": integer, "text": string }` | Can be `[]`: the reading slide then shows a **Colar texto** button, so you can paste the passage from your Bible app (or use the editor). |
 
 ### Slides
@@ -228,7 +235,7 @@ The built-in example (“Sem área VIP na casa do Rei”, Tiago 2.1-13) shows th
 
 > Tiago 2.1-13 na Bíblia Livre Para Todos (BLT), © 2022 Free Bible Ministry, Inc. Used without changes under the [Creative Commons Attribution-ShareAlike 4.0 International license](https://creativecommons.org/licenses/by-sa/4.0/). Source: [ebible.org/porblt](https://ebible.org/porblt/JAS02.htm).
 
-The same credit appears in the notes panel of the example's reading slide. Most modern translations, such as the NAA, are copyrighted. For your own sermons, leave `verses` empty, then click **Colar texto** on the reading slide and paste the passage from your Bible app. The text stays in your browser.
+The same credit appears in the notes panel of the example's reading slide. The BLT is used because it is openly licensed; most other modern translations (NAA, NVI, ARA…) are copyrighted and can't be bundled. For your own sermons, leave `verses` empty, then click **Colar texto** on the reading slide and paste the passage from your Bible app. The text stays in your browser.
 
 ## License
 

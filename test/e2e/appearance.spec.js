@@ -376,3 +376,66 @@ test("[N-6.2] the appearance page: theme radios with their exact labels, the leg
   await expect(page.locator("#view-appearance").getByText("As escolhas são salvas automaticamente neste navegador.")).toBeVisible();
   await expect(page.locator("#view-appearance a.voltar")).toHaveText("← Voltar à apresentação");
 });
+
+// ---------------------------------------------------------------------------
+// 14.7 Appearance still applies when storage throws
+// ---------------------------------------------------------------------------
+
+const throwingStorage = () => {
+  Object.defineProperty(window, "localStorage", {
+    configurable: true,
+    get() {
+      throw new DOMException("denied", "SecurityError");
+    },
+  });
+};
+
+test.describe("localStorage getter throws, light system", () => {
+  test.use({ colorScheme: "light" });
+
+  test("[14.7][N-6.2][N-6.3][R-8.6] the defaults apply: theme follows the system (light), Seguir o sistema is checked, no errors", async ({ page }) => {
+    const errors = trackErrors(page);
+    await page.addInitScript(throwingStorage);
+    await page.goto("/index.html");
+    await expect(html(page)).toHaveAttribute("data-theme", "light");
+    await expect(html(page)).toHaveAttribute("data-theme-setting", "system");
+    await expect(html(page)).toHaveAttribute("data-font", "padrao");
+    expect(await cssVar(page, "--accent")).toBe("#886b37");
+    await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute("content", "#f7f5f0");
+    await expect(page.locator("body")).toHaveCSS("background-color", "rgb(247, 245, 240)");
+
+    await go(page, "#/aparencia");
+    await expect(page.locator("body")).toHaveAttribute("data-view", "appearance");
+    await expect(radio(page, "Seguir o sistema")).toBeChecked();
+    await expect(radio(page, "Dourado")).toBeChecked();
+    await expect(radio(page, "Padrão (sistema + Iowan)")).toBeChecked();
+    errors.assertNone();
+  });
+
+  test("[14.7][N-6.2] with storage unreadable, the system theme still follows prefers-color-scheme live, and a choice applies for the current page", async ({ page }) => {
+    const errors = trackErrors(page);
+    await page.addInitScript(throwingStorage);
+    await page.goto("/index.html#/aparencia");
+    await expect(html(page)).toHaveAttribute("data-theme", "light");
+    await page.emulateMedia({ colorScheme: "dark" });
+    await expect(html(page)).toHaveAttribute("data-theme", "dark");
+    await choose(page, "themeGroup", "Claro");
+    await expect(html(page)).toHaveAttribute("data-theme", "light");
+    await expect(radio(page, "Claro")).toBeChecked();
+    errors.assertNone();
+  });
+});
+
+test.describe("localStorage getter throws, dark system", () => {
+  test.use({ colorScheme: "dark" });
+
+  test("[14.7][N-6.3] the dark system gives the dark theme and the default gold", async ({ page }) => {
+    const errors = trackErrors(page);
+    await page.addInitScript(throwingStorage);
+    await page.goto("/index.html");
+    await expect(html(page)).toHaveAttribute("data-theme", "dark");
+    expect(await cssVar(page, "--accent")).toBe("#e3b35b");
+    await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute("content", "#0e0f11");
+    errors.assertNone();
+  });
+});

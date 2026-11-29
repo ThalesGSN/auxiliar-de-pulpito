@@ -1,5 +1,5 @@
 const { test, expect } = require("@playwright/test");
-const { openApp, go, workingCopy, readKey, rawKey, answerNextDialog, importText } = require("./helpers/app");
+const { openApp, go, workingCopy, readKey, rawKey, answerNextDialog, importText, failWrites, restoreWrites } = require("./helpers/app");
 const { sermon, cover, item, sessionState } = require("./helpers/sermons");
 const { fixtureText } = require("./helpers/fixtures");
 
@@ -260,4 +260,112 @@ test("[N-11.1][N-5.3] a saved sermon and an imported one with the same id never 
   await go(page, "#/biblioteca");
   await page.locator("#btnLibSave").click();
   expect(await page.locator("#libraryList li.lib-item").evaluateAll((els) => els.map((e) => e.dataset.id).sort())).toEqual(["mesmo-id", "mesmo-id-2"]);
+});
+
+// ---------------------------------------------------------------------------
+// 14.4 Rename and delete report write failures
+// ---------------------------------------------------------------------------
+
+const MSG_LIBRARY_WRITE_FAILED =
+  "Não foi possível alterar a biblioteca: o armazenamento do navegador está cheio ou indisponível. Nada foi mudado.";
+
+for (const [label, errorName] of [["quota", "QuotaExceededError"], ["unavailable", "SecurityError"]]) {
+  test(`[14.4][N-12.3][N-11.1] a failed rename (${label}) shows the write-failed message, keeps the name and the entry; once writes work it succeeds`, async ({ page }) => {
+    await openLibrary(page, { sermon: sermonB(), seed: { "pulpito-app:library": LIB() } });
+    const before = await rawKey(page, "pulpito-app:library");
+    await failWrites(page, "pulpito-app:library", errorName);
+
+    const asked = answerNextDialog(page, "accept", "Nome que não cabe");
+    await page.getByRole("button", { name: "Renomear Estudo A", exact: true }).click();
+    await asked;
+    await expect(status(page)).toHaveText(MSG_LIBRARY_WRITE_FAILED);
+    await expect(status(page)).not.toHaveText("Nome alterado.");
+    await expect(itemOf(page, "estudo-a").locator(".lib-name")).toHaveText("Estudo A");
+    await expect(itemOf(page, "estudo-a")).toHaveCount(1);
+    expect(await rawKey(page, "pulpito-app:library")).toBe(before);
+
+    await restoreWrites(page);
+    const again = answerNextDialog(page, "accept", "Nome que cabe");
+    await page.getByRole("button", { name: "Renomear Estudo A", exact: true }).click();
+    await again;
+    await expect(status(page)).toHaveText("Nome alterado.");
+    await expect(itemOf(page, "estudo-a").locator(".lib-name")).toHaveText("Nome que cabe");
+  });
+
+  test(`[14.4][N-12.3][N-11.4] a failed delete (${label}) shows the write-failed message, keeps the entry and removes no session or reading data`, async ({ page }) => {
+    await openLibrary(page, {
+      sermon: sermonB(),
+      seed: {
+        "pulpito-app:library": LIB(),
+        "pulpito:estudo-a": sessionState({ i: 1, started: true }),
+        "pulpito:estudo-a:leitura": [{ n: 1, text: "Texto guardado." }],
+      },
+    });
+    const before = await rawKey(page, "pulpito-app:library");
+    await failWrites(page, "pulpito-app:library", errorName);
+
+    const accepted = answerNextDialog(page, "accept");
+    await page.getByRole("button", { name: "Excluir Estudo A", exact: true }).click();
+    expect((await accepted).message).toBe("Excluir “Estudo A” da biblioteca? Esta ação não pode ser desfeita.");
+    await expect(status(page)).toHaveText(MSG_LIBRARY_WRITE_FAILED);
+    await expect(itemOf(page, "estudo-a")).toHaveCount(1);
+    await expect(itemOf(page, "estudo-b")).toHaveCount(1);
+    expect(await rawKey(page, "pulpito-app:library")).toBe(before);
+    expect(await rawKey(page, "pulpito:estudo-a")).not.toBeNull();
+    expect(await rawKey(page, "pulpito:estudo-a:leitura")).not.toBeNull();
+
+    await restoreWrites(page);
+    const again = answerNextDialog(page, "accept");
+    await page.getByRole("button", { name: "Excluir Estudo A", exact: true }).click();
+    await again;
+    await expect(status(page)).toHaveText("“Estudo A” foi excluído da biblioteca.");
+    await expect(itemOf(page, "estudo-a")).toHaveCount(0);
+    expect(await rawKey(page, "pulpito:estudo-a")).toBeNull();
+    expect(await rawKey(page, "pulpito:estudo-a:leitura")).toBeNull();
+  });
+}
+
+test("[14.4] deleting the current sermon's entry with a failed write does not mark the sermon unsaved", async ({ page }) => {
+  await openLibrary(page, { sermon: sermonB(), seed: { "pulpito-app:library": LIB() } });
+  await failWrites(page, "pulpito-app:library");
+  const accepted = answerNextDialog(page, "accept");
+  await page.getByRole("button", { name: "Excluir Estudo B", exact: true }).click();
+  await accepted;
+  await expect(status(page)).toHaveText(MSG_LIBRARY_WRITE_FAILED);
+  await expect(itemOf(page, "estudo-b")).toHaveCount(1);
+  await expect(page.locator("#libCurrentDirty")).toBeHidden();
+  expect((await workingCopy(page)).dirty).toBe(false);
+});
+
+test("[14.4] the empty-name message is shown only for an empty name, never for a write failure", async ({ page }) => {
+  await openLibrary(page, { sermon: sermonB(), seed: { "pulpito-app:library": LIB() } });
+  const empty = answerNextDialog(page, "accept", "   ");
+  await page.getByRole("button", { name: "Renomear Estudo A", exact: true }).click();
+  await empty;
+  await expect(status(page)).toHaveText("O nome não pode ficar vazio.");
+
+  await failWrites(page, "pulpito-app:library");
+  const named = answerNextDialog(page, "accept", "Algum nome");
+  await page.getByRole("button", { name: "Renomear Estudo A", exact: true }).click();
+  await named;
+  await expect(status(page)).toHaveText(MSG_LIBRARY_WRITE_FAILED);
+  await expect(status(page)).not.toContainText("vazio");
+});
+
+// ---------------------------------------------------------------------------
+// 14.16 Invalid saved dates
+// ---------------------------------------------------------------------------
+
+test("[14.16][N-11.1] an entry whose savedAt is not a valid date omits 'salvo em …' and never shows NaN", async ({ page }) => {
+  const bad = entry(sermonA(), "Estudo A", "isto não é uma data");
+  const empty = entry(sermon({ id: "sem-passagem", title: "Sem passagem", passage: "", slides: [cover(), item("X1")] }), "Sem passagem", "ontem");
+  const good = entry(sermonB(), "Estudo B", B_AT);
+  await openLibrary(page, { seed: { "pulpito-app:library": library(bad, empty, good) } });
+  await expect(page.locator("#libraryList li.lib-item")).toHaveCount(3);
+  await expect(itemOf(page, "estudo-a").locator(".lib-meta")).toHaveText("Sl 1");
+  await expect(itemOf(page, "sem-passagem").locator(".lib-meta")).toHaveText("");
+  await expect(itemOf(page, "estudo-b").locator(".lib-meta")).toHaveText("Sl 2 · salvo em 01/02/2026 07:00");
+  await expect(page.locator("#view-library")).not.toContainText("NaN");
+  await expect(page.locator("#view-library")).not.toContainText("Invalid");
+  await expect(itemOf(page, "estudo-a").locator(".lib-meta")).not.toContainText("salvo em");
 });

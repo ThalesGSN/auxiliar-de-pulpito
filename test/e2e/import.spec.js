@@ -1,5 +1,5 @@
 const { test, expect } = require("@playwright/test");
-const { openApp, importText, go, workingCopy, answerNextDialog, readKey, trackErrors } = require("./helpers/app");
+const { openApp, importText, go, workingCopy, answerNextDialog, readKey, trackErrors, failWrites, restoreWrites, KEYS } = require("./helpers/app");
 const { fixtureText, fixtureJson, promptExampleText } = require("./helpers/fixtures");
 const { sermon } = require("./helpers/sermons");
 
@@ -242,4 +242,47 @@ test("[N-5.1][N-12.1] an imported sermon is the working copy and survives a relo
   await go(page, "#/biblioteca");
   await expect(page.locator("#libraryEmpty")).toBeVisible();
   await expect(page.locator("#libraryList li")).toHaveCount(0);
+});
+
+// ---------------------------------------------------------------------------
+// 14.5 Working-copy write failures are always visible
+// ---------------------------------------------------------------------------
+
+const MSG_WORKING_SAVE_FAILED =
+  "Atenção: não foi possível guardar as alterações neste navegador. Use “Salvar JSON” para não perder o trabalho.";
+
+for (const [label, errorName] of [["quota", "QuotaExceededError"], ["unavailable", "SecurityError"]]) {
+  test(`[14.5][N-12.3] an import whose working-copy write fails (${label}) still loads, and the warning follows the success line in #jsonResult`, async ({ page }) => {
+    await openApp(page);
+    await failWrites(page, KEYS.current, errorName);
+    await importText(page, promptExampleText());
+    await expect(result(page)).toHaveAttribute("data-state", "success");
+    await expect(summary(page)).toHaveText("Sermão “O Bom Pastor” carregado com 4 slides.");
+    await expect(result(page)).toContainText(MSG_WORKING_SAVE_FAILED);
+    const text = await result(page).textContent();
+    expect(text.indexOf("carregado com 4 slides.")).toBeGreaterThanOrEqual(0);
+    expect(text.indexOf(MSG_WORKING_SAVE_FAILED), "after the success line").toBeGreaterThan(text.indexOf("carregado com 4 slides."));
+
+    await result(page).locator("button.import-go").click();
+    await expect(page.locator("#stage .capa h1.titulo")).toHaveText("O Bom Pastor");
+  });
+}
+
+test("[14.5] when the working-copy write succeeds the import result has no such warning", async ({ page }) => {
+  await openApp(page);
+  await importText(page, promptExampleText());
+  await expect(result(page)).toHaveAttribute("data-state", "success");
+  await expect(result(page)).not.toContainText("não foi possível guardar");
+});
+
+test("[14.5] the warning is not shown for a refused import (nothing is written) and is gone after a later successful import", async ({ page }) => {
+  await openApp(page);
+  await failWrites(page, KEYS.current);
+  await importText(page, fixtureText("invalid-syntax.txt"));
+  await expect(result(page)).toHaveAttribute("data-state", "error");
+  await expect(result(page)).not.toContainText("não foi possível guardar");
+  await restoreWrites(page);
+  await importText(page, promptExampleText());
+  await expect(result(page)).toHaveAttribute("data-state", "success");
+  await expect(result(page)).not.toContainText("não foi possível guardar");
 });

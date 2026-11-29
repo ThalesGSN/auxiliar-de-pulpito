@@ -128,3 +128,206 @@ test("[N-15.6] the cover links wrap on a phone instead of overflowing", MOBILE, 
     expect(b.x + b.width).toBeLessThanOrEqual(page.viewportSize().width + 1);
   }
 });
+
+// ---------------------------------------------------------------------------
+// 14.13 Phone top bar
+// ---------------------------------------------------------------------------
+
+const { sermon: buildSermon, cover: coverSlide, item: itemSlide } = require("./helpers/sermons");
+const { T0 } = require("./helpers/app");
+
+/** 17 items: slide 1 plans 2 hours; slides 2..17 plan 1 minute. */
+const longSermon = () =>
+  buildSermon({
+    id: "dezessete",
+    title: "Dezessete slides",
+    slides: [coverSlide(), ...Array.from({ length: 17 }, (_, k) => itemSlide(`Slide ${k + 1}`, { minutes: k === 0 ? 120 : 1 }))],
+  });
+
+async function holdClock(page) {
+  await page.keyboard.press("t");
+  await page.clock.runFor(300);
+}
+
+/** Boxes of the four top-bar parts, the line counts of the counter and the button, and the bar's own box. */
+const topBarGeometry = (page) =>
+  page.evaluate(() => {
+    const box = (sel) => {
+      const r = document.querySelector(sel).getBoundingClientRect();
+      return { x: r.x, y: r.y, w: r.width, h: r.height };
+    };
+    const lines = (sel) => {
+      const range = document.createRange();
+      range.selectNodeContents(document.querySelector(sel));
+      return range.getClientRects().length;
+    };
+    return {
+      vw: document.documentElement.clientWidth,
+      vh: document.documentElement.clientHeight,
+      timerBox: box("#slideTimerBox"),
+      count: box("#count"),
+      det: box("#btnDet"),
+      total: box("#timer"),
+      top: box(".top"),
+      countLines: lines("#count"),
+      detLines: lines("#btnDet"),
+      countWrap: getComputedStyle(document.querySelector("#count")).whiteSpace,
+      detWrap: getComputedStyle(document.querySelector("#btnDet")).whiteSpace,
+      topPadding: parseFloat(getComputedStyle(document.querySelector(".top")).paddingLeft),
+    };
+  });
+
+function assertTopBar(g, where) {
+  const parts = { "#slideTimerBox": g.timerBox, "#count": g.count, "#btnDet": g.det, "#timer": g.total };
+  for (const [name, b] of Object.entries(parts)) {
+    expect(b.x, `${where}: ${name} left edge`).toBeGreaterThanOrEqual(-0.5);
+    expect(b.y, `${where}: ${name} top edge`).toBeGreaterThanOrEqual(-0.5);
+    expect(b.x + b.w, `${where}: ${name} right edge within ${g.vw}`).toBeLessThanOrEqual(g.vw + 0.5);
+    expect(b.y + b.h, `${where}: ${name} bottom edge`).toBeLessThanOrEqual(70.5);
+    expect(b.w, `${where}: ${name} has a box`).toBeGreaterThan(0);
+  }
+  const names = Object.keys(parts);
+  for (let a = 0; a < names.length; a++) {
+    for (let b = a + 1; b < names.length; b++) {
+      const p = parts[names[a]];
+      const q = parts[names[b]];
+      const overlapX = Math.min(p.x + p.w, q.x + q.w) - Math.max(p.x, q.x);
+      const overlapY = Math.min(p.y + p.h, q.y + q.h) - Math.max(p.y, q.y);
+      expect(overlapX > 0.5 && overlapY > 0.5, `${where}: ${names[a]} and ${names[b]} overlap`).toBe(false);
+    }
+  }
+  expect(g.countLines, `${where}: #count is one line`).toBe(1);
+  expect(g.detLines, `${where}: #btnDet is one line`).toBe(1);
+  expect(g.top.h, `${where}: .top is at most 70 px tall`).toBeLessThanOrEqual(70);
+}
+
+for (const [width, height] of [[360, 740], [393, 851]]) {
+  test(`[14.13][N-15.6][R-9.4] ${width}x${height}: on slide 16 of 17 the top bar fits with the total past 1:00:00, and with the item in overrun (+12:34)`, MOBILE, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await openApp(page, { sermon: longSermon(), clock: true });
+    await page.keyboard.press("ArrowRight");
+    await expect(page.locator("#count")).toHaveText("1 / 17");
+    await page.clock.runFor(3_600_000);
+    for (let k = 0; k < 15; k++) await page.keyboard.press("ArrowRight");
+    await expect(page.locator("#count")).toHaveText("16 / 17");
+    await holdClock(page);
+    await expect(page.locator("#timer")).toHaveText("1:00:00");
+    await expect(page.locator("#slideTimer")).toHaveText("01:00");
+    assertTopBar(await topBarGeometry(page), `${width}px, total past 1 h`);
+    await page.keyboard.press("t");
+
+    await page.clock.runFor(814_000); // 60 s planned + 12:34 over
+    await holdClock(page);
+    await expect(page.locator("#slideTimer")).toHaveText("+12:34");
+    await expect(page.locator("#slideTimerBox")).toHaveClass(/over/);
+    await expect(page.locator("#timer")).toHaveText("1:13:34");
+    const g = await topBarGeometry(page);
+    assertTopBar(g, `${width}px, item overrun`);
+    expect(g.count.y, "the counter sits under the item timer").toBeGreaterThanOrEqual(g.timerBox.y + g.timerBox.h - 1);
+    expect(g.vw).toBe(width);
+  });
+}
+
+test("[14.13] on the phone the counter wraps nowhere even with the widest text, and the top bar padding is reduced", MOBILE, async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 740 });
+  await openApp(page, { sermon: longSermon(), clock: true });
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("End");
+  await expect(page.locator("#count")).toHaveText("17 / 17");
+  const small = await topBarGeometry(page);
+  assert17(small);
+  await page.setViewportSize({ width: 700, height: 900 });
+  const wide = await topBarGeometry(page);
+  expect(small.topPadding, "horizontal padding is smaller at 360 px than at 700 px").toBeLessThan(wide.topPadding);
+});
+
+function assert17(g) {
+  expect(g.countLines).toBe(1);
+  expect(g.detLines).toBe(1);
+  expect(g.countWrap).toMatch(/nowrap|pre/);
+  expect(g.detWrap).toMatch(/nowrap|pre/);
+}
+
+test("[14.13] above 480 px the counter stays beside the item timer, as before", MOBILE, async ({ page }) => {
+  await page.setViewportSize({ width: 700, height: 900 });
+  await openApp(page, { sermon: longSermon(), clock: true });
+  await page.keyboard.press("ArrowRight");
+  await expect(page.locator("#count")).toHaveText("1 / 17");
+  const g = await topBarGeometry(page);
+  const countMiddle = g.count.y + g.count.h / 2;
+  expect(countMiddle, "the counter's middle is within the item timer's rows").toBeLessThan(g.timerBox.y + g.timerBox.h);
+  expect(countMiddle).toBeGreaterThan(g.timerBox.y);
+  expect(g.top.h).toBeLessThanOrEqual(70);
+});
+
+// ---------------------------------------------------------------------------
+// 14.15 Reduced motion
+// ---------------------------------------------------------------------------
+
+/** Longest duration, in ms, of a comma separated list such as "0.3s, 120ms". */
+const longestMs = (list) =>
+  Math.max(
+    ...list.split(",").map((part) => {
+      const m = /^\s*([\d.]+(?:e-?\d+)?)(ms|s)\s*$/i.exec(part);
+      if (!m) throw new Error(`cannot parse duration: ${part}`);
+      return parseFloat(m[1]) * (m[2].toLowerCase() === "s" ? 1000 : 1);
+    })
+  );
+const durationsOf = (page, selector) =>
+  page.locator(selector).first().evaluate((el) => {
+    const cs = getComputedStyle(el);
+    return { transition: cs.transitionDuration, animation: cs.animationDuration };
+  });
+
+test("[14.15][R-9.3] with reduced motion, #stage, #panel, .scrim and .progress i have transitions of at most 0.01 ms", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await openApp(page);
+  await toSlide(page, 2);
+  for (const selector of ["#stage", "#panel", ".scrim", ".progress i"]) {
+    const d = await durationsOf(page, selector);
+    expect(longestMs(d.transition), `${selector} transition-duration "${d.transition}"`).toBeLessThanOrEqual(0.01);
+  }
+  const slide = await durationsOf(page, "#stage .slide");
+  expect(longestMs(slide.animation), `slide animation-duration "${slide.animation}"`).toBeLessThanOrEqual(0.01);
+  await page.keyboard.press("d");
+  await expect(page.locator("body")).toHaveClass(/panel-open/);
+});
+
+test("[14.15] with reduced motion no element in the presenter or in any view has a transition or animation over 0.01 ms", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await openApp(page);
+  await toSlide(page, 2);
+  const scan = () =>
+    page.evaluate(() => {
+      const ms = (list) =>
+        Math.max(0, ...list.split(",").map((p) => {
+          const m = /^\s*([\d.]+(?:e-?\d+)?)(ms|s)\s*$/i.exec(p);
+          return m ? parseFloat(m[1]) * (m[2].toLowerCase() === "s" ? 1000 : 1) : 0;
+        }));
+      const slow = [];
+      for (const el of document.querySelectorAll("*")) {
+        const cs = getComputedStyle(el);
+        const t = ms(cs.transitionDuration);
+        const a = cs.animationName !== "none" ? ms(cs.animationDuration) : 0;
+        if (t > 0.01 || a > 0.01) slow.push(`${el.tagName.toLowerCase()}${el.id ? "#" + el.id : ""}.${el.className} transition ${cs.transitionDuration} animation ${cs.animationDuration}`);
+      }
+      return slow;
+    });
+  expect(await scan(), "presenter").toEqual([]);
+  for (const hash of ["#/prompt", "#/editar", "#/novo", "#/biblioteca", "#/aparencia"]) {
+    await go(page, hash);
+    expect(await scan(), hash).toEqual([]);
+  }
+});
+
+test("[14.15] without the preference the stage and the panel still animate (nothing changes)", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await openApp(page);
+  await toSlide(page, 2);
+  for (const selector of ["#stage", "#panel"]) {
+    const d = await durationsOf(page, selector);
+    expect(longestMs(d.transition), `${selector} transition-duration "${d.transition}"`).toBeGreaterThan(0.01);
+  }
+  const slide = await page.locator("#stage .slide").evaluate((el) => ({ name: getComputedStyle(el).animationName, duration: getComputedStyle(el).animationDuration }));
+  expect(slide).toEqual({ name: "fade", duration: "0.28s" });
+});

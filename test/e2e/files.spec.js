@@ -1,9 +1,11 @@
 const { test, expect } = require("@playwright/test");
 const fs = require("node:fs");
-const { openApp, go, workingCopy } = require("./helpers/app");
-const { fixtureText, exampleText } = require("./helpers/fixtures");
+const { openApp, go, workingCopy, failWrites, restoreWrites, KEYS } = require("./helpers/app");
+const { fixtureText, fixtureJson, exampleText } = require("./helpers/fixtures");
+const { richSermon } = require("./helpers/sermons");
 
 const result = (page) => page.locator("#libraryImportResult");
+const body = (page) => page.locator("body");
 const file = (name, text) => ({ name, mimeType: "application/json", buffer: Buffer.from(text) });
 
 async function openLibrary(page) {
@@ -104,5 +106,96 @@ test("[N-10.1] Salvar JSON from the editor downloads the working copy in canonic
   await expect(page.locator("#editorStatus")).toHaveText("Arquivo “meu-sermao-baixado.json” gerado para download.");
   expect((await workingCopy(page)).dirty).toBe(false);
   await go(page, "#/biblioteca");
+  await expect(page.locator("#libCurrentDirty")).toBeHidden();
+});
+
+// ---------------------------------------------------------------------------
+// 14.5 Working-copy write failures are always visible
+// ---------------------------------------------------------------------------
+
+const MSG_WORKING_SAVE_FAILED =
+  "Atenção: não foi possível guardar as alterações neste navegador. Use “Salvar JSON” para não perder o trabalho.";
+
+test("[14.5][N-10.2][N-12.3] opening a file whose working-copy write fails shows the warning after the success line in #libraryImportResult", async ({ page }) => {
+  await openLibrary(page);
+  await failWrites(page, KEYS.current);
+  await page.locator("#fileInput").setInputFiles(file("a.json", fixtureText("collision-a.json")));
+  await expect(result(page)).toHaveAttribute("data-state", "success");
+  await expect(result(page).locator("p.import-summary")).toHaveText("Sermão “Sermão A” carregado com 1 slide.");
+  await expect(result(page)).toContainText(MSG_WORKING_SAVE_FAILED);
+  const text = await result(page).textContent();
+  expect(text.indexOf(MSG_WORKING_SAVE_FAILED)).toBeGreaterThan(text.indexOf("carregado com 1 slide."));
+});
+
+test("[14.5][N-3.3][N-12.3] Carregar sermão de exemplo and opening a library entry show the warning in #libraryStatus when the write fails", async ({ page }) => {
+  const saved = fixtureJson("collision-b.json");
+  await openLibrary(page, {
+    sermon: fixtureJson("collision-a.json"),
+    seed: { "pulpito-app:library": { version: 1, entries: [{ id: saved.id, name: "Sermão B", savedAt: "2026-02-01T10:00:00.000Z", sermon: saved }] } },
+  });
+  await failWrites(page, KEYS.current);
+
+  await page.locator("#btnLoadExample").click();
+  await expect(page.locator("#libraryStatus")).toHaveText(MSG_WORKING_SAVE_FAILED);
+
+  await go(page, "#/biblioteca");
+  await restoreWrites(page);
+  await failWrites(page, KEYS.current);
+  await page.getByRole("button", { name: "Abrir Sermão B", exact: true }).click();
+  await expect(page.locator("#libraryStatus")).toHaveText(MSG_WORKING_SAVE_FAILED);
+});
+
+test("[14.5][N-12.3] #editorStatus keeps the warning through editor re-renders until the next successful working-copy write", async ({ page }) => {
+  await openApp(page, { sermon: richSermon(), hash: "#/editar" });
+  await failWrites(page, KEYS.current);
+  const status = page.locator("#editorStatus");
+
+  await page.locator("#edTitle").fill("Não cabe");
+  await expect(status).toHaveText(MSG_WORKING_SAVE_FAILED);
+
+  await page.locator("#btnAddSlide").click(); // structural change: the list is re-rendered
+  await expect(page.locator("#edSlides > li")).toHaveCount(4);
+  await expect(status).toHaveText(MSG_WORKING_SAVE_FAILED);
+  await page.getByRole("button", { name: "Mover slide 2 para cima", exact: true }).click();
+  await expect(status).toHaveText(MSG_WORKING_SAVE_FAILED);
+  await page.getByRole("button", { name: "Adicionar lembrete", exact: true }).first().click();
+  await expect(status).toHaveText(MSG_WORKING_SAVE_FAILED);
+
+  await restoreWrites(page);
+  await page.locator("#edTitle").fill("Agora cabe");
+  await expect(status).not.toHaveText(MSG_WORKING_SAVE_FAILED);
+  expect((await workingCopy(page)).sermon.title).toBe("Agora cabe");
+});
+
+// ---------------------------------------------------------------------------
+// 14.6 The library view refreshes after opening a file
+// ---------------------------------------------------------------------------
+
+test("[14.6][N-10.2][N-3.2] after opening a file in #/biblioteca, 'Sermão atual', the example flag and (atual) follow the new working copy at once", async ({ page }) => {
+  const a = fixtureJson("collision-a.json");
+  await openLibrary(page, {
+    seed: { "pulpito-app:library": { version: 1, entries: [{ id: a.id, name: "Sermão A", savedAt: "2026-02-02T10:00:00.000Z", sermon: a }] } },
+  });
+  await expect(page.locator("#libCurrentTitle")).toHaveText("Sem área VIP na casa do Rei");
+  await expect(page.locator("#libCurrentExample")).toBeVisible();
+  await expect(page.locator(`#libraryList li.lib-item[data-id="${a.id}"] .lib-current`)).toHaveCount(0);
+
+  await page.locator("#fileInput").setInputFiles(file("a.json", fixtureText("collision-a.json")));
+  await expect(result(page)).toHaveAttribute("data-state", "success");
+  await expect(body(page)).toHaveAttribute("data-view", "library");
+  await expect(page.locator("#libCurrentTitle")).toHaveText("Sermão A");
+  await expect(page.locator("#libCurrentExample")).toBeHidden();
+  await expect(page.locator(`#libraryList li.lib-item[data-id="${a.id}"] .lib-current`)).toHaveText("(atual)");
+
+  await page.locator("#fileInput").setInputFiles(file("exemplo.json", exampleText()));
+  await expect(page.locator("#libCurrentTitle")).toHaveText("Sem área VIP na casa do Rei");
+  await expect(page.locator("#libCurrentExample")).toBeVisible();
+  await expect(page.locator(`#libraryList li.lib-item[data-id="${a.id}"] .lib-current`)).toHaveCount(0);
+});
+
+test("[14.6][N-11.3] opening a file shows an unsaved mark only when the new sermon is unsaved: none right after a load", async ({ page }) => {
+  await openLibrary(page);
+  await page.locator("#fileInput").setInputFiles(file("a.json", fixtureText("collision-a.json")));
+  await expect(page.locator("#libCurrentTitle")).toHaveText("Sermão A");
   await expect(page.locator("#libCurrentDirty")).toBeHidden();
 });

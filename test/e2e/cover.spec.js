@@ -120,3 +120,42 @@ test("[N-3.3] after the first visit the example is the working copy and it is st
   expect(wc.sermon.id).toBe("sermao-exemplo");
   expect(await readKey(page, KEYS.current)).not.toBeNull();
 });
+
+// ---------------------------------------------------------------------------
+// 14.8 Enter and Space on buttons inside the slide
+// ---------------------------------------------------------------------------
+
+for (const key of ["Enter", "Space"]) {
+  test(`[14.8][R-4.1.4][R-8.5] on the cover after a started session, focusing #btnReset and pressing ${key} resets`, async ({ page }) => {
+    await openApp(page);
+    await page.locator("#btnStart").click();
+    await expect(page.locator("#count")).toHaveText("1 / 10");
+    await page.keyboard.press("ArrowRight");
+    await page.keyboard.press("Home");
+    await expect(page.locator("#btnStart")).toHaveText("Continuar");
+
+    await page.locator("#btnReset").focus();
+    await page.keyboard.press(key);
+    await expect(page.locator("#btnStart")).toHaveText("Start");
+    await expect(page.locator("#btnReset")).toHaveCount(0);
+    await expect(page.locator("#timer")).toHaveText("00:00");
+    await expect(page.locator("#count")).toHaveText("");
+    await expect(page.locator("body")).toHaveClass(/on-capa/);
+    expect(await readKey(page, "pulpito:sermao-exemplo")).toMatchObject({ i: 0, started: false, acc: 0, runSince: null });
+  });
+
+  test(`[14.8][R-6.4] focusing #btnStart and pressing ${key} starts once: slide 1, not slide 2`, async ({ page }) => {
+    await openApp(page);
+    await page.locator("#btnStart").focus();
+    await page.keyboard.press(key);
+    await expect(page.locator("#count")).toHaveText("1 / 10");
+    await expect(page.locator("body")).not.toHaveClass(/on-capa/);
+  });
+}
+
+test("[14.8][N-15.4] Enter on a focused cover link still follows the link", async ({ page }) => {
+  await openApp(page);
+  await page.locator("#linkNew").focus();
+  await page.keyboard.press("Enter");
+  await expect(page.locator("body")).toHaveAttribute("data-view", "new");
+});

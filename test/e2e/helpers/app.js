@@ -154,7 +154,32 @@ function scrimActive(page) {
   });
 }
 
+/**
+ * Makes localStorage.setItem throw a DOMException for the given keys (default QuotaExceededError).
+ * Lives on Storage.prototype for the current document only; call restoreWrites() to undo it.
+ */
+async function failWrites(page, keys, name = "QuotaExceededError") {
+  await page.evaluate(
+    ({ keys: list, name: errorName }) => {
+      if (!window.__origSetItem) window.__origSetItem = Storage.prototype.setItem;
+      window.__failKeys = list;
+      Storage.prototype.setItem = function (key, value) {
+        if (window.__failKeys && window.__failKeys.includes(key)) throw new DOMException("The write was refused.", errorName);
+        return window.__origSetItem.call(this, key, value);
+      };
+    },
+    { keys: Array.isArray(keys) ? keys : [keys], name }
+  );
+}
+
+async function restoreWrites(page) {
+  await page.evaluate(() => {
+    if (window.__origSetItem) Storage.prototype.setItem = window.__origSetItem;
+  });
+}
+
 module.exports = {
+  failWrites, restoreWrites,
   T0, KEYS, trackErrors, writeStorage, seedStorage, seedWorkingCopy, openApp, go, readKey, rawKey, storageKeys,
   workingCopy, toSlide, counter, importText, answerNextDialog, countDialogs, isInert, scrimActive,
 };

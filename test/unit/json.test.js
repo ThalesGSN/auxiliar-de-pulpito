@@ -300,3 +300,27 @@ test("[N-2.6] readSermonText extracts and validates in one step", () => {
   assert.equal(r.sermon.slides.length, 1);
   assert.deepEqual(r.errors, []);
 });
+
+// ---------------------------------------------------------------------------
+// 14.11 Linear-time extraction
+// ---------------------------------------------------------------------------
+
+test("[14.11][N-2.6] a million backticks return the no-JSON result in under 500 ms", () => {
+  const text = "`".repeat(1_000_000);
+  const started = performance.now();
+  const r = C.extractJson(text);
+  const elapsed = performance.now() - started;
+  assert.equal(r.ok, false);
+  assert.equal(r.error.code, "json-not-found");
+  assert.ok(elapsed < 500, `took ${Math.round(elapsed)} ms`);
+});
+
+test("[14.11][N-2.6] many fences with the object at the very end are also found in under 500 ms", () => {
+  const text = "```x\n".repeat(100_000) + '{"a":1}';
+  const started = performance.now();
+  const r = C.extractJson(text);
+  const elapsed = performance.now() - started;
+  assert.equal(r.ok, true);
+  assert.deepEqual(r.value, { a: 1 });
+  assert.ok(elapsed < 500, `took ${Math.round(elapsed)} ms`);
+});

@@ -183,3 +183,143 @@ test.describe("light theme contrast", () => {
     expect(await check(page, "#newTitleError", "new title error")).toBe(1);
   });
 });
+
+// ---------------------------------------------------------------------------
+// 14.9 The closed panel is inert
+// ---------------------------------------------------------------------------
+
+const hasInert = (page) => page.locator("#panel").evaluate((el) => el.hasAttribute("inert"));
+
+async function tabbedIds(page, steps) {
+  const seen = [];
+  for (let k = 0; k < steps; k++) {
+    await page.keyboard.press("Tab");
+    seen.push(await page.evaluate(() => document.activeElement && (document.activeElement.id || document.activeElement.tagName)));
+  }
+  return seen;
+}
+
+test("[14.9][N-14.2] #panel is inert while closed, also on the cover; the attribute goes when it opens (and when pinned)", async ({ page }) => {
+  await openApp(page);
+  expect(await hasInert(page), "on the cover").toBe(true);
+  await toSlide(page, 1);
+  expect(await hasInert(page), "closed on a slide").toBe(true);
+  await page.keyboard.press("d");
+  await expect(page.locator("body")).toHaveClass(/panel-open/);
+  await expect.poll(() => hasInert(page)).toBe(false);
+  await page.keyboard.press("Escape");
+  await expect(page.locator("body")).not.toHaveClass(/panel-open/);
+  await expect.poll(() => hasInert(page)).toBe(true);
+  await page.keyboard.press("f");
+  await expect(page.locator("body")).toHaveClass(/pinned/);
+  await expect.poll(() => hasInert(page)).toBe(false);
+  await page.keyboard.press("f");
+  await page.keyboard.press("Escape");
+  await expect.poll(() => hasInert(page)).toBe(true);
+});
+
+test("[14.9][N-14.2] with the panel closed, repeated Tab from the top bar never reaches the pin or close buttons; open, it does", async ({ page }) => {
+  await openApp(page);
+  await toSlide(page, 1);
+  await page.locator("#btnDet").focus();
+  const closed = await tabbedIds(page, 12);
+  expect(closed).not.toContain("btnPin");
+  expect(closed).not.toContain("btnClose");
+
+  await page.keyboard.press("d");
+  await expect(page.locator("body")).toHaveClass(/panel-open/);
+  await page.locator("#btnDet").focus();
+  const open = await tabbedIds(page, 12);
+  expect(open).toContain("btnPin");
+  expect(open).toContain("btnClose");
+});
+
+// ---------------------------------------------------------------------------
+// 14.12 Live regions stay in the accessibility tree
+// ---------------------------------------------------------------------------
+
+const LIVE_REGIONS = [
+  ["prompt", ["#promptMinutesHint", "#promptCopyStatus", "#jsonResult"]],
+  ["library", ["#libraryImportResult", "#libraryStatus"]],
+  ["editor", ["#editorStatus", "#editorLive"]],
+  ["appearance", ["#accentNote"]],
+];
+
+test.describe("live regions are rendered (dark: the accent note is empty)", () => {
+  test.use({ colorScheme: "dark" });
+
+  test("[14.12][N-14.3] every listed region is rendered in its shown view, and an empty one takes no space", async ({ page }) => {
+    await openApp(page);
+    for (const [view, selectors] of LIVE_REGIONS) {
+      await go(page, `#/${{ prompt: "prompt", library: "biblioteca", editor: "editar", appearance: "aparencia" }[view]}`);
+      await expect(page.locator("body")).toHaveAttribute("data-view", view);
+      for (const selector of selectors) {
+        const info = await page.locator(selector).evaluate((el) => {
+          const cs = getComputedStyle(el);
+          const box = el.getBoundingClientRect();
+          const px = (v) => parseFloat(v) || 0;
+          return {
+            display: cs.display,
+            visibility: cs.visibility,
+            hiddenAttr: !!el.closest("[hidden]"),
+            empty: (el.textContent || "").trim() === "",
+            srOnly: el.classList.contains("sr-only"),
+            height: box.height,
+            spacing: ["marginTop", "marginBottom", "paddingTop", "paddingBottom", "borderTopWidth", "borderBottomWidth"].map((p) => px(cs[p])),
+          };
+        });
+        expect(info.display, `${selector}: display`).not.toBe("none");
+        expect(info.visibility, `${selector}: visibility`).not.toBe("hidden");
+        expect(info.hiddenAttr, `${selector}: inside a [hidden] element`).toBe(false);
+        if (info.empty) {
+          expect(info.height, `${selector}: empty height`).toBeLessThanOrEqual(info.srOnly ? 1 : 0);
+          if (!info.srOnly) expect(info.spacing, `${selector}: empty spacing (margin, padding, border)`).toEqual([0, 0, 0, 0, 0, 0]);
+        }
+      }
+    }
+  });
+
+  test("[14.12][N-14.3] the import results are rendered while empty, and still render their content", async ({ page }) => {
+    await openApp(page, { hash: "#/prompt" });
+    await expect(page.locator("#jsonResult")).toBeAttached();
+    expect(await page.locator("#jsonResult").evaluate((el) => getComputedStyle(el).display)).not.toBe("none");
+    await page.locator("#jsonInput").fill('{"title": ');
+    await page.locator("#btnLoadJson").click();
+    await expect(page.locator("#jsonResult")).toHaveAttribute("data-state", "error");
+    await expect(page.locator("#jsonResult p.import-summary")).toBeVisible();
+  });
+});
+
+// ---------------------------------------------------------------------------
+// 14.14 No focus ring on programmatically focused headings
+// ---------------------------------------------------------------------------
+
+test("[14.14][N-14.2] opening #/editar with the keyboard: the h1 is focused with no outline; the next Tab lands on a control with a solid ring", async ({ page }) => {
+  await openApp(page);
+  await page.locator("#linkEdit").focus();
+  await page.keyboard.press("Enter");
+  await expect(page.locator("body")).toHaveAttribute("data-view", "editor");
+  await expect(page.locator("#editorHeading")).toBeFocused();
+  const heading = await page.evaluate(() => ({ id: document.activeElement.id, outline: getComputedStyle(document.activeElement).outlineStyle }));
+  expect(heading).toEqual({ id: "editorHeading", outline: "none" });
+
+  await page.keyboard.press("Tab");
+  const control = await page.evaluate(() => {
+    const el = document.activeElement;
+    const cs = getComputedStyle(el);
+    return { tag: el.tagName, inView: !!el.closest("#view-editor"), outlineStyle: cs.outlineStyle, outlineWidth: parseFloat(cs.outlineWidth) };
+  });
+  expect(["A", "BUTTON", "INPUT", "SELECT", "TEXTAREA"]).toContain(control.tag);
+  expect(control.inView).toBe(true);
+  expect(control.outlineStyle).toBe("solid");
+  expect(control.outlineWidth).toBeGreaterThan(0);
+});
+
+test("[14.14] every view's heading shows no ring when it takes focus", async ({ page }) => {
+  await openApp(page);
+  for (const [hash, , h1] of VIEWS) {
+    await go(page, hash);
+    await expect(page.locator(`#${h1}`)).toBeFocused();
+    expect(await page.locator(`#${h1}`).evaluate((el) => getComputedStyle(el).outlineStyle), hash).toBe("none");
+  }
+});

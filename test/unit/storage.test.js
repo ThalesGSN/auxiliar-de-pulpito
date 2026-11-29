@@ -452,3 +452,109 @@ test("[N-12.3] the core storage functions work on a memory storage", () => {
   assert.equal(C.librarySave(m, mk(), 1000).ok, true);
   assert.deepEqual(C.libraryIds(m), ["x-1"]);
 });
+
+// ---------------------------------------------------------------------------
+// 14.2 Library writes keep entries the app cannot read
+// ---------------------------------------------------------------------------
+
+const rawEntries = (storage) => JSON.parse(storage.getItem("pulpito-app:library")).entries;
+const rawEntry = (storage, id) => rawEntries(storage).find((e) => e && e.id === id);
+
+function libraryWithUnreadable() {
+  const readable = { id: "legivel", name: "Legível", savedAt: "2026-01-01T00:00:00.000Z", sermon: mk("legivel", "Legível") };
+  const future = {
+    id: "futuro",
+    name: "De um app novo",
+    savedAt: "2026-01-02T00:00:00.000Z",
+    sermon: { ...mk("futuro", "Futuro"), schemaVersion: 2, novo: { campo: [1, 2, 3] } },
+    extra: { chave: "valor" },
+  };
+  const broken = { id: "quebrado", name: "Quebrado", savedAt: "2026-01-03T00:00:00.000Z", sermon: { title: 5 }, marca: true };
+  const storage = createFakeStorage({ initial: { "pulpito-app:library": JSON.stringify({ version: 1, entries: [readable, future, broken] }) } });
+  return { storage, readable, future, broken };
+}
+
+test("[14.2][N-11.1] readLibrary still skips the entries it cannot read", () => {
+  const { storage } = libraryWithUnreadable();
+  assert.deepEqual(C.libraryIds(storage), ["legivel"]);
+});
+
+test("[14.2][N-11.1] save, rename and delete keep every other raw entry exactly as stored (schemaVersion 2, invalid, unknown keys)", () => {
+  const { storage, future, broken } = libraryWithUnreadable();
+
+  const saved = C.librarySave(storage, mk("novo", "Novo sermão"), 5000);
+  assert.equal(saved.ok, true);
+  assert.deepEqual(rawEntry(storage, "futuro"), future, "after librarySave");
+  assert.deepEqual(rawEntry(storage, "quebrado"), broken, "after librarySave");
+  assert.ok(rawEntry(storage, "novo"));
+  assert.ok(rawEntry(storage, "legivel"));
+
+  assert.equal(C.libraryRename(storage, "legivel", "Outro nome").ok, true);
+  assert.equal(rawEntry(storage, "legivel").name, "Outro nome");
+  assert.deepEqual(rawEntry(storage, "futuro"), future, "after libraryRename");
+  assert.deepEqual(rawEntry(storage, "quebrado"), broken, "after libraryRename");
+
+  assert.equal(C.libraryDelete(storage, "novo").ok, true);
+  assert.equal(rawEntry(storage, "novo"), undefined);
+  assert.deepEqual(rawEntry(storage, "futuro"), future, "after libraryDelete");
+  assert.deepEqual(rawEntry(storage, "quebrado"), broken, "after libraryDelete");
+  assert.deepEqual(rawEntries(storage).map((e) => e.id).sort(), ["futuro", "legivel", "quebrado"]);
+  assert.equal(JSON.parse(storage.getItem("pulpito-app:library")).version, 1);
+});
+
+test("[14.2] an update of a saved sermon changes only its own raw entry", () => {
+  const { storage, future, broken } = libraryWithUnreadable();
+  const again = C.librarySave(storage, mk("legivel", "Título novo", { passage: "Sl 9" }), 9000);
+  assert.equal(again.created, false);
+  assert.equal(rawEntry(storage, "legivel").sermon.passage, "Sl 9");
+  assert.equal(rawEntries(storage).length, 3);
+  assert.deepEqual(rawEntry(storage, "futuro"), future);
+  assert.deepEqual(rawEntry(storage, "quebrado"), broken);
+});
+
+test("[14.2] when the stored library is absent or has another shape, writes start from an empty list", () => {
+  for (const stored of [undefined, "{oops", "null", "[]", '{"version":2,"entries":[{"id":"a"}]}', '{"version":1,"entries":5}']) {
+    const storage = createFakeStorage({ initial: stored === undefined ? {} : { "pulpito-app:library": stored } });
+    const r = C.librarySave(storage, mk("novo", "Novo"), 1000);
+    assert.equal(r.ok, true, String(stored));
+    assert.deepEqual(rawEntries(storage).map((e) => e.id), ["novo"], String(stored));
+    assert.equal(JSON.parse(storage.getItem("pulpito-app:library")).version, 1);
+  }
+});
+
+// ---------------------------------------------------------------------------
+// 14.4 Rename and delete report write failures
+// ---------------------------------------------------------------------------
+
+function failingLibrary() {
+  let failure = null;
+  const storage = createFakeStorage({ failSet: () => failure });
+  C.librarySave(storage, mk("aaa", "Título A"), 1000);
+  C.librarySave(storage, mk("bbb", "Título B"), 2000);
+  return { storage, fail: (e) => { failure = e; }, before: storage.getItem("pulpito-app:library") };
+}
+
+test("[14.4][N-12.3] libraryRename and libraryDelete return the write error and change nothing when the write fails", () => {
+  for (const [label, make, error] of [
+    ["quota by name", quotaByName, "quota"],
+    ["quota by code 22", quotaByCode22, "quota"],
+    ["a security error", securityError, "unavailable"],
+    ["a plain error", () => new Error("boom"), "unavailable"],
+  ]) {
+    const { storage, fail, before } = failingLibrary();
+    fail(make());
+    assert.deepEqual(C.libraryRename(storage, "aaa", "Novo nome"), { ok: false, error }, `${label}: rename`);
+    assert.deepEqual(C.libraryDelete(storage, "aaa"), { ok: false, error }, `${label}: delete`);
+    assert.equal(storage.getItem("pulpito-app:library"), before, `${label}: stored value untouched`);
+    fail(null);
+    assert.equal(C.libraryRename(storage, "aaa", "Novo nome").ok, true, `${label}: works once the storage works`);
+  }
+});
+
+test("[14.4] the other library results keep their contract: empty-name and not-found are not write errors", () => {
+  const { storage, fail } = failingLibrary();
+  fail(quotaByName());
+  assert.deepEqual(C.libraryRename(storage, "aaa", "   "), { ok: false, error: "empty-name" });
+  assert.deepEqual(C.libraryRename(storage, "zzz", "Nome"), { ok: false, error: "not-found" });
+  assert.deepEqual(C.libraryDelete(storage, "zzz"), { ok: false, error: "not-found" });
+});

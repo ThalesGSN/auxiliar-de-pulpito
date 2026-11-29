@@ -201,3 +201,142 @@ test("[N-12.4] loading the example again restores the text pasted for its id", a
   await expect(page.locator("#count")).toHaveText("3 / 10");
   await expect(page.locator("#texto")).toHaveText(PASTED_TEXT);
 });
+
+// ---------------------------------------------------------------------------
+// 14.3 Pasted readings are never cut
+// ---------------------------------------------------------------------------
+
+const MSG_READING_TOO_LONG =
+  "Este texto é longo demais para ser guardado: cada versículo pode ter até 100.000 caracteres, e a leitura, até 999 versículos.";
+
+async function openPasteBox(page, sermonOptions) {
+  await openApp(page, sermonOptions);
+  await toSlide(page, 3);
+  await page.locator("#btnEdit").click();
+  await expect(page.locator("#colar")).toHaveClass(/on/);
+}
+
+test("[14.3][R-4.3.5][R-4.3.6] pasting 6,000 characters with no verse numbers shows the whole text, and it is still whole after a reload", async ({ page }) => {
+  const text = "palavra ".repeat(800).trim().slice(0, 6000).trim();
+  expect(text.length).toBeGreaterThan(5000);
+  await openPasteBox(page);
+  await page.locator("#txtIn").fill(text);
+  await page.locator("#btnOk").click();
+  await expect(page.locator("#texto sup")).toHaveText(["1"]);
+  expect((await page.locator("#texto").textContent()).length).toBe(1 + text.length);
+  expect(await readKey(page, "pulpito:sermao-exemplo:leitura")).toEqual([{ n: 1, text }]);
+  await page.reload();
+  await expect(page.locator("#count")).toHaveText("3 / 10");
+  expect((await page.locator("#texto").textContent()).length).toBe(1 + text.length);
+  expect(await readKey(page, "pulpito:sermao-exemplo:leitura")).toEqual([{ n: 1, text }]);
+});
+
+test("[14.3] #pasteError is a hidden, empty alert while there is no error", async ({ page }) => {
+  await openPasteBox(page);
+  await expect(page.locator("#pasteError")).toHaveAttribute("role", "alert");
+  await expect(page.locator("#pasteError")).toHaveText("");
+  await expect(page.locator("#pasteError")).toBeHidden();
+});
+
+test("[14.3] more than 999 verses are not saved: the box stays open with the text intact and #pasteError explains", async ({ page }) => {
+  const text = Array.from({ length: 1000 }, (_, k) => `${k + 1} v${k + 1}`).join(" ");
+  await openPasteBox(page);
+  await page.locator("#txtIn").fill(text);
+  await page.locator("#btnOk").click();
+  await expect(page.locator("#pasteError")).toHaveText(MSG_READING_TOO_LONG);
+  await expect(page.locator("#pasteError")).toBeVisible();
+  await expect(page.locator("#colar")).toHaveClass(/on/);
+  await expect(page.locator("#txtIn")).toHaveValue(text);
+  await expect(page.locator("#texto")).toHaveCount(0);
+  expect(await readKey(page, "pulpito:sermao-exemplo:leitura")).toBeNull();
+});
+
+test("[14.3] a verse longer than 100,000 characters is not saved either", async ({ page }) => {
+  const text = "1 " + "a".repeat(100_001);
+  await openPasteBox(page);
+  await page.locator("#txtIn").fill(text);
+  await page.locator("#btnOk").click();
+  await expect(page.locator("#pasteError")).toHaveText(MSG_READING_TOO_LONG);
+  await expect(page.locator("#colar")).toHaveClass(/on/);
+  expect(await page.locator("#txtIn").inputValue()).toHaveLength(text.length);
+  expect(await readKey(page, "pulpito:sermao-exemplo:leitura")).toBeNull();
+});
+
+test("[14.3] exactly 999 verses, and a verse of exactly 100,000 characters, are saved whole", async ({ page }) => {
+  const many = Array.from({ length: 999 }, (_, k) => `${k + 1} v${k + 1}`).join(" ");
+  await openPasteBox(page);
+  await page.locator("#txtIn").fill(many);
+  await page.locator("#btnOk").click();
+  await expect(page.locator("#texto sup")).toHaveCount(999);
+  expect(await readKey(page, "pulpito:sermao-exemplo:leitura")).toHaveLength(999);
+
+  await page.locator("#btnEdit").click();
+  await page.locator("#txtIn").fill("1 " + "a".repeat(100_000));
+  await page.locator("#btnOk").click();
+  await expect(page.locator("#texto sup")).toHaveCount(1);
+  expect((await readKey(page, "pulpito:sermao-exemplo:leitura"))[0].text).toHaveLength(100_000);
+});
+
+test("[14.3] opening or cancelling the paste box clears the error", async ({ page }) => {
+  const text = Array.from({ length: 1000 }, (_, k) => `${k + 1} v`).join(" ");
+  await openPasteBox(page);
+  await page.locator("#txtIn").fill(text);
+  await page.locator("#btnOk").click();
+  await expect(page.locator("#pasteError")).toHaveText(MSG_READING_TOO_LONG);
+
+  await page.locator("#btnCancel").click();
+  await expect(page.locator("#colar")).not.toHaveClass(/on/);
+  await expect(page.locator("#pasteError")).toHaveText("");
+  await page.locator("#btnEdit").click();
+  await expect(page.locator("#colar")).toHaveClass(/on/);
+  await expect(page.locator("#pasteError")).toHaveText("");
+  await expect(page.locator("#pasteError")).toBeHidden();
+});
+
+// ---------------------------------------------------------------------------
+// 14.8 Enter and Space on buttons inside the slide
+// ---------------------------------------------------------------------------
+
+for (const key of ["Enter", "Space"]) {
+  test(`[14.8][R-6.2][N-15.4] on the reading slide, focusing the paste button and pressing ${key} opens the box and the counter does not change`, async ({ page }) => {
+    await openApp(page);
+    await toSlide(page, 3);
+    await page.locator("#btnEdit").focus();
+    await page.keyboard.press(key);
+    await expect(page.locator("#colar")).toHaveClass(/on/);
+    await expect(page.locator("#count")).toHaveText("3 / 10");
+    await expect(page.locator("#txtIn")).toBeFocused();
+  });
+}
+
+test("[14.8][R-4.3.5] typing a text, Tab to Salvar and Enter saves the verses without changing the slide; Cancelar with Enter closes", async ({ page }) => {
+  await openApp(page);
+  await toSlide(page, 3);
+  await page.locator("#btnEdit").click();
+  await page.locator("#txtIn").fill(PASTE);
+  await page.keyboard.press("Tab");
+  await expect(page.locator("#btnOk")).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page.locator("#texto")).toHaveText(PASTED_TEXT);
+  await expect(page.locator("#count")).toHaveText("3 / 10");
+  expect(await readKey(page, "pulpito:sermao-exemplo:leitura")).toEqual(PASTED);
+
+  await page.locator("#btnEdit").click();
+  await page.locator("#btnCancel").focus();
+  await page.keyboard.press("Space");
+  await expect(page.locator("#colar")).not.toHaveClass(/on/);
+  await expect(page.locator("#count")).toHaveText("3 / 10");
+});
+
+test("[14.8] the other shortcuts are unchanged while a stage button has focus: arrows still navigate", async ({ page }) => {
+  await openApp(page);
+  await toSlide(page, 3);
+  await page.locator("#btnEdit").focus();
+  await page.keyboard.press("ArrowLeft");
+  await expect(page.locator("#count")).toHaveText("2 / 10");
+  await page.keyboard.press("ArrowRight");
+  await expect(page.locator("#count")).toHaveText("3 / 10");
+  await page.locator("#btnEdit").focus();
+  await page.keyboard.press("d");
+  await expect(page.locator("body")).toHaveClass(/panel-open/);
+});

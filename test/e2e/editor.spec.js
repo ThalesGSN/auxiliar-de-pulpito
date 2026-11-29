@@ -100,8 +100,8 @@ test("[N-9.2][N-9.3] the slide list: cover card, slide cards, controls, labels a
   await expect(field(c2, "Título")).toHaveValue("A régua do coração");
   await expect(field(c2, "Título")).toHaveAttribute("maxlength", "300");
   const minutes = field(c2, "Minutos previstos");
-  await expect(minutes).toHaveValue("3.5");
-  for (const [attr, value] of [["type", "number"], ["min", "0"], ["max", "600"], ["step", "0.5"], ["inputmode", "decimal"]]) {
+  await expect(minutes).toHaveValue(/^3[.,]5$/);
+  for (const [attr, value] of [["type", "text"], ["inputmode", "decimal"], ["autocomplete", "off"]]) {
     await expect(minutes).toHaveAttribute(attr, value);
   }
 
@@ -671,4 +671,44 @@ test("[N-9.1] the editor view has no console or page errors while editing the ex
   await present(page);
   await toSlide(page, 1);
   errors.assertNone();
+});
+
+// ---------------------------------------------------------------------------
+// 14.10 Minutes accept a decimal comma whatever the browser's locale
+// ---------------------------------------------------------------------------
+
+for (const locale of ["pt-BR", "en-US", "de-DE"]) {
+  test.describe(`minutes typed with a comma (${locale})`, () => {
+    test.use({ locale });
+
+    test(`[14.10][N-9.2] typing 2,5 gives the label line "… · 2,5 min" and stores minutes 2.5 (${locale})`, async ({ page }) => {
+      await openEditor(page, { sermon: richSermon() });
+      const c1 = card(page, 1);
+      const minutes = field(c1, "Minutos previstos");
+      await expect(minutes).toHaveAttribute("type", "text");
+      await expect(minutes).toHaveAttribute("inputmode", "decimal");
+      await expect(minutes).toHaveAttribute("autocomplete", "off");
+      await minutes.fill("");
+      expect("minutes" in (await slideOf(page, 1))).toBe(false);
+      await minutes.pressSequentially("2,5");
+      await expect(minutes).toHaveValue("2,5");
+      expect((await slideOf(page, 1)).minutes).toBe(2.5);
+
+      await present(page);
+      await page.keyboard.press("ArrowRight");
+      await expect(page.locator("#stage .rotulo")).toHaveText("Parte um · 2,5 min");
+      await expect(page.locator("#slideTimerBox")).not.toHaveCSS("visibility", "hidden");
+    });
+  });
+}
+
+test("[14.10][N-9.2] a decimal point still works, and a nonsense value removes the minutes", async ({ page }) => {
+  await openEditor(page, { sermon: richSermon() });
+  const minutes = field(card(page, 1), "Minutos previstos");
+  await minutes.fill("1.5");
+  expect((await slideOf(page, 1)).minutes).toBe(1.5);
+  await minutes.fill("abc");
+  expect("minutes" in (await slideOf(page, 1))).toBe(false);
+  await minutes.fill("1,333");
+  expect((await slideOf(page, 1)).minutes).toBe(1.33);
 });

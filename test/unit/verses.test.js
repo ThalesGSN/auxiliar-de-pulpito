@@ -32,6 +32,20 @@ for (const [id, input, expected] of PARSE) {
   });
 }
 
+test("[14.3][R-4.3.6] parseVerses never cuts: 6,000 characters with no verse number give one verse with the whole trimmed text", () => {
+  const body = ("palavra ".repeat(800)).trim().slice(0, 6000).trim();
+  assert.ok(body.length > 5000);
+  assert.deepEqual(C.parseVerses("  " + body + "  \n"), [v(1, body)]);
+});
+
+test("[14.3][R-4.3.6] parseVerses never cuts: 1,200 verses and a 150,000-character verse come back whole", () => {
+  const many = C.parseVerses(Array.from({ length: 1200 }, (_, k) => `${k + 1} v${k + 1}`).join(" "));
+  assert.equal(many.length, 1200);
+  assert.deepEqual(many[1199], v(1200, "v1200"));
+  const huge = "a".repeat(150000);
+  assert.deepEqual(C.parseVerses("1 " + huge), [v(1, huge)]);
+});
+
 test("[R-4.3.5][R-4.3.6] parseVerses results validate as reading verses", () => {
   for (const [, input] of PARSE) {
     const verses = C.parseVerses(input);
@@ -67,12 +81,15 @@ test("[N-9.5] parseVerseLines: CRLF and CR line breaks, blank lines, a line star
   assert.deepEqual(C.parseVerseLines("  7   com espaços  "), [v(7, "com espaços")]);
 });
 
-test("[N-9.5][N-2.4] parseVerseLines keeps at most 1000 verses and cuts each text to 5000 characters", () => {
+test("[N-9.5][N-2.4][14.3] parseVerseLines keeps at most 999 verses and cuts each text to 100000 characters", () => {
   const many = C.parseVerseLines(Array(1500).fill("5 x").join("\n"));
-  assert.equal(many.length, 1000);
-  const longVerse = C.parseVerseLines("1 " + "a".repeat(6000));
+  assert.equal(many.length, 999);
+  const exactly = C.parseVerseLines(Array(999).fill("5 x").join("\n"));
+  assert.equal(exactly.length, 999);
+  const longVerse = C.parseVerseLines("1 " + "a".repeat(100001));
   assert.equal(longVerse.length, 1);
-  assert.equal(longVerse[0].text.length, 5000);
+  assert.equal(longVerse[0].text.length, 100000);
+  assert.equal(C.parseVerseLines("1 " + "a".repeat(6000))[0].text.length, 6000, "5000 is no longer a limit");
   const r = C.validateSermon({ schemaVersion: 1, id: "t", title: "T", reading: { reference: "R", verses: many }, slides: [] });
   assert.equal(r.ok, true, "the output always validates");
 });

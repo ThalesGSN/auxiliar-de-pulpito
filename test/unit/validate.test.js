@@ -540,7 +540,7 @@ test("[N-2.4][N-13.1] every text limit exceeded by one is too-long, with the exa
     ["passage", make({ passage: long(201) }), "passage", 'Campo "passage": é longo demais (201 caracteres; máximo 200).'],
     ["reference", make({ reading: { reference: long(201) } }), "reading.reference", 'Campo "reading.reference": é longo demais (201 caracteres; máximo 200).'],
     ["version", make({ reading: { version: long(51) } }), "reading.version", 'Campo "reading.version": é longo demais (51 caracteres; máximo 50).'],
-    ["verse text", make({ reading: { verses: [{ n: 1, text: long(5001) }] } }), "reading.verses[0].text", 'Campo "reading.verses[0].text": é longo demais (5001 caracteres; máximo 5000).'],
+    ["verse text", make({ reading: { verses: [{ n: 1, text: long(100001) }] } }), "reading.verses[0].text", 'Campo "reading.verses[0].text": é longo demais (100001 caracteres; máximo 100000).'],
     ["label", slideWith({ label: long(201) }), "slides[1].label", 'Slide 2 (“A”), campo "label": é longo demais (201 caracteres; máximo 200).'],
     ["slide title", withSlides({ type: "item", title: long(301) }), "slides[1].title", `Slide 2 (“${long(40)}…”), campo "title": é longo demais (301 caracteres; máximo 300).`],
     ["point", slideWith({ points: [long(501)] }), "slides[1].points[0]", 'Slide 2 (“A”), campo "points[0]": é longo demais (501 caracteres; máximo 500).'],
@@ -580,7 +580,7 @@ test("[N-2.4] every count limit exceeded by one is too-many, with the exact mess
 test("[N-2.4] values exactly at every limit are accepted", () => {
   const r = C.validateSermon({
     schemaVersion: 1, id: "limites", title: long(300), passage: long(200),
-    reading: { reference: long(200), version: long(50), verses: Array.from({ length: 1000 }, (_, k) => ({ n: (k % 999) + 1, text: k === 0 ? long(5000) : "v" })) },
+    reading: { reference: long(200), version: long(50), verses: Array.from({ length: 1000 }, (_, k) => ({ n: (k % 999) + 1, text: k === 0 ? long(100000) : "v" })) },
     slides: [
       COVER,
       {
@@ -765,4 +765,79 @@ test("[N-13.1][N-2.3] the malicious.json fixture validates with warnings and a s
   assert.ok(byCode(r.warnings, "unknown-field", "__proto__"));
   assert.ok(byCode(r.warnings, "unknown-field", "slides[1].constructor"));
   assert.equal(({}).polluted, undefined);
+});
+
+// ---------------------------------------------------------------------------
+// 14.1 Limits apply to the canonical output
+// ---------------------------------------------------------------------------
+
+const tooMany = (res, path) => res.errors.filter((e) => e.code === "too-many" && e.path === path);
+const bothKinds = (k) => ({ label: `B${k}`, text: `t${k}`, items: [`i${k}`] });
+
+test("[14.1][N-2.4] 200 items and no cover: the inserted cover makes 201 slides, an error, with the usual cover-added warning", () => {
+  const r = C.validateSermon({ schemaVersion: 1, id: "t", title: "T", slides: Array.from({ length: 200 }, (_, k) => item(`S${k}`)) });
+  assert.equal(r.ok, false);
+  assert.equal(r.sermon, null);
+  const errors = tooMany(r, "slides");
+  assert.equal(errors.length, 1, "reported once");
+  assert.equal(errors[0].message, 'Campo "slides": tem itens demais (201; máximo 200).');
+  assert.ok(byCode(r.warnings, "cover-added", "slides"));
+});
+
+test("[14.1][N-2.4] 199 items and no cover: ok, with exactly 200 slides", () => {
+  const r = C.validateSermon({ schemaVersion: 1, id: "t", title: "T", slides: Array.from({ length: 199 }, (_, k) => item(`S${k}`)) });
+  assert.equal(r.ok, true);
+  assert.equal(r.sermon.slides.length, 200);
+  assert.ok(byCode(r.warnings, "cover-added", "slides"));
+});
+
+test("[14.1][N-2.4] 26 blocks that each have text and items split into 52: error on slides[1].details; 25 split into 50: ok", () => {
+  const over = C.validateSermon(withSlides(item("X", { details: Array.from({ length: 26 }, (_, k) => bothKinds(k)) })));
+  assert.equal(over.ok, false);
+  const errors = tooMany(over, "slides[1].details");
+  assert.equal(errors.length, 1);
+  assert.equal(errors[0].message, 'Slide 2 (“X”), campo "details": tem itens demais (52; máximo 50).');
+  assert.equal(errors[0].slide, 1);
+  assert.ok(over.warnings.some((w) => w.code === "block-split"), "the split warnings are still given");
+
+  const fine = C.validateSermon(withSlides(item("X", { details: Array.from({ length: 25 }, (_, k) => bothKinds(k)) })));
+  assert.equal(fine.ok, true);
+  assert.equal(fine.sermon.slides[1].details.length, 50);
+});
+
+test("[14.1][N-2.4] the canonical check does not repeat an error that rule 6 already gave on the same path", () => {
+  const slides = C.validateSermon(make({ slides: [COVER, ...Array.from({ length: 200 }, () => item("a"))] }));
+  assert.equal(tooMany(slides, "slides").length, 1);
+  assert.equal(tooMany(slides, "slides")[0].message, 'Campo "slides": tem itens demais (201; máximo 200).');
+  const blocks = C.validateSermon(withSlides(item("X", { details: Array.from({ length: 51 }, () => ({ label: "", text: "t" })) })));
+  assert.equal(tooMany(blocks, "slides[1].details").length, 1);
+  assert.equal(tooMany(blocks, "slides[1].details")[0].message, 'Slide 2 (“X”), campo "details": tem itens demais (51; máximo 50).');
+});
+
+test("[14.1][N-2.7] invariant: whenever validateSermon(x).ok, validating its sermon is ok with zero warnings", () => {
+  const inputs = [
+    { schemaVersion: 1, id: "t", title: "T", slides: Array.from({ length: 199 }, (_, k) => item(`S${k}`)) },
+    withSlides(item("X", { details: Array.from({ length: 25 }, (_, k) => bothKinds(k)) })),
+    withSlides(item("X", { details: Array.from({ length: 50 }, (_, k) => ({ label: "", text: `t${k}` })) })),
+    withSlides(item("Y", { details: [{ label: "L", items: ["a"], text: "t", paragraphs: ["p"] }] })),
+    { title: "Sem id nem versão", slides: [item("A"), { type: "cover" }, item("B")] },
+  ];
+  for (const x of inputs) {
+    const first = C.validateSermon(x);
+    assert.equal(first.ok, true, JSON.stringify(first.errors));
+    const again = C.validateSermon(first.sermon);
+    assert.equal(again.ok, true);
+    assert.deepEqual(again.warnings, []);
+    assert.deepEqual(again.sermon, first.sermon);
+  }
+});
+
+test("[14.1][N-2.7] invariant on every fixture: a sermon that validates keeps validating (only content advice may repeat)", () => {
+  for (const [name, text] of VALID_FIXTURE_TEXTS()) {
+    const first = C.readSermonText(text);
+    assert.equal(first.ok, true, name);
+    const again = C.validateSermon(first.sermon);
+    assert.equal(again.ok, true, name);
+    assert.deepEqual(again.warnings.filter((w) => !CONTENT_WARNINGS.has(w.code)), [], name);
+  }
 });

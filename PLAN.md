@@ -2,7 +2,7 @@
 
 This plan turns the single-sermon presenter (`private/auxiliar-pulpito.html`, gitignored) into a generic app published on GitHub Pages as `index.html` (repo `ThalesGSN/auxiliar-de-pulpito`, served from the repo root at https://thalesgsn.github.io/auxiliar-de-pulpito/).
 
-Requirement IDs: `R-x` are the existing requirements and `N-x` are the new ones. Both are in `auxiliar-pulpito-requirements.md`. Where the plan and the requirements doc disagree, **this plan wins**, and the reviewer should flag the conflict.
+Requirement IDs: `R-x` are the existing requirements and `N-x` are the new ones. Both are in `auxiliar-pulpito-requirements.md`. Where the plan and the requirements doc disagree, **this plan wins**, and the reviewer should flag the conflict. Section 14 records the review fixes and wins over earlier sections.
 
 ## 0. Pipeline rules
 
@@ -53,7 +53,7 @@ Implicit behaviors:
 - **Cover** (`section.slide.capa`):
   - `div.rotulo` with `<passage> · Tempo estimado: <X>`.
   - `h1.titulo` with the title.
-  - `button.start#btnStart`, whose text is `Continuar` when `started && i > 0` and `Start` otherwise.
+  - `button.start#btnStart`, whose text is `Continuar` whenever the session has started and `Start` otherwise. (v1 used `started && i > 0`, which can never be true on the cover; see 14.18.)
   - When `started`: `div.aux` containing `button#btnReset` `Reiniciar do zero`.
   - `div.dica` with `kbd` hints. v2 builds exactly these child nodes, in order:
     - `kbd` `→`, text `" "`, `kbd` `espaço`, text `" avançar · "`;
@@ -1763,3 +1763,138 @@ Pitfalls:
 ### 13.3 Blocking ambiguities
 
 None.
+
+---
+
+## 14. Review fixes (v2.0.1)
+
+The reviewer's findings on the first implementation, as settled contract. **Where this section conflicts with an earlier one, this section wins.** Tests for every item below are written first (red), then the implementer makes them pass. File names in brackets are where the tests belong.
+
+### 14.1 Limits apply to the canonical output [validate.test.js]
+
+- After the tolerance rules (2.3) build the canonical sermon, the validator also checks the **canonical** `slides` (cover included) against `maxSlides` (200) and every canonical `details` against `maxBlocks` (50). Over the limit, error `too-many` is reported on that array's path (input indexes, as in 2.3), with the canonical count and the normal message, unless rule 6 already reported `too-many` on the same path.
+- Vectors:
+  - 200 items and no cover: `ok: false`, error `Campo "slides": tem itens demais (201; máximo 200).` (plus the usual `cover-added` warning). 199 items and no cover: `ok: true` with 200 slides.
+  - An item with 26 blocks that each have both `text` and `items`: `ok: false`, error `Slide 2 (“X”), campo "details": tem itens demais (52; máximo 50).` (cover at index 0, item titled `X` at index 1). With 25 such blocks: `ok: true` with 50 blocks.
+- Invariant, tested on these and on every fixture: whenever `validateSermon(x).ok`, `validateSermon(validateSermon(x).sermon)` is ok with zero warnings.
+
+### 14.2 Library writes keep entries the app cannot read [storage.test.js]
+
+- `readLibrary` is unchanged: it skips entries it cannot read.
+- `librarySave`, `libraryRename` and `libraryDelete` start from the **raw** stored `entries` array when the stored value is `{version: 1, entries: [...]}`. They change only the entry whose raw `id` equals the target id, and keep every other raw entry exactly as stored (same JSON value), including entries that fail validation, entries whose sermon has `schemaVersion` 2, and unknown keys. When the stored value is absent or has any other shape, they start from an empty list, as before.
+- Vectors: a stored library with one readable entry and one entry whose sermon has `schemaVersion: 2`. After `librarySave` of a new sermon, `libraryRename` of the readable entry and `libraryDelete` of the new one, the raw stored entries still contain the `schemaVersion: 2` entry, deep-equal to how it was stored.
+
+### 14.3 Pasted readings are never cut [verses.test.js, reading.spec.js]
+
+- `LIMITS.len.verseText` becomes **100000** (was 5000). Everything else in `LIMITS` is unchanged.
+- `parseVerses(raw)` is exactly the v1 behavior again: it returns every verse, uncut. The implementer's clamp (1000 verses, 5000 characters) is removed. Vectors V1–V12 are unchanged. New vector: a text of 6,000 characters with no verse number gives one verse whose text is the whole trimmed text.
+- `parseVerseLines(text)` keeps at most **999** verses and cuts each text to **100000** characters (was 1000 and 5000).
+- **Paste box (reading slide, `.colar`):**
+  - It gets one new element, `p#pasteError` (`role="alert"`). It is hidden and empty while there is no error.
+  - On **Salvar**: if `parseVerses(text)` gives more than 999 verses, or any verse text longer than 100000 characters, nothing is saved, the box stays open with the text intact, and `#pasteError` shows `MSG_READING_TOO_LONG`.
+  - Opening or cancelling the box clears the error.
+- Test: pasting a 6,000-character text with no verse numbers and saving shows the whole text on the reading slide, and it is still there, whole, after a reload.
+
+### 14.4 Library rename and delete report write failures [library.spec.js, storage.test.js]
+
+- `libraryRename` and `libraryDelete` return `{ ok: false, error: "quota" | "unavailable" }` when the write fails (4.9 `WriteResult` rules). Nothing else changes in their contract.
+- In the UI, a failed rename or delete shows `MSG_LIBRARY_WRITE_FAILED` in `#libraryStatus`.
+  - The entry stays listed.
+  - A delete removes the entry's session and reading data (`removeSermonData`) only after the write succeeded.
+  - `O nome não pode ficar vazio.` is shown only for `error: "empty-name"`.
+
+### 14.5 Working-copy write failures are always visible [import.spec.js, files.spec.js]
+
+- Whenever an action writes the working copy and the write fails, the view where the action happened shows `MSG_WORKING_SAVE_FAILED`:
+  - in an import result (`#jsonResult` or `#libraryImportResult`), it appears after the success line, in the same element;
+  - in the library and editor views, it appears in `#libraryStatus` and `#editorStatus`.
+- As in 5.5, `#editorStatus` keeps showing it until the next successful working-copy write. Re-rendering the editor does not clear it.
+
+### 14.6 The library view refreshes after opening a file [files.spec.js]
+
+After a successful import from **Abrir arquivo JSON** in `#/biblioteca`, the view re-renders at once:
+- "Sermão atual" shows the new title.
+- The example flag and the `(atual)` tag follow the new working copy.
+
+### 14.7 Appearance still applies when storage throws [appearance.spec.js]
+
+When storage cannot be read at all, the boot script and the UI apply `DEFAULT_SETTINGS`. That includes the case where reading the `localStorage` property itself throws. Theme `system` then follows `prefers-color-scheme`.
+
+Test: with the `localStorage` getter throwing and `colorScheme: "light"`:
+- `html[data-theme]` resolves to light (as in 4.10 and 8.4);
+- **Seguir o sistema** is checked in `#/aparencia`;
+- the page has no errors.
+
+### 14.8 Enter and Space on buttons inside the slide [cover.spec.js, reading.spec.js]
+
+This amends 6.5 and 1.7. The shortcuts also ignore `Enter` and `Space` when the event target is a `button` inside `#stage`, so the focused button activates natively. Examples are `#btnStart`, `#btnReset`, the paste button, and the paste box's **Salvar** and **Cancelar**. The arrow keys, PageUp/PageDown, Home/End and the letter shortcuts are unchanged. Top-bar buttons keep the v1 quirk (1.7).
+
+Tests:
+- On the cover after a started session, focusing `#btnReset` and pressing `Enter` resets: `#btnStart` reads `Start` and the timers are zero.
+- On the reading slide with no text, focusing the paste button and pressing `Enter` opens the box, and the counter does not change.
+- Typing a text, pressing `Tab` to **Salvar** and pressing `Enter` saves the verses, and the slide does not change.
+
+### 14.9 The closed panel is inert [a11y.spec.js]
+
+`#panel` has the `inert` attribute whenever `body` does not have `panel-open`. The attribute is removed when the panel opens, including when it is pinned. There is no visual change.
+
+Test: with the panel closed, repeated `Tab` from the top bar never focuses `#btnPin` or `#btnClose`. With the panel open, they are reachable.
+
+### 14.10 Editor minutes accept a decimal comma everywhere [editor.spec.js]
+
+This amends 6.3. The editor's **Minutos previstos** input is `type="text" inputmode="decimal" autocomplete="off"`. It is read with `parseMinutesInput`, unchanged.
+
+Test: typing `2,5` into the field with `pressSequentially` gives the label line `… · 2,5 min`, and the working copy stores `minutes: 2.5`. This must work whatever the browser's locale is.
+
+### 14.11 Linear-time JSON extraction [json.test.js]
+
+`extractJson` must not re-scan the rest of the text from every code fence. A string of 1,000,000 backticks returns the no-JSON result in under 500 ms.
+
+### 14.12 Live regions stay in the accessibility tree [a11y.spec.js]
+
+This amends 10. The live regions listed in §10 are never `display: none`, `hidden` or `visibility: hidden` while their view is shown, even when empty. An empty one takes no visual space (no margin, padding or border).
+
+Test: in each view, every listed region is rendered (`display` is not `none`) and has zero height while empty. Exception: `#pasteError` (14.3) and the §10 `role="alert"` elements may be hidden while empty.
+
+### 14.13 Phone top bar [layout.spec.js]
+
+This amends 7.3. At viewport widths of 480 px and below, the presenter's top bar is rearranged:
+- the counter moves under the item timer;
+- `.count` and `#btnDet` never wrap;
+- the horizontal padding is reduced.
+
+Nothing changes above 480 px. The computed-style oracle in 7.2 still holds at desktop widths.
+
+Test at 360×740 and 393×851, on an item slide of a sermon with 16 or more slides, with the total timer past 1:00:00, and also with the item timer in overrun (`+12:34`):
+- `#slideTimerBox`, `#count`, `#btnDet` and `#timer` lie within the viewport and do not overlap;
+- `#count` is a single line;
+- the `.top` bar is at most 70 px tall, where the tap zones start.
+
+### 14.14 No focus ring on programmatically focused headings [a11y.spec.js]
+
+This is an exception to 10 ("`outline: none` is never used"): `.view [tabindex="-1"]:focus { outline: none; }`. The headings that get focus when a view opens cannot be operated, so they show no ring. Every interactive control keeps its `:focus-visible` ring.
+
+Test: after opening `#/editar` with the keyboard, the `h1` is `document.activeElement` and its computed `outline-style` is `none`. The next `Tab` reaches a control whose `outline-style` is `solid`.
+
+### 14.15 Reduced motion [layout.spec.js]
+
+Under `@media (prefers-reduced-motion: reduce)`, every transition and animation in the app lasts at most 0.01 ms. Without the preference nothing changes.
+
+Test: with `reducedMotion: "reduce"`, the computed `transition-duration` of `#stage`, `#panel`, `.scrim` and `.progress i` is at most 0.01 ms (each comma-separated value).
+
+### 14.16 Invalid saved dates [library.spec.js]
+
+When an entry's `savedAt` is a string that is not a valid date, its meta line omits the `salvo em …` part. `NaN` is never shown.
+
+### 14.17 New messages (exact strings, 6.6)
+
+| Name | Where | Text |
+|---|---|---|
+| `MSG_READING_TOO_LONG` | `#pasteError` | `Este texto é longo demais para ser guardado: cada versículo pode ter até 100.000 caracteres, e a leitura, até 999 versículos.` |
+| `MSG_LIBRARY_WRITE_FAILED` | `#libraryStatus` | `Não foi possível alterar a biblioteca: o armazenamento do navegador está cheio ou indisponível. Nada foi mudado.` |
+
+### 14.18 Other settled points
+
+- **`Continuar`:** `#btnStart` reads `Continuar` whenever the session has started, as 1.2 now states.
+- **Source of truth:** `index.html` is the source. There is no build step, and nothing outside the repo is needed to change the app.
+- **Known behavior, not changed:** editing the example while presenting it creates the fork with a fresh session, so the presentation restarts from the cover.

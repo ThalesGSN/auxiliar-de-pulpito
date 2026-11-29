@@ -760,8 +760,9 @@ function uniqueId(base, taken) {
 /* ---------- 5. Validation: any input to the canonical sermon ---------- */
 
 const KNOWN_KEYS = {
-  root: ["schemaVersion", "id", "title", "passage", "reading", "slides"],
+  root: ["schemaVersion", "id", "title", "passage", "reading", "appearance", "slides"],
   reading: ["reference", "version", "verses"],
+  appearance: ["accent", "font"],
   verse: ["n", "text", "t"],
   slide: ["type", "label", "title", "minutes", "points", "details"],
   block: ["label", "items", "text", "paragraphs"],
@@ -910,6 +911,29 @@ function readReading(raw, passage, v) {
   return { reference, version, verses };
 }
 
+/** Optional per-sermon look. Never an error: bad values are warned about and dropped; returns undefined when nothing valid is left. */
+function readAppearance(raw, v) {
+  if (isAbsent(raw)) return undefined;
+  if (!isObject(raw)) {
+    v.warn("invalid-appearance", "appearance", "deve ser um objeto; foi ignorado.");
+    return undefined;
+  }
+  const out = {};
+  const accent = ownValue(raw, "accent");
+  if (!isAbsent(accent) && accent !== "") {
+    const hex = normalizeHex(accent);
+    if (hex) out.accent = hex;
+    else v.warn("invalid-accent", "appearance.accent", "não é uma cor válida (use o formato #rrggbb); foi ignorado.");
+  }
+  const font = ownValue(raw, "font");
+  if (!isAbsent(font) && font !== "") {
+    if (FONTS.some((f) => f.id === font)) out.font = font;
+    else v.warn("invalid-font", "appearance.font", "não é uma fonte conhecida; foi ignorado.");
+  }
+  v.warnUnknownKeys(raw, KNOWN_KEYS.appearance, "appearance");
+  return Object.keys(out).length > 0 ? out : undefined;
+}
+
 /** `minutes`: a number or numeric text, 0 to 600, rounded to 2 decimals; 0 means absent. */
 function readMinutes(raw, path, v) {
   if (isAbsent(raw)) return undefined;
@@ -1046,13 +1070,14 @@ function validateSermon(input) {
   const rawReference = isObject(rawReading) ? ownValue(rawReading, "reference") : undefined;
   const passage = v.optionalString(ownValue(input, "passage"), "passage", LIMITS.len.passage) ?? (isString(rawReference) ? rawReference : "");
   const reading = readReading(rawReading, passage, v);
+  const appearance = readAppearance(ownValue(input, "appearance"), v);
   const slides = readSlides(ownValue(input, "slides"), reading.reference, v);
   if (reading.reference === "" && slides && slides.some((s) => s.type === "reading")) {
     v.warn("reading-missing", "reading.reference", "está vazio, mas há um slide de leitura.");
   }
   v.warnUnknownKeys(input, KNOWN_KEYS.root, "");
   if (!v.isOk()) return fail();
-  const sermon = { schemaVersion: SCHEMA_VERSION, id, title, passage, reading, slides };
+  const sermon = { schemaVersion: SCHEMA_VERSION, id, title, passage, reading, ...(appearance ? { appearance } : {}), slides };
   return { ok: true, sermon, errors: [], warnings: v.issues.warning };
 }
 
@@ -1090,8 +1115,19 @@ function canonicalSlide(slide) {
   return out;
 }
 
+/** The appearance with only its valid keys, in canonical order; undefined when none is left. */
+function canonicalAppearance(appearance) {
+  if (!isObject(appearance)) return undefined;
+  const out = {};
+  const accent = normalizeHex(appearance.accent);
+  if (accent) out.accent = accent;
+  if (FONTS.some((f) => f.id === appearance.font)) out.font = appearance.font;
+  return Object.keys(out).length > 0 ? out : undefined;
+}
+
 function canonicalSermon(sermon) {
   const reading = sermon.reading;
+  const appearance = canonicalAppearance(sermon.appearance);
   return {
     schemaVersion: SCHEMA_VERSION,
     id: sermon.id,
@@ -1102,6 +1138,7 @@ function canonicalSermon(sermon) {
       version: reading.version,
       verses: reading.verses.map((verse) => ({ n: verse.n, text: verse.text })),
     },
+    ...(appearance ? { appearance } : {}),
     slides: sermon.slides.map(canonicalSlide),
   };
 }
@@ -1721,11 +1758,164 @@ function slideHasContent(slide) {
   return slide.label.trim() !== "" || slide.title.trim() !== "" || slide.minutes > 0 || points.some((p) => p.trim() !== "") || details.length > 0;
 }
 
+/* ---------- 16. Editor operations and history ---------- */
+
+const EDITOR_HISTORY = deepFreeze({ limit: 100, coalesceMs: 800 });
+
+/** Appearance resolution: the sermon's own value, then the legacy device settings, then the defaults. Never throws. */
+function resolveAppearance(sermon, legacySettings) {
+  const own = isObject(sermon) && isObject(sermon.appearance) ? sermon.appearance : {};
+  const legacy = isObject(legacySettings) ? legacySettings : {};
+  const knownFont = (id) => FONTS.some((font) => font.id === id);
+  return {
+    accent: normalizeHex(own.accent) || normalizeHex(legacy.accent) || DEFAULT_SETTINGS.accent,
+    font: [own.font, legacy.font].find(knownFont) || "padrao",
+  };
+}
+
+/** A copy of the sermon with `accent`/`font` from the patch applied (null deletes, invalid values are ignored). */
+function changeAppearance(sermon, patch) {
+  const copy = clone(sermon);
+  const next = isObject(copy.appearance) ? copy.appearance : {};
+  const wanted = isObject(patch) ? patch : {};
+  if (hasOwn(wanted, "accent")) {
+    if (wanted.accent === null) delete next.accent;
+    else if (normalizeHex(wanted.accent)) next.accent = normalizeHex(wanted.accent);
+  }
+  if (hasOwn(wanted, "font")) {
+    if (wanted.font === null) delete next.font;
+    else if (FONTS.some((font) => font.id === wanted.font)) next.font = wanted.font;
+  }
+  const ordered = {};
+  if (next.accent) ordered.accent = next.accent;
+  if (next.font) ordered.font = next.font;
+  // Rebuilt so that `appearance` sits between `reading` and `slides`.
+  const { appearance: ignored, slides, ...rest } = copy;
+  return Object.keys(ordered).length === 0 ? { ...rest, slides } : { ...rest, appearance: ordered, slides };
+}
+
+const isIndex = (k, min, length) => Number.isInteger(k) && k >= min && k < length;
+
+/** Inserts a copy of `slide` after index `k` (clamped); a cover, or a full list, gives an unchanged copy. */
+function insertSlideAfter(slides, k, slide) {
+  const copy = clone(slides);
+  if (copy.length >= LIMITS.maxSlides || !isObject(slide) || slide.type === "cover") return copy;
+  const position = Number.isInteger(k) ? clamp(k, 0, copy.length - 1) + 1 : copy.length;
+  copy.splice(position, 0, clone(slide));
+  return copy;
+}
+
+function duplicateSlide(slides, k) {
+  const copy = clone(slides);
+  if (!isIndex(k, 1, copy.length) || copy.length >= LIMITS.maxSlides) return copy;
+  copy.splice(k + 1, 0, clone(copy[k]));
+  return copy;
+}
+
+function deleteSlide(slides, k) {
+  const copy = clone(slides);
+  if (isIndex(k, 1, copy.length)) copy.splice(k, 1);
+  return copy;
+}
+
+/** Splits entry `j` at `offset` into two entries (a new one at j+1), unless the list is full. */
+function splitEntry(list, j, offset, max) {
+  const copy = list.slice();
+  if (!isIndex(j, 0, copy.length)) return { list: copy, index: -1, offset: 0 };
+  const at = clamp(Number.isFinite(offset) ? Math.trunc(offset) : 0, 0, copy[j].length);
+  if (copy.length >= max) return { list: copy, index: j, offset: at };
+  copy.splice(j, 1, copy[j].slice(0, at), copy[j].slice(at));
+  return { list: copy, index: j + 1, offset: 0 };
+}
+
+/** Appends entry `j` to entry `j-1` when the result fits in `maxLength`. */
+function joinEntry(list, j, maxLength) {
+  const copy = list.slice();
+  if (!isIndex(j, 0, copy.length)) return { list: copy, index: -1, offset: 0 };
+  if (j < 1 || copy[j - 1].length + copy[j].length > maxLength) return { list: copy, index: j, offset: 0 };
+  const offset = copy[j - 1].length;
+  copy.splice(j - 1, 2, copy[j - 1] + copy[j]);
+  return { list: copy, index: j - 1, offset };
+}
+
+/** One half-minute step up or down; null means "no minutes". */
+function stepMinutes(minutes, direction) {
+  const m = minutes > 0 ? minutes : 0;
+  if (direction > 0) return Math.min(Math.floor(m * 2) / 2 + 0.5, LIMITS.maxMinutes);
+  const next = Math.ceil(m * 2) / 2 - 0.5;
+  return next <= 0 ? null : next;
+}
+
+const changeBlockKind = (block, kind) => editorToBlock({ ...blockToEditor(block), kind });
+
+const copySnapshot = (snapshot) => ({ sermon: clone(snapshot.sermon), selected: snapshot.selected });
+
+function createHistory(snapshot, limit = EDITOR_HISTORY.limit) {
+  const max = Number.isInteger(limit) && limit >= 1 ? limit : EDITOR_HISTORY.limit;
+  return { past: [], present: copySnapshot(snapshot), future: [], key: null, at: -Infinity, limit: max };
+}
+
+const copyHistory = (h) => ({ ...h, past: h.past.map(copySnapshot), present: copySnapshot(h.present), future: h.future.map(copySnapshot) });
+
+/** Records `snapshot` as the new present: nothing when the content is the same, a merge for the same key shortly after, else a new step. */
+function historyRecord(history, snapshot, { key = null, now = 0, merge = false, selectedBefore } = {}) {
+  const next = copyHistory(history);
+  const incoming = copySnapshot(snapshot);
+  if (sermonsEqual(incoming.sermon, next.present.sermon)) {
+    next.present.selected = incoming.selected;
+    return next;
+  }
+  const sameKey = key !== null && key === next.key && now >= next.at && now - next.at <= EDITOR_HISTORY.coalesceMs;
+  if (next.past.length > 0 && (merge === true || sameKey)) {
+    next.present = incoming;
+    if (merge !== true) next.at = now;
+    next.future = [];
+    if (sermonsEqual(next.present.sermon, next.past[next.past.length - 1].sermon)) {
+      const earlier = next.past.pop();
+      next.present = { sermon: earlier.sermon, selected: incoming.selected };
+      next.key = null;
+    }
+    return next;
+  }
+  const previous = next.present;
+  if (Number.isInteger(selectedBefore)) previous.selected = selectedBefore;
+  next.past.push(previous);
+  if (next.past.length > next.limit) next.past.shift();
+  next.present = incoming;
+  next.future = [];
+  next.key = key;
+  next.at = now;
+  return next;
+}
+
+function historyUndo(history) {
+  const next = copyHistory(history);
+  if (next.past.length === 0) return next;
+  next.future.unshift(next.present);
+  next.present = next.past.pop();
+  next.key = null;
+  next.at = -Infinity;
+  return next;
+}
+
+function historyRedo(history) {
+  const next = copyHistory(history);
+  if (next.future.length === 0) return next;
+  next.past.push(next.present);
+  next.present = next.future.shift();
+  next.key = null;
+  next.at = -Infinity;
+  return next;
+}
+
+const canUndo = (history) => history.past.length > 0;
+const canRedo = (history) => history.future.length > 0;
+
 /* ---------- Public API ---------- */
 
 globalThis.PulpitCore = Object.freeze({
   SCHEMA_VERSION, EXAMPLE_ID, LIMITS, STORAGE_KEYS, DEFAULT_SETTINGS, THEME_COLORS, MIN_CONTRAST, ACCENT_PRESETS, FONTS,
-  PROMPT_EXAMPLE,
+  PROMPT_EXAMPLE, EDITOR_HISTORY,
   parseJson, extractJson, readSermonText, validateSermon, serializeSermon, exportFilename, sermonsEqual, isExampleSermon,
   slugify, uniqueId, resolveIdCollision, createEmptySermon, forkSermon,
   tokenizeInline, parseVerses, normalizeStoredVerses, parseVerseLines, formatVerseLines,
@@ -1738,6 +1928,8 @@ globalThis.PulpitCore = Object.freeze({
   readLibrary, libraryIds, libraryGet, librarySave, libraryRename, libraryDelete,
   normalizeHex, relativeLuminance, contrastRatio, adjustAccent, effectiveAccent, resolveTheme, accentPresetId, fontById,
   buildPrompt, moveItem, moveSlide, createEmptySlide, changeSlideType, blockToEditor, editorToBlock, slideHasContent, blockHasContent,
+  insertSlideAfter, duplicateSlide, deleteSlide, splitEntry, joinEntry, stepMinutes, changeBlockKind,
+  createHistory, historyRecord, historyUndo, historyRedo, canUndo, canRedo, resolveAppearance, changeAppearance,
 });
 })();
 </script>

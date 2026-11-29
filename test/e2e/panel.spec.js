@@ -1,6 +1,6 @@
 const { test, expect } = require("@playwright/test");
 const { openApp, toSlide, scrimActive, readKey } = require("./helpers/app");
-const { sessionState } = require("./helpers/sermons");
+const { sessionState, emptyReadingExample } = require("./helpers/sermons");
 const { toRgbString } = require("./helpers/style");
 
 const body = (page) => page.locator("body");
@@ -27,8 +27,8 @@ test("[R-7.1][R-7.2][R-7.3] D toggles the panel; title and blocks of the slide; 
   await expect(page.locator("#panelBody h3").first()).toHaveCSS("color", toRgbString(accent));
 });
 
-test("[R-7.2] placeholders: reading slide, other slides and the cover", async ({ page }) => {
-  await openApp(page);
+test("[R-7.2][15.2] placeholders: reading slide, other slides and the cover (on the example without Bible text)", async ({ page }) => {
+  await openApp(page, { sermon: emptyReadingExample() });
   await expect(page.locator("#panelTitle")).toHaveText("Sem área VIP na casa do Rei");
   await expect(page.locator("#panelBody .nada")).toHaveText("Sem detalhes para este item.");
   await toSlide(page, 1);

@@ -2,6 +2,7 @@ const { test, expect } = require("@playwright/test");
 const {
   openApp, go, workingCopy, answerNextDialog, countDialogs, readKey, trackErrors, toSlide,
 } = require("./helpers/app");
+const { fixtureJson } = require("./helpers/fixtures");
 const { sermon, cover, item, richSermon, numberedSermon, emptySlidesSermon, sessionState } = require("./helpers/sermons");
 
 const MSG_FORK = "Uma cópia do exemplo foi criada para você editar. O exemplo original continua disponível em “Sermões salvos”.";
@@ -58,7 +59,7 @@ test("[N-9.1][N-3.2][N-9.2] the editor shows the working copy: fields, maxlength
     ["edTitle", "Título do sermão", "Sem área VIP na casa do Rei", "300"],
     ["edPassage", "Passagem bíblica", "Tiago 2.1-13", "200"],
     ["edReadingRef", "Referência da leitura", "Tiago 2.1-13", "200"],
-    ["edReadingVersion", "Versão da Bíblia", "NAA", "50"],
+    ["edReadingVersion", "Versão da Bíblia", "BLT", "50"],
   ]) {
     const input = page.locator(`#${id}`);
     await expect(set.getByLabel(label, { exact: true })).toHaveAttribute("id", id);
@@ -67,7 +68,7 @@ test("[N-9.1][N-3.2][N-9.2] the editor shows the working copy: fields, maxlength
   }
   const verses = set.getByLabel("Texto da leitura (um versículo por linha, começando pelo número)");
   await expect(verses).toHaveAttribute("id", "edVerses");
-  await expect(verses).toHaveValue("");
+  await expect(verses).toHaveValue(fixtureJson("blt-tiago-2.json").verses.map((v) => `${v.n} ${v.text}`).join("\n"));
   await expect(set.locator("p.hint")).toHaveText("Opcional. Se ficar vazio, o texto pode ser colado no próprio slide de leitura.");
 });
 
@@ -147,6 +148,9 @@ test("[N-9.2] a reading slide has no reminders fieldset but has details; the exa
   await expect(field(reading, "Tipo do slide")).toHaveValue("reading");
   await expect(reading.getByRole("group", { name: "Lembretes (até 3)" })).toHaveCount(0);
   await expect(reading.getByRole("group", { name: "Detalhes (painel lateral)" })).toHaveCount(1);
+  await expect(reading.locator("li.ed-block")).toHaveCount(1);
+  await expect(field(reading.locator("li.ed-block").first(), "Título do bloco")).toHaveValue("Texto bíblico");
+  await expect(field(reading.locator("li.ed-block").first(), "Formato")).toHaveValue("text");
   await expect(field(reading, "Título")).toHaveValue("Tiago 2.1-13");
   await expect(field(reading, "Minutos previstos")).toHaveValue("2");
 });

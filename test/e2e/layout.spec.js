@@ -11,10 +11,7 @@ const VIEWS = [
   ["#/biblioteca", "library"],
   ["#/aparencia", "appearance"],
 ];
-const LONG_VERSES = Array.from({ length: 14 }, (_, k) => ({
-  n: k + 1,
-  text: `Versículo de teste número ${k + 1} com texto suficiente para ocupar várias linhas numa tela estreita de celular, sem nenhuma palavra gigante.`,
-}));
+// The example's reading slide carries the 13 real BLT verses (PLAN 15), which is long enough to test the wrapping.
 
 const overflow = (page) =>
   page.evaluate(() => {
@@ -37,7 +34,6 @@ for (const theme of ["light", "dark"]) {
     await page.emulateMedia({ colorScheme: theme });
     await openApp(page, {
       seed: {
-        "pulpito:sermao-exemplo:leitura": LONG_VERSES,
         "pulpito-app:library": {
           version: 1,
           entries: [
@@ -73,7 +69,7 @@ for (const theme of ["light", "dark"]) {
 
   test(`[N-15.6][R-9.2] ${theme}: the cover, an item slide, the reading slide and the open panel fit the phone width`, MOBILE, async ({ page }) => {
     await page.emulateMedia({ colorScheme: theme });
-    await openApp(page, { seed: { "pulpito:sermao-exemplo:leitura": LONG_VERSES } });
+    await openApp(page);
     assertFits(await overflow(page), "cover");
 
     await toSlide(page, 5); // the longest title of the example

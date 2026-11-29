@@ -2,7 +2,7 @@
 
 This plan turns the single-sermon presenter (`private/auxiliar-pulpito.html`, gitignored) into a generic app published on GitHub Pages as `index.html` (repo `ThalesGSN/auxiliar-de-pulpito`, served from the repo root at https://thalesgsn.github.io/auxiliar-de-pulpito/).
 
-Requirement IDs: `R-x` are the existing requirements and `N-x` are the new ones. Both are in `auxiliar-pulpito-requirements.md`. Where the plan and the requirements doc disagree, **this plan wins**, and the reviewer should flag the conflict. Section 14 records the review fixes and wins over earlier sections.
+Requirement IDs: `R-x` are the existing requirements and `N-x` are the new ones. Both are in `auxiliar-pulpito-requirements.md`. Where the plan and the requirements doc disagree, **this plan wins**, and the reviewer should flag the conflict. Section 14 records the review fixes, and section 15 the example's Bible text; both win over earlier sections.
 
 ## 0. Pipeline rules
 
@@ -1157,7 +1157,7 @@ Tests compare these after loading the example. Font lists are compared after spl
 
 ### 8.1 Example sermon
 
-- The fixed id is `sermao-exemplo`. Its content is the embedded block, byte-identical to `examples/sermao-exemplo.json`. The reading has version `NAA` and `verses: []`, so the paste button shows `Colar texto NAA`.
+- The fixed id is `sermao-exemplo`. Its content is the embedded block, byte-identical to `examples/sermao-exemplo.json`. The reading text is the Bíblia Livre Para Todos (BLT); see 15.1. (Until v2.0.1 it had version `NAA` and `verses: []`.)
 - **Loaded on the first visit**: the app is never empty.
 - **Labeled** `Sermão de exemplo` wherever it appears: `#exampleBadge` on the cover, `#libCurrentExample` in the library and `#editorExampleNotice` in the editor.
 - **Always reloadable** with `#btnLoadExample`, which goes through activation and then navigates to `#/`.
@@ -1898,3 +1898,52 @@ When an entry's `savedAt` is a string that is not a valid date, its meta line om
 - **`Continuar`:** `#btnStart` reads `Continuar` whenever the session has started, as 1.2 now states.
 - **Source of truth:** `index.html` is the source. There is no build step, and nothing outside the repo is needed to change the app.
 - **Known behavior, not changed:** editing the example while presenting it creates the fork with a fresh session, so the presentation restarts from the cover.
+
+---
+
+## 15. Example reading text: Bíblia Livre Para Todos (v2.0.2)
+
+The user chose to show real Bible text in the example sermon, and picked the modern **Bíblia Livre Para Todos (BLT)**, © 2022 Free Bible Ministry, Inc., licensed CC BY-SA 4.0. Where this section conflicts with an earlier one (8.1, the 12.1 `example` rows, the 12.2 `reading` rows and 13.2), **this section wins**.
+
+### 15.1 The example's content
+
+- `test/fixtures/blt-tiago-2.json` is the verbatim reference: verses 1–13 of Tiago 2 from https://ebible.org/porblt/JAS02.htm, with footnote and cross-reference markup removed, plus the source, copyright and license.
+- `examples/sermao-exemplo.json` (byte-identical to the embedded `#example-sermon` block, canonical per `serializeSermon`, valid with 0 warnings):
+  - `reading.version` is `"BLT"`.
+  - `reading.verses` deep-equals the fixture's `verses` (13 verses, `n` 1–13).
+  - The reading slide (`Leitura`, `Tiago 2.1-13`, 2 min) has exactly one details block:
+    - `label` is `Texto bíblico`;
+    - `text` is `Tiago 2.1-13 na Bíblia Livre Para Todos (BLT), © 2022 Free Bible Ministry, Inc., sem alterações. Licença Creative Commons Atribuição-CompartilhaIgual 4.0 Internacional: creativecommons.org/licenses/by-sa/4.0. Fonte: ebible.org/porblt.`
+  - The notes that quote the passage use the BLT's wording:
+    - `“um lugar de honra”` and `“fique em pé ali”` (v. 3);
+    - `Lei real (Lv 19.18)` and `lei real` (v. 8);
+    - `“Ame ao seu próximo como a si mesmo”` (v. 8);
+    - `“falar e viver”` (v. 12).
+  - Everything else is unchanged:
+    - the id `sermao-exemplo`, the title and the passage;
+    - 10 non-cover slides and the estimated time of 20 min;
+    - the point titles (including `A misericórdia triunfa sobre o juízo`) and the Greek glosses.
+- On the example's reading slide, the verses are shown at once with their `sup` numbers. The panel title is `Tiago 2.1-13`, and the panel shows the `Texto bíblico` block, so there is no placeholder.
+
+### 15.2 The paste flow is tested on a sermon without text
+
+- The example now has text, so it no longer shows the paste button.
+- The paste flow itself (R-4.3.3 to R-4.3.6, 5.3 and 14.3) is unchanged, and so is its coverage. Tests that used the example's empty reading now use an **empty-reading example**, built in the test helpers. It is a deep copy of the example with:
+  - `id: "exemplo-sem-texto"`;
+  - `reading.version: "NAA"` and `reading.verses: []`;
+  - the reading slide's `details` removed.
+- Seeded as the working copy, it shows `Colar texto NAA` and the `Ler o texto em voz alta.` placeholder exactly as the example used to. Its reading override key is `pulpito:exemplo-sem-texto:leitura`.
+- Tests about the example's own identity stay on the real example. Those are the badge, the fork, the reserved id and the refusal to save it.
+
+### 15.3 Private guard, check (b), amended
+
+The BLT shares one 42-character phrase with the user's private NAA text by coincidence, in verse 12. It is not quoted here, because it is also NAA text. That shared phrase is not a leak. So:
+
+- The guard first asserts that the example's `reading.verses` (from `examples/sermao-exemplo.json`) deep-equals the fixture's `verses`.
+- It then removes every fixture verse text from each published file, replacing each with `"\n"`, before checking that no 40-character window of any original verse appears.
+- Checks (a), (c) and (d) are unchanged.
+
+### 15.4 Credits (documentation, not tested)
+
+- The README's "About the example sermon" section names the BLT, its copyright holder, the license and the source.
+- It states that the Bible text is under CC BY-SA 4.0 while the rest of the repository is MIT.

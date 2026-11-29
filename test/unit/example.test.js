@@ -5,7 +5,9 @@ const fs = require("node:fs");
 const path = require("node:path");
 const vm = require("node:vm");
 const { loadCore, readBlock, readIndexHtml, ROOT } = require("./helpers/load-core");
-const { exampleText } = require("./helpers/fixtures");
+const { exampleText, exampleJson, fixtureJson } = require("./helpers/fixtures");
+
+const BLT = fixtureJson("blt-tiago-2.json");
 
 const C = loadCore();
 const PRIVATE_FILE = path.join(ROOT, "private", "auxiliar-pulpito.html");
@@ -18,8 +20,65 @@ test("[N-3.1][N-2.7] the example file validates (0 errors, 0 warnings) and is it
   assert.deepEqual(r.warnings, []);
   assert.equal(C.serializeSermon(r.sermon), text, "byte-for-byte");
   assert.equal(r.sermon.id, C.EXAMPLE_ID);
-  assert.deepEqual(r.sermon.reading.verses, []);
-  assert.equal(r.sermon.reading.version, "NAA");
+  assert.deepEqual(r.sermon.reading.verses, BLT.verses);
+  assert.equal(r.sermon.reading.version, "BLT");
+});
+
+test("[15.1][N-3.1] the example's reading is the verbatim BLT text: 13 verses numbered 1 to 13, the fixture's own, the BLT version", () => {
+  const { sermon } = C.readSermonText(exampleText());
+  assert.equal(sermon.reading.version, "BLT");
+  assert.equal(sermon.reading.reference, "Tiago 2.1-13");
+  assert.equal(sermon.reading.verses.length, 13);
+  assert.deepEqual(sermon.reading.verses.map((v) => v.n), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13]);
+  assert.deepEqual(sermon.reading.verses, BLT.verses);
+  assert.deepEqual(exampleJson().reading.verses, BLT.verses);
+  assert.deepEqual(Object.keys(BLT).sort(), ["copyright", "license", "reference", "source", "translation", "verses"]);
+  assert.equal(BLT.reference, "Tiago 2.1-13");
+});
+
+test("[15.1][N-3.1] the reading slide has exactly one details block: the Texto bíblico credit, with the exact text", () => {
+  const { sermon } = C.readSermonText(exampleText());
+  const slide = sermon.slides.find((s) => s.type === "reading");
+  assert.equal(slide.label, "Leitura");
+  assert.equal(slide.title, "Tiago 2.1-13");
+  assert.equal(slide.minutes, 2);
+  assert.deepEqual(slide.details, [
+    {
+      label: "Texto bíblico",
+      text: "Tiago 2.1-13 na Bíblia Livre Para Todos (BLT), © 2022 Free Bible Ministry, Inc., sem alterações. Licença Creative Commons Atribuição-CompartilhaIgual 4.0 Internacional: creativecommons.org/licenses/by-sa/4.0. Fonte: ebible.org/porblt.",
+    },
+  ]);
+});
+
+test("[15.1][N-3.1] the notes quote the passage in the BLT's wording and no longer in the NAA's", () => {
+  const { sermon } = C.readSermonText(exampleText());
+  const notes = JSON.stringify(sermon.slides);
+  for (const quote of [
+    "“um lugar de honra”",
+    "“fique em pé ali”",
+    "Lei real (Lv 19.18)",
+    "lei real",
+    "“Ame ao seu próximo como a si mesmo”",
+    "“falar e viver”",
+  ]) {
+    assert.ok(notes.includes(quote), `the notes must contain ${quote}`);
+  }
+  for (const naa of ["um bom lugar", "fique ali de pé", "Lei régia", "lei régia", "Amarás o teu próximo", "falem e ajam"]) {
+    assert.ok(!notes.includes(naa), `the NAA wording must be gone: ${naa}`);
+  }
+});
+
+test("[15.1][N-3.2][R-4.1.1] everything else is unchanged: id, title, passage, 10 slides, 20 min, the point titles", () => {
+  const { sermon } = C.readSermonText(exampleText());
+  assert.equal(sermon.id, "sermao-exemplo");
+  assert.equal(sermon.title, "Sem área VIP na casa do Rei");
+  assert.equal(sermon.passage, "Tiago 2.1-13");
+  assert.equal(sermon.slides.length - 1, 10);
+  assert.equal(C.estimatedMinutes(sermon), 20);
+  const titles = sermon.slides.map((s) => s.title);
+  for (const t of ["Oração inicial", "A régua do coração", "A misericórdia triunfa sobre o juízo", "Deus honra quem o mundo despreza", "Oração final"]) {
+    assert.ok(titles.includes(t), t);
+  }
 });
 
 test("[N-3.1] the embedded example-sermon block, trimmed, equals the file, trimmed", () => {
@@ -90,12 +149,16 @@ test(
 
     const published = [readIndexHtml(), exampleText()];
 
-    // (b) no 40-character window of any verse text appears in the published files
+    // (b) no 40-character window of any verse text appears in the published files. The example carries the
+    // BLT text (PLAN 15.3): it must be the fixture's, and the BLT verses are cut out of the published files
+    // first, because the BLT shares one 42-character phrase with the private NAA text by coincidence.
+    assert.deepEqual(exampleJson().reading.verses, BLT.verses, "the example's verses are the BLT fixture's");
+    const withoutBlt = published.map((file) => BLT.verses.reduce((text, v) => text.split(v.text).join("\n"), file));
     const verseTexts = (orig.reading?.verses ?? []).map((v) => v.text).filter((t) => typeof t === "string");
     assert.ok(verseTexts.length > 0, "the original has verses to compare against");
     for (const text of verseTexts) {
       for (const w of windows(text)) {
-        for (const file of published) assert.ok(!file.includes(w), "a verse text leaked into a published file");
+        for (const file of withoutBlt) assert.ok(!file.includes(w), "a verse text leaked into a published file");
       }
     }
 

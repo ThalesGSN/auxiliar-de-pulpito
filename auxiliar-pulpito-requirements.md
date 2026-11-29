@@ -222,7 +222,7 @@ The sections below add the features of version 2. Each `N-x` id is stable and is
 
 ## 12. (N-3) Example sermon
 
-- **N-3.1** The app ships with a neutral example sermon (`examples/sermao-exemplo.json`, embedded identically in `index.html`). It is derived from the original sermon, without personal content. It contains no copyrighted Bible text: `verses` is empty and the version is "NAA", so the paste feature is shown. It demonstrates every slide type, every kind of details block and the italic and bold markup.
+- **N-3.1** The app ships with a neutral example sermon (`examples/sermao-exemplo.json`, embedded identically in `index.html`). It is derived from the original sermon, without personal content. Its reading is Tiago 2.1-13 in the openly licensed Bíblia Livre Para Todos (BLT, CC BY-SA 4.0), credited in the reading slide's notes (PLAN §15); it contains no other Bible translation's text. The paste feature appears for any sermon whose `verses` are empty. It demonstrates every slide type, every kind of details block and the italic and bold markup.
 - **N-3.2** The example has the fixed id `sermao-exemplo`. It is labeled "Sermão de exemplo" on the cover, on the saved-sermons page and in the editor.
 - **N-3.3** The example is loaded on the first visit, so the app is never empty. It can always be loaded again from "Sermões salvos".
 - **N-3.4** Editing the example creates the user's own copy, with a new id and without the example label. The example itself never changes. Pasting the reading text does not count as editing.

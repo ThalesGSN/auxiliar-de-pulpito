@@ -1,6 +1,7 @@
 const { test, expect } = require("@playwright/test");
 const { openApp, isInert, readKey, trackErrors, KEYS, workingCopy } = require("./helpers/app");
 const { fixtureJson } = require("./helpers/fixtures");
+const { emptyReadingExample, EMPTY_READING_ID, EMPTY_READING_KEY } = require("./helpers/sermons");
 
 const DICA =
   "→ espaço avançar · ← voltar · D detalhes · T pausar cronômetro · F fixar painel No toque: deslize para os lados ou toque nas bordas da tela.";
@@ -47,7 +48,7 @@ test("[R-4.1.2] a sub-minute sermon shows the estimate in seconds", async ({ pag
 
 test("[R-4.1.3][R-4.1.4][R-8.5] Start, Continuar, Reiniciar do zero; Reset keeps pinned and the pasted text", async ({ page }) => {
   const pasted = [{ n: 1, text: "Texto de teste um." }];
-  await openApp(page, { seed: { "pulpito:sermao-exemplo:leitura": pasted } });
+  await openApp(page, { sermon: emptyReadingExample(), seed: { [EMPTY_READING_KEY]: pasted } });
   await page.locator("#btnStart").click();
   await expect(page.locator("#count")).toHaveText("1 / 10");
 
@@ -61,10 +62,10 @@ test("[R-4.1.3][R-4.1.4][R-8.5] Start, Continuar, Reiniciar do zero; Reset keeps
   await expect(page.locator("#btnStart")).toHaveText("Start");
   await expect(page.locator("#btnReset")).toHaveCount(0);
   await expect(page.locator("#timer")).toHaveText("00:00");
-  expect(await readKey(page, "pulpito:sermao-exemplo")).toMatchObject({
+  expect(await readKey(page, `pulpito:${EMPTY_READING_ID}`)).toMatchObject({
     i: 0, started: false, acc: 0, runSince: null, mark: null, sAcc: {}, pinned: true,
   });
-  expect(await readKey(page, "pulpito:sermao-exemplo:leitura")).toEqual(pasted);
+  expect(await readKey(page, EMPTY_READING_KEY)).toEqual(pasted);
 });
 
 test("[N-15.1][N-15.4] #coverNav has the five links in order; Enter on a focused link navigates and does not start", { tag: ["@mobile"] }, async ({ page }) => {

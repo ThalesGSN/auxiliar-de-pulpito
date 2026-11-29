@@ -1,8 +1,11 @@
 const { test, expect } = require("@playwright/test");
 const fs = require("node:fs");
 const { openApp, toSlide, readKey, go, isInert, importText } = require("./helpers/app");
-const { fixtureJson, fixtureText } = require("./helpers/fixtures");
-const { sermon, cover, reading } = require("./helpers/sermons");
+const { fixtureJson, fixtureText, exampleJson } = require("./helpers/fixtures");
+const { sermon, cover, reading, emptyReadingExample, EMPTY_READING_KEY: KEY } = require("./helpers/sermons");
+
+// The example now carries Bible text (PLAN 15), so the paste flow runs on a copy without it (PLAN 15.2).
+const EX = emptyReadingExample();
 
 const PLACEHOLDER = "Cole aqui o texto com os números dos versículos (ex.: 1 Meus irmãos... 2 Porque, se...)";
 const PASTE = "1 Primeira frase de teste. 2 Segunda frase aqui. 3 Terceira frase por fim.";
@@ -14,7 +17,7 @@ const PASTED = [
 const PASTED_TEXT = "1Primeira frase de teste. 2Segunda frase aqui. 3Terceira frase por fim.";
 
 test("[R-4.3.1][R-4.3.3][R-4.3.7] the reading slide: label line, reference and version, empty-text message, zones off", { tag: ["@mobile"] }, async ({ page }) => {
-  await openApp(page);
+  await openApp(page, { sermon: EX });
   await toSlide(page, 3);
   const slide = page.locator("#stage .leitura");
   await expect(page.locator("body")).toHaveClass(/on-leitura/);
@@ -39,7 +42,7 @@ test("[R-4.3.1][R-7.2] the panel title is the slide title; the stage shows the r
 });
 
 test("[R-4.3.2][R-4.3.3][R-4.3.4][R-4.3.5] paste: open, cancel, save; verse numbers as sup; the replace link", { tag: ["@mobile"] }, async ({ page }) => {
-  await openApp(page);
+  await openApp(page, { sermon: EX });
   await toSlide(page, 3);
   await page.locator("#btnEdit").click();
   await expect(page.locator("#colar")).toHaveClass(/on/);
@@ -69,7 +72,7 @@ test("[R-4.3.2][R-4.3.3][R-4.3.4][R-4.3.5] paste: open, cancel, save; verse numb
 });
 
 test("[R-4.3.4][R-4.3.5] substituir texto replaces the text", async ({ page }) => {
-  await openApp(page);
+  await openApp(page, { sermon: EX });
   await toSlide(page, 3);
   await page.locator("#btnEdit").click();
   await page.locator("#txtIn").fill(PASTE);
@@ -83,12 +86,12 @@ test("[R-4.3.4][R-4.3.5] substituir texto replaces the text", async ({ page }) =
 });
 
 test("[R-4.3.5][R-4.3.6][R-8.3][R-8.5] a saved paste is stored as [{n,text}], survives reload and Reset", async ({ page }) => {
-  await openApp(page);
+  await openApp(page, { sermon: EX });
   await toSlide(page, 3);
   await page.locator("#btnEdit").click();
   await page.locator("#txtIn").fill(PASTE);
   await page.locator("#btnOk").click();
-  expect(await readKey(page, "pulpito:sermao-exemplo:leitura")).toEqual(PASTED);
+  expect(await readKey(page, KEY)).toEqual(PASTED);
 
   await page.reload();
   await expect(page.locator("#count")).toHaveText("3 / 10");
@@ -96,29 +99,29 @@ test("[R-4.3.5][R-4.3.6][R-8.3][R-8.5] a saved paste is stored as [{n,text}], su
 
   await page.keyboard.press("Home");
   await page.locator("#btnReset").click();
-  expect(await readKey(page, "pulpito:sermao-exemplo:leitura")).toEqual(PASTED);
+  expect(await readKey(page, KEY)).toEqual(PASTED);
   await toSlide(page, 3);
   await expect(page.locator("#texto")).toHaveText(PASTED_TEXT);
 });
 
 test("[R-4.3.5][R-4.3.6] an empty paste does nothing", async ({ page }) => {
-  await openApp(page);
+  await openApp(page, { sermon: EX });
   await toSlide(page, 3);
   await page.locator("#btnEdit").click();
   await page.locator("#txtIn").fill("   \n  ");
   await page.locator("#btnOk").click();
-  expect(await readKey(page, "pulpito:sermao-exemplo:leitura")).toBeNull();
+  expect(await readKey(page, KEY)).toBeNull();
   await expect(page.locator("#texto")).toHaveCount(0);
   await expect(page.locator("#btnEdit")).toHaveText("Colar texto NAA");
 });
 
 test("[R-4.3.6] the paste parser strips footnote markers and splits verses in sequence", async ({ page }) => {
-  await openApp(page);
+  await openApp(page, { sermon: EX });
   await toSlide(page, 3);
   await page.locator("#btnEdit").click();
   await page.locator("#txtIn").fill("1 Texto #1Co 1.26 com nota. 2 Outro #Mt 5.3 trecho.");
   await page.locator("#btnOk").click();
-  expect(await readKey(page, "pulpito:sermao-exemplo:leitura")).toEqual([
+  expect(await readKey(page, KEY)).toEqual([
     { n: 1, text: "Texto com nota." },
     { n: 2, text: "Outro trecho." },
   ]);
@@ -126,7 +129,8 @@ test("[R-4.3.6] the paste parser strips footnote markers and splits verses in se
 
 test("[R-4.3.5] a legacy {n,t} text stored for the sermon is shown", async ({ page }) => {
   await openApp(page, {
-    seed: { "pulpito:sermao-exemplo:leitura": [{ n: 1, t: "Texto legado um." }, { n: 2, t: "Texto legado dois." }] },
+    sermon: EX,
+    seed: { [KEY]: [{ n: 1, t: "Texto legado um." }, { n: 2, t: "Texto legado dois." }] },
   });
   await toSlide(page, 3);
   await expect(page.locator("#texto")).toHaveText("1Texto legado um. 2Texto legado dois.");
@@ -186,22 +190,6 @@ test("[N-9.5][N-12.4] editing the verses in the editor updates the reading slide
   await expect(page.locator("#btnEdit")).toHaveText("Colar texto TST");
 });
 
-test("[N-12.4] loading the example again restores the text pasted for its id", async ({ page }) => {
-  await openApp(page);
-  await toSlide(page, 3);
-  await page.locator("#btnEdit").click();
-  await page.locator("#txtIn").fill(PASTE);
-  await page.locator("#btnOk").click();
-
-  await importText(page, fixtureText("collision-a.json"));
-  await expect(page.locator("#jsonResult")).toHaveAttribute("data-state", "success");
-  await go(page, "#/biblioteca");
-  await page.locator("#btnLoadExample").click();
-  await expect(page.locator("body")).toHaveAttribute("data-view", "presenter");
-  await expect(page.locator("#count")).toHaveText("3 / 10");
-  await expect(page.locator("#texto")).toHaveText(PASTED_TEXT);
-});
-
 // ---------------------------------------------------------------------------
 // 14.3 Pasted readings are never cut
 // ---------------------------------------------------------------------------
@@ -209,8 +197,8 @@ test("[N-12.4] loading the example again restores the text pasted for its id", a
 const MSG_READING_TOO_LONG =
   "Este texto é longo demais para ser guardado: cada versículo pode ter até 100.000 caracteres, e a leitura, até 999 versículos.";
 
-async function openPasteBox(page, sermonOptions) {
-  await openApp(page, sermonOptions);
+async function openPasteBox(page, options = {}) {
+  await openApp(page, { sermon: EX, ...options });
   await toSlide(page, 3);
   await page.locator("#btnEdit").click();
   await expect(page.locator("#colar")).toHaveClass(/on/);
@@ -224,11 +212,11 @@ test("[14.3][R-4.3.5][R-4.3.6] pasting 6,000 characters with no verse numbers sh
   await page.locator("#btnOk").click();
   await expect(page.locator("#texto sup")).toHaveText(["1"]);
   expect((await page.locator("#texto").textContent()).length).toBe(1 + text.length);
-  expect(await readKey(page, "pulpito:sermao-exemplo:leitura")).toEqual([{ n: 1, text }]);
+  expect(await readKey(page, KEY)).toEqual([{ n: 1, text }]);
   await page.reload();
   await expect(page.locator("#count")).toHaveText("3 / 10");
   expect((await page.locator("#texto").textContent()).length).toBe(1 + text.length);
-  expect(await readKey(page, "pulpito:sermao-exemplo:leitura")).toEqual([{ n: 1, text }]);
+  expect(await readKey(page, KEY)).toEqual([{ n: 1, text }]);
 });
 
 test("[14.3] #pasteError is a hidden, empty alert while there is no error", async ({ page }) => {
@@ -248,7 +236,7 @@ test("[14.3] more than 999 verses are not saved: the box stays open with the tex
   await expect(page.locator("#colar")).toHaveClass(/on/);
   await expect(page.locator("#txtIn")).toHaveValue(text);
   await expect(page.locator("#texto")).toHaveCount(0);
-  expect(await readKey(page, "pulpito:sermao-exemplo:leitura")).toBeNull();
+  expect(await readKey(page, KEY)).toBeNull();
 });
 
 test("[14.3] a verse longer than 100,000 characters is not saved either", async ({ page }) => {
@@ -259,7 +247,7 @@ test("[14.3] a verse longer than 100,000 characters is not saved either", async 
   await expect(page.locator("#pasteError")).toHaveText(MSG_READING_TOO_LONG);
   await expect(page.locator("#colar")).toHaveClass(/on/);
   expect(await page.locator("#txtIn").inputValue()).toHaveLength(text.length);
-  expect(await readKey(page, "pulpito:sermao-exemplo:leitura")).toBeNull();
+  expect(await readKey(page, KEY)).toBeNull();
 });
 
 test("[14.3] exactly 999 verses, and a verse of exactly 100,000 characters, are saved whole", async ({ page }) => {
@@ -268,13 +256,13 @@ test("[14.3] exactly 999 verses, and a verse of exactly 100,000 characters, are 
   await page.locator("#txtIn").fill(many);
   await page.locator("#btnOk").click();
   await expect(page.locator("#texto sup")).toHaveCount(999);
-  expect(await readKey(page, "pulpito:sermao-exemplo:leitura")).toHaveLength(999);
+  expect(await readKey(page, KEY)).toHaveLength(999);
 
   await page.locator("#btnEdit").click();
   await page.locator("#txtIn").fill("1 " + "a".repeat(100_000));
   await page.locator("#btnOk").click();
   await expect(page.locator("#texto sup")).toHaveCount(1);
-  expect((await readKey(page, "pulpito:sermao-exemplo:leitura"))[0].text).toHaveLength(100_000);
+  expect((await readKey(page, KEY))[0].text).toHaveLength(100_000);
 });
 
 test("[14.3] opening or cancelling the paste box clears the error", async ({ page }) => {
@@ -299,7 +287,7 @@ test("[14.3] opening or cancelling the paste box clears the error", async ({ pag
 
 for (const key of ["Enter", "Space"]) {
   test(`[14.8][R-6.2][N-15.4] on the reading slide, focusing the paste button and pressing ${key} opens the box and the counter does not change`, async ({ page }) => {
-    await openApp(page);
+    await openApp(page, { sermon: EX });
     await toSlide(page, 3);
     await page.locator("#btnEdit").focus();
     await page.keyboard.press(key);
@@ -310,7 +298,7 @@ for (const key of ["Enter", "Space"]) {
 }
 
 test("[14.8][R-4.3.5] typing a text, Tab to Salvar and Enter saves the verses without changing the slide; Cancelar with Enter closes", async ({ page }) => {
-  await openApp(page);
+  await openApp(page, { sermon: EX });
   await toSlide(page, 3);
   await page.locator("#btnEdit").click();
   await page.locator("#txtIn").fill(PASTE);
@@ -319,7 +307,7 @@ test("[14.8][R-4.3.5] typing a text, Tab to Salvar and Enter saves the verses wi
   await page.keyboard.press("Enter");
   await expect(page.locator("#texto")).toHaveText(PASTED_TEXT);
   await expect(page.locator("#count")).toHaveText("3 / 10");
-  expect(await readKey(page, "pulpito:sermao-exemplo:leitura")).toEqual(PASTED);
+  expect(await readKey(page, KEY)).toEqual(PASTED);
 
   await page.locator("#btnEdit").click();
   await page.locator("#btnCancel").focus();
@@ -329,7 +317,7 @@ test("[14.8][R-4.3.5] typing a text, Tab to Salvar and Enter saves the verses wi
 });
 
 test("[14.8] the other shortcuts are unchanged while a stage button has focus: arrows still navigate", async ({ page }) => {
-  await openApp(page);
+  await openApp(page, { sermon: EX });
   await toSlide(page, 3);
   await page.locator("#btnEdit").focus();
   await page.keyboard.press("ArrowLeft");
@@ -339,4 +327,98 @@ test("[14.8] the other shortcuts are unchanged while a stage button has focus: a
   await page.locator("#btnEdit").focus();
   await page.keyboard.press("d");
   await expect(page.locator("body")).toHaveClass(/panel-open/);
+});
+
+// ---------------------------------------------------------------------------
+// 15.1 The example's reading slide shows the Bíblia Livre Para Todos text
+// ---------------------------------------------------------------------------
+
+const BLT = fixtureJson("blt-tiago-2.json");
+const BLT_TEXT = BLT.verses.map((v) => `${v.n}${v.text}`).join(" ");
+const BLT_NOTE = exampleJson().slides[3].details[0].text;
+
+test("[15.1][N-3.1][R-4.3.2] the example's reading slide shows the 13 BLT verses at once, with the BLT label and no paste button", { tag: ["@mobile"] }, async ({ page }) => {
+  await openApp(page);
+  await toSlide(page, 3);
+  const slide = page.locator("#stage .leitura");
+  await expect(slide.locator(".head .rotulo")).toHaveText("Leitura · 2 min");
+  await expect(slide.locator(".head h1.titulo")).toHaveText(/^Tiago 2\.1-13\s*BLT$/);
+  await expect(slide.locator(".head h1.titulo span.versao")).toHaveText("BLT");
+  await expect(page.locator("#texto sup")).toHaveText(Array.from({ length: 13 }, (_, k) => String(k + 1)));
+  await expect(page.locator("#texto")).toHaveText(BLT_TEXT);
+  await expect(page.locator("#texto")).toContainText(BLT.verses[0].text);
+  await expect(page.locator("#texto")).toContainText(BLT.verses[12].text);
+  await expect(slide.locator(".vazio")).toHaveCount(0);
+  await expect(page.getByText("Colar texto")).toHaveCount(0);
+  await expect(page.getByText("ainda não foi inserido")).toHaveCount(0);
+  await expect(page.locator("#colar")).not.toHaveClass(/on/);
+});
+
+test("[15.1][R-7.2] the panel of the example's reading slide shows the Texto bíblico block, not a placeholder", async ({ page }) => {
+  await openApp(page);
+  await toSlide(page, 3);
+  await page.keyboard.press("d");
+  await expect(page.locator("body")).toHaveClass(/panel-open/);
+  await expect(page.locator("#panelTitle")).toHaveText("Tiago 2.1-13");
+  await expect(page.locator("#panelBody h3")).toHaveText(["Texto bíblico"]);
+  await expect(page.locator("#panelBody p")).toHaveText([BLT_NOTE]);
+  await expect(page.locator("#panelBody .nada")).toHaveCount(0);
+  expect(BLT_NOTE).toBe(
+    "Tiago 2.1-13 na Bíblia Livre Para Todos (BLT), © 2022 Free Bible Ministry, Inc., sem alterações. Licença Creative Commons Atribuição-CompartilhaIgual 4.0 Internacional: creativecommons.org/licenses/by-sa/4.0. Fonte: ebible.org/porblt."
+  );
+});
+
+test("[15.1][N-3.3] Carregar sermão de exemplo shows the BLT text again, and the text survives a reload", async ({ page }) => {
+  await openApp(page, { sermon: fixtureJson("collision-a.json") });
+  await go(page, "#/biblioteca");
+  await page.locator("#btnLoadExample").click();
+  await expect(page.locator("body")).toHaveAttribute("data-view", "presenter");
+  await toSlide(page, 3);
+  await expect(page.locator("#texto sup")).toHaveCount(13);
+  await page.reload();
+  await expect(page.locator("#count")).toHaveText("3 / 10");
+  await expect(page.locator("#texto")).toHaveText(BLT_TEXT);
+});
+
+test("[15.1][R-4.3.4][N-3.4] replacing the example's BLT text is not an edit (no fork); loading the example again brings the BLT text back", async ({ page }) => {
+  await openApp(page);
+  await toSlide(page, 3);
+  await page.locator("#btnEdit").click();
+  await page.locator("#txtIn").fill(PASTE);
+  await page.locator("#btnOk").click();
+  await expect(page.locator("#texto")).toHaveText(PASTED_TEXT);
+  expect((await readKey(page, "pulpito-app:current")).sermon.id).toBe("sermao-exemplo");
+
+  await go(page, "#/biblioteca");
+  await page.locator("#btnLoadExample").click();
+  await expect(page.locator("body")).toHaveAttribute("data-view", "presenter");
+  await expect(page.locator("#count")).toHaveText("3 / 10");
+  await expect(page.locator("#texto")).toHaveText(BLT_TEXT);
+});
+
+// ---------------------------------------------------------------------------
+// 15.2 The restored text of a sermon without verses (the override), on the empty-reading example
+// ---------------------------------------------------------------------------
+
+test("[N-12.4][15.2] opening a saved sermon whose verses are empty restores the text pasted for its id", async ({ page }) => {
+  const saved = { id: EX.id, name: "Exemplo sem texto", savedAt: "2026-02-01T10:00:00.000Z", sermon: EX };
+  await openApp(page, {
+    sermon: fixtureJson("collision-a.json"),
+    seed: { "pulpito-app:library": { version: 1, entries: [saved] }, [KEY]: PASTED },
+  });
+  await go(page, "#/biblioteca");
+  await page.getByRole("button", { name: "Abrir Exemplo sem texto", exact: true }).click();
+  await expect(page.locator("body")).toHaveAttribute("data-view", "presenter");
+  await toSlide(page, 3);
+  await expect(page.locator("#texto")).toHaveText(PASTED_TEXT);
+});
+
+test("[15.2][R-7.2] the empty-reading example shows Colar texto NAA and the read-aloud placeholder in the panel", async ({ page }) => {
+  await openApp(page, { sermon: EX });
+  await toSlide(page, 3);
+  await expect(page.locator("#btnEdit")).toHaveText("Colar texto NAA");
+  await page.keyboard.press("d");
+  await expect(page.locator("#panelTitle")).toHaveText("Tiago 2.1-13");
+  await expect(page.locator("#panelBody .nada")).toHaveText("Ler o texto em voz alta.");
+  await expect(page.locator("#exampleBadge")).toHaveCount(0);
 });

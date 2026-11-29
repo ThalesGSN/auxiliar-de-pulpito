@@ -143,7 +143,7 @@ test.describe("light theme contrast", () => {
   };
 
   test("[N-14.4][N-6.1] in the light theme the presenter's text meets 4.5:1: body, counter, hint, notes, reading text and labels", async ({ page }) => {
-    await openApp(page, { seed: { "pulpito:sermao-exemplo:leitura": [{ n: 1, text: "Texto de teste um." }, { n: 2, text: "Texto de teste dois." }] } });
+    await openApp(page);
     expect(await check(page, "body, #stage .dica, #stage .capa .rotulo, #stage .capa h1", "cover")).toBeGreaterThan(2);
 
     await toSlide(page, 2);

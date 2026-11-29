@@ -39,7 +39,7 @@ test.describe("dark theme oracle", () => {
   test.use({ colorScheme: "dark" });
 
   test("[N-6.1][R-9.1][N-8.1] with default settings in the dark theme, every row of the PLAN 7.2 oracle matches", async ({ page }) => {
-    await openApp(page, { clock: true, seed: { "pulpito:sermao-exemplo:leitura": [{ n: 1, text: "Texto de teste." }] } });
+    await openApp(page, { clock: true });
     const one = (sel) => page.locator(sel).first();
 
     await expect(html(page)).toHaveAttribute("data-theme", "dark");

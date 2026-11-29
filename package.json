@@ -1,0 +1,12 @@
+{
+  "name": "auxiliar-de-pulpito",
+  "version": "2.0.0",
+  "description": "Auxiliar de púlpito: presenter view for preaching sermons, with timers, notes, editor and JSON import.",
+  "scripts": {},
+  "license": "MIT",
+  "type": "commonjs",
+  "private": true,
+  "devDependencies": {
+    "@playwright/test": "^1.65.1"
+  }
+}

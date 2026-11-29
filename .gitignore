@@ -1,0 +1,13 @@
+# dependencies and test output
+node_modules/
+test-results/
+playwright-report/
+blob-report/
+.playwright/
+
+# personal, never published (original sermon file and private exports)
+private/
+
+# OS / editor
+.DS_Store
+*.swp

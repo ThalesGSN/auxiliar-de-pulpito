@@ -144,6 +144,12 @@ const longSermon = () =>
     slides: [coverSlide(), ...Array.from({ length: 17 }, (_, k) => itemSlide(`Slide ${k + 1}`, { minutes: k === 0 ? 120 : 1 }))],
   });
 
+/** Start requests full screen, and Chromium refuses to resize a fullscreen window: stub it out. */
+const stubFullscreen = (page) =>
+  page.addInitScript(() => {
+    Element.prototype.requestFullscreen = () => Promise.resolve();
+  });
+
 async function holdClock(page) {
   await page.keyboard.press("t");
   await page.clock.runFor(300);
@@ -203,6 +209,7 @@ function assertTopBar(g, where) {
 
 for (const [width, height] of [[360, 740], [393, 851]]) {
   test(`[14.13][N-15.6][R-9.4] ${width}x${height}: on slide 16 of 17 the top bar fits with the total past 1:00:00, and with the item in overrun (+12:34)`, MOBILE, async ({ page }) => {
+    await stubFullscreen(page);
     await page.setViewportSize({ width, height });
     await openApp(page, { sermon: longSermon(), clock: true });
     await page.keyboard.press("ArrowRight");
@@ -229,6 +236,7 @@ for (const [width, height] of [[360, 740], [393, 851]]) {
 }
 
 test("[14.13] on the phone the counter wraps nowhere even with the widest text, and the top bar padding is reduced", MOBILE, async ({ page }) => {
+  await stubFullscreen(page);
   await page.setViewportSize({ width: 360, height: 740 });
   await openApp(page, { sermon: longSermon(), clock: true });
   await page.keyboard.press("ArrowRight");
@@ -249,6 +257,7 @@ function assert17(g) {
 }
 
 test("[14.13] above 480 px the counter stays beside the item timer, as before", MOBILE, async ({ page }) => {
+  await stubFullscreen(page);
   await page.setViewportSize({ width: 700, height: 900 });
   await openApp(page, { sermon: longSermon(), clock: true });
   await page.keyboard.press("ArrowRight");

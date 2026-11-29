@@ -8,8 +8,8 @@ const result = (page) => page.locator("#libraryImportResult");
 const body = (page) => page.locator("body");
 const file = (name, text) => ({ name, mimeType: "application/json", buffer: Buffer.from(text) });
 
-async function openLibrary(page) {
-  await openApp(page, { hash: "#/biblioteca" });
+async function openLibrary(page, options = {}) {
+  await openApp(page, { ...options, hash: "#/biblioteca" });
   await expect(page.locator("body")).toHaveAttribute("data-view", "library");
 }
 

@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "id": "sem-versao",
+  "title": "Sermão sem versão",
+  "passage": "Sl 2",
+  "reading": {
+    "reference": "Sl 2",
+    "version": "",
+    "verses": []
+  },
+  "slides": [
+    {
+      "type": "cover"
+    },
+    {
+      "type": "reading",
+      "label": "Leitura",
+      "title": "Sl 2",
+      "minutes": 1
+    }
+  ]
+}

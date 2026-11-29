@@ -1,0 +1,87 @@
+{
+  "id": "legado",
+  "title": "Estudo legado de teste",
+  "passage": "Sl 23",
+  "reading": {
+    "reference": "Sl 23",
+    "version": "TST",
+    "verses": [
+      {
+        "n": 1,
+        "text": "Texto um."
+      },
+      {
+        "n": 2,
+        "text": "Texto dois."
+      }
+    ]
+  },
+  "slides": [
+    {
+      "type": "cover"
+    },
+    {
+      "type": "item",
+      "minutes": 2,
+      "label": "",
+      "title": "Oração inicial",
+      "points": []
+    },
+    {
+      "type": "item",
+      "minutes": 3.5,
+      "label": "Introdução",
+      "title": "Abertura do estudo",
+      "points": [
+        "Primeiro lembrete",
+        "*Segundo* lembrete em itálico",
+        "Terceiro lembrete"
+      ],
+      "details": [
+        {
+          "label": "Nota",
+          "text": "Texto de apoio da introdução."
+        },
+        {
+          "label": "Contexto",
+          "paragraphs": [
+            "Primeiro parágrafo de apoio.",
+            "Segundo parágrafo de apoio."
+          ]
+        }
+      ]
+    },
+    {
+      "type": "reading",
+      "minutes": 2,
+      "label": "Leitura",
+      "title": "Sl 23"
+    },
+    {
+      "type": "item",
+      "minutes": 1,
+      "label": "Ponto",
+      "title": "Um ponto principal",
+      "points": [
+        "Lembrete do ponto"
+      ],
+      "details": [
+        {
+          "label": "Passos",
+          "items": [
+            "Primeiro passo",
+            "Segundo passo com **negrito**",
+            "Terceiro passo"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "item",
+      "minutes": 1.5,
+      "label": "",
+      "title": "Oração final",
+      "points": []
+    }
+  ]
+}

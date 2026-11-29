@@ -1,0 +1,161 @@
+{
+  "SCHEMA_VERSION": 1,
+  "EXAMPLE_ID": "sermao-exemplo",
+  "MIN_CONTRAST": 4.5,
+  "LIMITS": {
+    "maxTextChars": 1000000,
+    "maxFileBytes": 1048576,
+    "maxDepth": 32,
+    "maxSlides": 200,
+    "maxPoints": 20,
+    "recommendedPoints": 3,
+    "maxBlocks": 50,
+    "maxBlockEntries": 100,
+    "maxVerses": 1000,
+    "maxVerseNumber": 999,
+    "maxMinutes": 600,
+    "maxIdLength": 64,
+    "maxIssues": 100,
+    "len": {
+      "title": 300,
+      "passage": 200,
+      "reference": 200,
+      "version": 50,
+      "label": 200,
+      "slideTitle": 300,
+      "point": 500,
+      "blockLabel": 200,
+      "blockText": 10000,
+      "verseText": 5000,
+      "libraryName": 200
+    }
+  },
+  "STORAGE_KEYS": {
+    "settings": "pulpito-app:settings",
+    "current": "pulpito-app:current",
+    "library": "pulpito-app:library"
+  },
+  "DEFAULT_SETTINGS": {
+    "theme": "system",
+    "accent": "#e3b35b",
+    "font": "padrao"
+  },
+  "THEME_COLORS": {
+    "dark": {
+      "bg": "#0e0f11",
+      "panel": "#16171a",
+      "themeColor": "#0e0f11"
+    },
+    "light": {
+      "bg": "#f7f5f0",
+      "panel": "#ffffff",
+      "themeColor": "#f7f5f0"
+    }
+  },
+  "ACCENT_PRESETS": [
+    {
+      "id": "dourado",
+      "label": "Dourado",
+      "hex": "#e3b35b"
+    },
+    {
+      "id": "azul",
+      "label": "Azul",
+      "hex": "#6ea8fe"
+    },
+    {
+      "id": "verde",
+      "label": "Verde",
+      "hex": "#5cc08a"
+    },
+    {
+      "id": "coral",
+      "label": "Coral",
+      "hex": "#f08a6c"
+    },
+    {
+      "id": "lilas",
+      "label": "Lilás",
+      "hex": "#b59cf0"
+    }
+  ],
+  "FONTS": [
+    {
+      "id": "padrao",
+      "label": "Padrão (sistema + Iowan)",
+      "sermon": "-apple-system, BlinkMacSystemFont, \"SF Pro Display\", \"Segoe UI\", Inter, Roboto, sans-serif",
+      "reading": "\"Iowan Old Style\", \"Palatino\", Georgia, serif"
+    },
+    {
+      "id": "charter",
+      "label": "Charter (serifada)",
+      "sermon": "Charter, \"Bitstream Charter\", \"Sitka Text\", Cambria, Georgia, serif",
+      "reading": "Charter, \"Bitstream Charter\", \"Sitka Text\", Cambria, Georgia, serif"
+    },
+    {
+      "id": "georgia",
+      "label": "Georgia (serifada)",
+      "sermon": "Georgia, \"Times New Roman\", Times, \"Noto Serif\", serif",
+      "reading": "Georgia, \"Times New Roman\", Times, \"Noto Serif\", serif"
+    },
+    {
+      "id": "humanista",
+      "label": "Humanista (sem serifa)",
+      "sermon": "Seravek, \"Gill Sans Nova\", Ubuntu, Calibri, \"DejaVu Sans\", \"Noto Sans\", sans-serif",
+      "reading": "Seravek, \"Gill Sans Nova\", Ubuntu, Calibri, \"DejaVu Sans\", \"Noto Sans\", sans-serif"
+    },
+    {
+      "id": "verdana",
+      "label": "Verdana (sem serifa, larga)",
+      "sermon": "Verdana, Geneva, Tahoma, \"DejaVu Sans\", \"Noto Sans\", sans-serif",
+      "reading": "Verdana, Geneva, Tahoma, \"DejaVu Sans\", \"Noto Sans\", sans-serif"
+    }
+  ],
+  "ADJUST_ACCENT": [
+    [
+      "#e3b35b",
+      "#e3b35b",
+      "#886b37"
+    ],
+    [
+      "#6ea8fe",
+      "#6ea8fe",
+      "#4a71aa"
+    ],
+    [
+      "#5cc08a",
+      "#5cc08a",
+      "#3c7d5a"
+    ],
+    [
+      "#f08a6c",
+      "#f08a6c",
+      "#a35e49"
+    ],
+    [
+      "#b59cf0",
+      "#b59cf0",
+      "#77679e"
+    ],
+    [
+      "#000000",
+      "#808080",
+      "#000000"
+    ],
+    [
+      "#ffffff",
+      "#ffffff",
+      "#707070"
+    ],
+    [
+      "#ffff00",
+      "#ffff00",
+      "#737300"
+    ],
+    [
+      "#0000ff",
+      "#6e6eff",
+      "#0000ff"
+    ]
+  ]
+}

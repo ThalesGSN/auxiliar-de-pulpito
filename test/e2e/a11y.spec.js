@@ -1,0 +1,185 @@
+const { test, expect } = require("@playwright/test");
+const { openApp, go, toSlide } = require("./helpers/app");
+const { colorInfo, nameInfo } = require("./helpers/snippets");
+const { contrast } = require("./helpers/style");
+const { sermon, cover, item } = require("./helpers/sermons");
+
+const VIEWS = [
+  ["#/prompt", "prompt", "promptHeading"],
+  ["#/editar", "editor", "editorHeading"],
+  ["#/novo", "new", "newHeading"],
+  ["#/biblioteca", "library", "libraryHeading"],
+  ["#/aparencia", "appearance", "appearanceHeading"],
+];
+const LIBRARY = {
+  version: 1,
+  entries: [
+    {
+      id: "estudo-a",
+      name: "Estudo A",
+      savedAt: "2026-02-02T10:00:00.000Z",
+      sermon: sermon({ id: "estudo-a", title: "Estudo A", slides: [cover(), item("A1")] }),
+    },
+  ],
+};
+
+test("[N-14.1] every visible input, select, textarea and button in each view has an accessible name", async ({ page }) => {
+  await openApp(page, { seed: { "pulpito-app:library": LIBRARY } });
+  for (const [hash, view] of VIEWS) {
+    await go(page, hash);
+    await expect(page.locator("body")).toHaveAttribute("data-view", view);
+    const infos = await page.locator(`#view-${view} :is(input, select, textarea, button)`).evaluateAll(nameInfo);
+    expect(infos.length, `${hash} has controls`).toBeGreaterThan(0);
+    expect(infos.filter((i) => !i.name), `${hash}: controls without a name`).toEqual([]);
+  }
+});
+
+test("[N-14.1] the presenter's own new controls are named too: the cover links and the paste area", async ({ page }) => {
+  await openApp(page);
+  const links = await page.locator("#coverNav a").evaluateAll((els) => els.map((e) => e.textContent.trim()));
+  expect(links).toHaveLength(5);
+  expect(links.every(Boolean)).toBe(true);
+  await toSlide(page, 3);
+  await page.locator("#btnEdit").click();
+  await expect(page.locator("#txtIn")).toHaveAttribute("placeholder", /.+/);
+});
+
+test("[N-14.1] groups of options are fieldsets with legends, and every view has exactly one h1", async ({ page }) => {
+  await openApp(page);
+  for (const [hash, view, h1] of VIEWS) {
+    await go(page, hash);
+    await expect(page.locator("body")).toHaveAttribute("data-view", view);
+    await expect(page.locator(`#view-${view} h1:visible`)).toHaveCount(1);
+    await expect(page.locator(`#${h1}`)).toBeVisible();
+    const missing = await page
+      .locator(`#view-${view} fieldset`)
+      .evaluateAll((sets) => sets.filter((f) => !f.querySelector(":scope > legend")).map((f) => f.id || f.className));
+    expect(missing, `${hash}: fieldsets without a legend`).toEqual([]);
+  }
+  await go(page, "#/aparencia");
+  for (const id of ["themeGroup", "accentGroup", "fontGroup"]) {
+    await expect(page.locator(`#${id}`)).toHaveJSProperty("tagName", "FIELDSET");
+    await expect(page.locator(`#${id} > legend`)).toHaveCount(1);
+  }
+  await go(page, "#/editar");
+  await expect(page.locator("#edSermon > legend")).toHaveText("Sermão");
+});
+
+test("[N-14.3] live regions: status and polite regions, and alerts for errors", async ({ page }) => {
+  await openApp(page);
+  const polite = {
+    "#promptMinutesHint": "prompt", "#jsonResult": "prompt", "#libraryImportResult": "library", "#editorLive": "editor", "#accentNote": "appearance",
+  };
+  const status = { "#promptCopyStatus": "prompt", "#editorStatus": "editor", "#libraryStatus": "library" };
+  const alerts = { "#newTitleError": "new", "#storageUnavailable": "library", "#editorStorageUnavailable": "editor" };
+  const attr = (sel, name) => page.locator(sel).getAttribute(name);
+
+  for (const sel of Object.keys(polite)) {
+    expect(await attr(sel, "aria-live"), sel).toBe("polite");
+  }
+  for (const sel of Object.keys(status)) {
+    const role = await attr(sel, "role");
+    const live = await attr(sel, "aria-live");
+    expect(role === "status" || live === "polite", `${sel} is role=status or aria-live=polite`).toBe(true);
+  }
+  for (const sel of Object.keys(alerts)) expect(await attr(sel, "role"), sel).toBe("alert");
+  expect(await attr("#storageNotice", "role")).toBe("note");
+});
+
+test("[N-14.2][N-14.3] on entering a view the h1 gets focus; Tab reaches the first control, which shows a focus ring", async ({ page }) => {
+  await openApp(page);
+  for (const [hash, view, h1] of VIEWS) {
+    await go(page, hash);
+    await expect(page.locator(`#${h1}`)).toBeFocused();
+    await page.keyboard.press("Tab");
+    const info = await page.evaluate((v) => {
+      const el = document.activeElement;
+      const cs = getComputedStyle(el);
+      return {
+        inView: !!document.getElementById("view-" + v)?.contains(el),
+        tag: el.tagName,
+        outlineStyle: cs.outlineStyle,
+        outlineWidth: parseFloat(cs.outlineWidth),
+        visible: el.checkVisibility(),
+      };
+    }, view);
+    expect(info.inView, `${hash}: focus stays in the view`).toBe(true);
+    expect(["A", "BUTTON", "INPUT", "SELECT", "TEXTAREA"], hash).toContain(info.tag);
+    expect(info.visible).toBe(true);
+    expect(info.outlineStyle, `${hash}: outline-style`).not.toBe("none");
+    expect(info.outlineWidth, `${hash}: outline-width`).toBeGreaterThan(0);
+  }
+});
+
+test("[N-14.2] every control of the editor can be reached with the keyboard in DOM order, and none removes the focus ring", async ({ page }) => {
+  await openApp(page, { hash: "#/editar" });
+  await expect(page.locator("#editorHeading")).toBeFocused();
+  const seen = new Set();
+  for (let k = 0; k < 40; k++) {
+    await page.keyboard.press("Tab");
+    const info = await page.evaluate(() => {
+      const el = document.activeElement;
+      const cs = getComputedStyle(el);
+      return { id: el.id, label: el.getAttribute("aria-label") || el.textContent.trim().slice(0, 20), outline: cs.outlineStyle, w: parseFloat(cs.outlineWidth) };
+    });
+    expect(info.outline, `focus ring on ${info.id || info.label}`).not.toBe("none");
+    seen.add(info.id || info.label);
+  }
+  expect(seen.size).toBeGreaterThan(20);
+});
+
+test.describe("light theme contrast", () => {
+  test.use({ colorScheme: "light" });
+
+  const check = async (page, selector, where) => {
+    const infos = await page.locator(selector).evaluateAll(colorInfo);
+    for (const info of infos) {
+      if (info.disabled) continue;
+      const large = info.fontSize >= 24 || (info.fontWeight >= 700 && info.fontSize >= 18.66);
+      const ratio = contrast(info.color, info.background);
+      expect(ratio, `${where}: ${info.label} "${info.text}" ${info.color} on ${info.background}`).toBeGreaterThanOrEqual(large ? 3 : 4.5);
+    }
+    return infos.length;
+  };
+
+  test("[N-14.4][N-6.1] in the light theme the presenter's text meets 4.5:1: body, counter, hint, notes, reading text and labels", async ({ page }) => {
+    await openApp(page, { seed: { "pulpito:sermao-exemplo:leitura": [{ n: 1, text: "Texto de teste um." }, { n: 2, text: "Texto de teste dois." }] } });
+    expect(await check(page, "body, #stage .dica, #stage .capa .rotulo, #stage .capa h1", "cover")).toBeGreaterThan(2);
+
+    await toSlide(page, 2);
+    expect(await check(page, "#count, #stage .rotulo, #stage h1, #stage .topicos li, #btnDet, #timer", "item slide")).toBeGreaterThan(3);
+    await page.keyboard.press("d");
+    await expect(page.locator("body")).toHaveClass(/panel-open/);
+    expect(await check(page, "#panelTitle, #panelBody, #panelBody h3, #panelBody p, #panelBody li, #btnPin, #btnClose", "panel")).toBeGreaterThan(3);
+    await page.keyboard.press("Escape");
+
+    await page.keyboard.press("ArrowRight");
+    await expect(page.locator("#count")).toHaveText("3 / 10");
+    expect(await check(page, "#texto, #stage .leitura .rotulo, #stage .leitura h1, #btnEdit", "reading slide")).toBeGreaterThan(2);
+  });
+
+  test("[N-14.4] in the light theme the text of every new view meets 4.5:1 (3:1 for large text)", async ({ page }) => {
+    await openApp(page, { seed: { "pulpito-app:library": LIBRARY } });
+    for (const [hash, view] of VIEWS) {
+      await go(page, hash);
+      await expect(page.locator("body")).toHaveAttribute("data-view", view);
+      const n = await check(page, `#view-${view} :is(p, label, legend, h1, h2, h3, a, li, button, span.lib-meta, .hint)`, hash);
+      expect(n, `${hash} has text`).toBeGreaterThan(3);
+    }
+  });
+
+  test("[N-14.4] the import result and the status messages are readable in the light theme", async ({ page }) => {
+    await openApp(page, { hash: "#/prompt" });
+    await page.locator("#jsonInput").fill('{"title": "T", "slides": [{"type":"item"}], "oops": 1}');
+    await page.locator("#btnLoadJson").click();
+    await expect(page.locator("#jsonResult")).toHaveAttribute("data-state", "success");
+    expect(await check(page, "#jsonResult :is(p, li, button)", "success with warnings")).toBeGreaterThan(2);
+    await page.locator("#jsonInput").fill('{"title": ');
+    await page.locator("#btnLoadJson").click();
+    await expect(page.locator("#jsonResult")).toHaveAttribute("data-state", "error");
+    expect(await check(page, "#jsonResult :is(p, li)", "error")).toBeGreaterThan(1);
+    await go(page, "#/novo");
+    await page.locator("#btnCreateSermon").click();
+    expect(await check(page, "#newTitleError", "new title error")).toBe(1);
+  });
+});

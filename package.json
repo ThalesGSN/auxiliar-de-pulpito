@@ -2,7 +2,12 @@
   "name": "auxiliar-de-pulpito",
   "version": "2.0.0",
   "description": "Auxiliar de púlpito: presenter view for preaching sermons, with timers, notes, editor and JSON import.",
-  "scripts": {},
+  "scripts": {
+    "test": "npm run test:unit && npm run test:e2e",
+    "test:unit": "node --test \"test/unit/**/*.test.js\"",
+    "test:e2e": "playwright test",
+    "serve": "node scripts/serve.mjs"
+  },
   "license": "MIT",
   "type": "commonjs",
   "private": true,

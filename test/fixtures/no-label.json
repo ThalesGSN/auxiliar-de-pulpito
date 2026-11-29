@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "id": "sem-rotulo",
+  "title": "Sermão sem rótulo",
+  "passage": "Sl 3",
+  "reading": {
+    "reference": "Sl 3",
+    "version": "",
+    "verses": []
+  },
+  "slides": [
+    {
+      "type": "cover"
+    },
+    {
+      "type": "item",
+      "label": "",
+      "title": "Slide sem rótulo",
+      "points": [
+        "Um lembrete"
+      ]
+    }
+  ]
+}

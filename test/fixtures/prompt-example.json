@@ -1,0 +1,71 @@
+{
+  "schemaVersion": 1,
+  "id": "o-bom-pastor",
+  "title": "O Bom Pastor",
+  "passage": "João 10.11-18",
+  "reading": {
+    "reference": "João 10.11-18",
+    "version": "",
+    "verses": []
+  },
+  "slides": [
+    {
+      "type": "cover"
+    },
+    {
+      "type": "item",
+      "label": "",
+      "title": "Oração inicial",
+      "minutes": 1,
+      "points": []
+    },
+    {
+      "type": "item",
+      "label": "Introdução",
+      "title": "Quem cuida de você?",
+      "minutes": 3,
+      "points": [
+        "Ovelhas dependem do pastor",
+        "Muitas vozes disputam a nossa atenção"
+      ],
+      "details": [
+        {
+          "label": "Abertura",
+          "text": "Nos tempos bíblicos, as ovelhas dependiam do pastor para tudo: alimento, água e proteção."
+        }
+      ]
+    },
+    {
+      "type": "reading",
+      "label": "Leitura",
+      "title": "João 10.11-18",
+      "minutes": 2
+    },
+    {
+      "type": "item",
+      "label": "I · vv. 11-13",
+      "title": "O Bom Pastor dá a vida",
+      "minutes": 6,
+      "points": [
+        "Pastor × mercenário",
+        "*Dar a vida* é a marca do Bom Pastor"
+      ],
+      "details": [
+        {
+          "label": "Explicação",
+          "items": [
+            "O mercenário foge quando vem o lobo.",
+            "O Bom Pastor **dá a vida** pelas ovelhas."
+          ]
+        },
+        {
+          "label": "Aplicação",
+          "paragraphs": [
+            "Em quem você confia quando o perigo chega?",
+            "Cristo não foge: ele permanece com os seus."
+          ]
+        }
+      ]
+    }
+  ]
+}

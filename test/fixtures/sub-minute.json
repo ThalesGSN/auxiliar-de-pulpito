@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 1,
+  "id": "sub-minuto",
+  "title": "Sermão curtíssimo",
+  "passage": "Sl 117",
+  "reading": {
+    "reference": "Sl 117",
+    "version": "TST",
+    "verses": []
+  },
+  "slides": [
+    {
+      "type": "cover"
+    },
+    {
+      "type": "item",
+      "label": "",
+      "title": "Só meio minuto",
+      "minutes": 0.5,
+      "points": []
+    }
+  ]
+}

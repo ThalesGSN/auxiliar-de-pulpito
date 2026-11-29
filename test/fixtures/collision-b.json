@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "id": "mesmo-id",
+  "title": "Sermão B",
+  "passage": "Sl 5",
+  "reading": {
+    "reference": "Sl 5",
+    "version": "",
+    "verses": []
+  },
+  "slides": [
+    {
+      "type": "cover"
+    },
+    {
+      "type": "item",
+      "label": "",
+      "title": "Item do Sermão B",
+      "minutes": 1,
+      "points": [
+        "Lembrete do Sermão B"
+      ]
+    }
+  ]
+}

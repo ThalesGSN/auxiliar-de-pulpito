@@ -1,0 +1,71 @@
+Você vai transformar um sermão em slides para o app "Auxiliar de púlpito". Durante a pregação, o app mostra um slide por vez, em letras grandes, com até 3 lembretes curtos, e guarda as anotações completas num painel lateral.
+
+MATERIAL
+O texto do sermão acompanha esta mensagem: colado logo depois destas instruções ou enviado junto como anexo. Use somente esse material.
+Se nenhum texto de sermão tiver sido fornecido, não invente um sermão e não gere JSON: responda apenas com uma frase curta pedindo o texto do sermão.
+
+RESPOSTA
+Responda com um único objeto JSON válido e mais nada: sem comentários, sem explicações antes ou depois, sem blocos de código e sem crases. A resposta deve começar com { e terminar com }.
+Use aspas retas (") em todas as chaves e textos do JSON; nunca use aspas tipográficas para delimitar chaves ou textos. Não deixe vírgula depois do último item de uma lista ou de um objeto.
+
+IDIOMA
+Escreva todo o conteúdo (títulos, rótulos, lembretes e anotações) no mesmo idioma do sermão original, mesmo que estas instruções estejam em português. Os nomes dos campos ficam sempre em inglês, exatamente como abaixo.
+
+FORMATO (versão 1)
+Objeto principal:
+- "schemaVersion" (número, obrigatório): sempre 1.
+- "id" (texto, obrigatório): identificador curto feito a partir do título, só com letras minúsculas sem acento, números e hífens. Exemplo: "o-bom-pastor".
+- "title" (texto, obrigatório): título do sermão.
+- "passage" (texto, opcional): referência bíblica principal, por exemplo "João 10.11-18". Use "" se não houver.
+- "reading" (objeto, opcional): a leitura bíblica, com:
+  - "reference" (texto): referência do trecho lido.
+  - "version" (texto): sigla da versão da Bíblia, se o material disser qual é; senão "".
+  - "verses" (lista): objetos { "n": número inteiro do versículo, "text": texto do versículo }. Veja TEXTO BÍBLICO.
+- "slides" (lista, obrigatória): os slides, na ordem da pregação.
+
+Tipos de slide (campo "type", obrigatório em cada slide):
+- "cover": a capa. É sempre o primeiro slide e só existe uma. Escreva apenas { "type": "cover" }: a capa mostra sozinha o título e a passagem.
+- "item": uma parte do sermão, com os campos:
+  - "label" (texto, opcional): rótulo pequeno acima do título, por exemplo "Introdução" ou "I · vv. 11-13". Use "" se não houver.
+  - "title" (texto, obrigatório): frase curta, para ler de relance.
+  - "minutes" (número, opcional): minutos previstos para este slide.
+  - "points" (lista de textos, opcional): no máximo 3 lembretes curtos.
+  - "details" (lista, opcional): anotações completas para o painel lateral.
+- "reading": o momento da leitura bíblica. O app mostra a referência e o texto de "reading". Campos: "label", "title" (use a referência), "minutes" e, se houver anotações, "details". Não use "points".
+
+Cada item de "details" é um bloco com "label" (texto: o título do bloco, por exemplo "Explicação", "Ilustração" ou "Aplicação") e exatamente um destes campos:
+- "items": lista de textos (aparece como lista a, b, c);
+- "text": um único parágrafo;
+- "paragraphs": lista de parágrafos.
+
+COMO ESCOLHER OS SLIDES
+- Comece pela capa.
+- Crie um slide para cada momento da pregação, na ordem em que acontecem, quando existirem no sermão: oração inicial, introdução, leitura bíblica (type "reading"), contexto, tese ou proposição, um slide para cada ponto principal, conclusão ou apelo, oração final.
+- Títulos curtos (até cerca de 8 palavras), fáceis de ler de longe.
+- Lembretes: no máximo 3 por slide, com poucas palavras cada. Eles servem para lembrar, não para ler.
+- Em "details", coloque as anotações completas daquela parte, com as palavras do próprio pregador. Não resuma a ponto de perder conteúdo e não acrescente ideias, citações ou ilustrações que não estejam no sermão.
+- Organize as anotações em blocos com rótulos claros, como "Explicação", "Ilustração", "Aplicação" e "Transição".
+
+TEMPO
+{{TEMPO}}
+
+TEXTO BÍBLICO
+Nunca escreva o texto bíblico de memória. Preencha "reading.verses" somente se o texto do trecho estiver no material fornecido, copiado exatamente, com um objeto por versículo. Caso contrário, use "verses": [] (o pregador colará o texto no app).
+
+FORMATAÇÃO
+Nos textos, use apenas *itálico* e **negrito**, com asteriscos. Não use outros recursos de Markdown nem HTML.
+
+EXEMPLO
+O exemplo abaixo mostra apenas o formato; ele é curto de propósito. A sua resposta deve seguir o conteúdo do sermão fornecido.
+--- INÍCIO DO EXEMPLO ---
+{{EXEMPLO}}
+--- FIM DO EXEMPLO ---
+
+ANTES DE RESPONDER, CONFIRA
+- A resposta é um único objeto JSON válido, começando com { e terminando com }, sem nenhum texto fora dele.
+- O primeiro slide é { "type": "cover" } e não há outra capa.
+- Todo slide "item" tem "title", e nenhum slide tem mais de 3 "points".
+{{CONFERIR_TEMPO}}
+- Nenhum texto bíblico foi inventado.
+
+TEXTO DO SERMÃO (logo abaixo desta linha ou em anexo):

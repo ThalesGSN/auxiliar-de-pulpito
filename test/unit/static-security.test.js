@@ -1,0 +1,93 @@
+"use strict";
+const { test } = require("node:test");
+const assert = require("node:assert/strict");
+const { readIndexHtml } = require("./helpers/load-core");
+
+const html = readIndexHtml();
+
+const CSP =
+  `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">`;
+
+const SCRIPT_OPEN_TAGS = [
+  '<script type="application/json" id="example-sermon">',
+  '<script id="pulpit-core">',
+  '<script id="pulpit-boot">',
+  '<script id="pulpit-ui">',
+];
+
+function metaTags() {
+  return [...html.matchAll(/<meta\b[^>]*>/gi)].map((m) => {
+    const attrs = {};
+    for (const a of m[0].matchAll(/([a-zA-Z-]+)\s*=\s*"([^"]*)"/g)) attrs[a[1].toLowerCase()] = a[2];
+    return { raw: m[0], ...attrs };
+  });
+}
+const metaByName = (name) => metaTags().find((m) => m.name === name);
+
+test("[N-13.2] none of the forbidden tokens appears anywhere in index.html, comments and strings included", () => {
+  const forbidden = [
+    "innerHTML", "outerHTML", "insertAdjacentHTML", "document.write", "eval(", "new Function", "srcdoc",
+    "javascript:", "fetch(", "XMLHttpRequest", "sendBeacon", "WebSocket", "EventSource", "import(",
+    "http://", "https://", "url(", "@import", "<iframe", "<object", "<embed", '<link rel="stylesheet"', "src=",
+  ];
+  const found = forbidden.filter((t) => html.includes(t));
+  assert.deepEqual(found, []);
+});
+
+test("[N-13.2] there are no inline event-handler attributes", () => {
+  assert.equal(/<[^>]*\son[a-z]+\s*=/i.test(html), false);
+});
+
+test("[N-13.4] the Content Security Policy meta is exact and comes before the first <script", () => {
+  const at = html.indexOf(CSP);
+  assert.ok(at >= 0, "the exact CSP meta is present");
+  const firstScript = html.indexOf("<script");
+  assert.ok(firstScript >= 0 && at < firstScript, "CSP precedes every script");
+});
+
+test("[N-1.2][N-1.3] exactly four script elements, with the PLAN 3.1 opening tags, in order; no src, no module", () => {
+  const opens = [...html.matchAll(/<script\b[^>]*>/g)].map((m) => m[0]);
+  assert.deepEqual(opens, SCRIPT_OPEN_TAGS);
+  assert.equal((html.match(/<\/script/g) || []).length, 4, "no </script inside a block");
+  assert.ok(!/type="module"/.test(html));
+  assert.ok(!/<link\b[^>]*rel="stylesheet"/i.test(html));
+});
+
+test("[N-6.3] pulpit-boot comes before the first <style (no flash)", () => {
+  const boot = html.indexOf('<script id="pulpit-boot">');
+  const style = html.indexOf("<style");
+  assert.ok(boot >= 0, "boot block present");
+  assert.ok(style >= 0, "a <style> block is present");
+  assert.ok(boot < style);
+});
+
+test("[N-8.1] no @font-face: fonts are system-installed only", () => {
+  assert.ok(!html.includes("@font-face"));
+});
+
+test("[N-1.2] the ui script is the last element of the body", () => {
+  const ui = html.indexOf('<script id="pulpit-ui">');
+  const body = html.indexOf("<body");
+  assert.ok(ui > body && body > 0, "pulpit-ui is inside <body>");
+  assert.equal(html.slice(html.lastIndexOf("</script>")).replace(/\s+/g, ""), "</script></body></html>");
+});
+
+test("[R-9.4][R-9.6] the original head metas are present: viewport, apple and mobile capable, status bar, theme-color", () => {
+  assert.equal(metaByName("viewport")?.content, "width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no");
+  assert.equal(metaByName("apple-mobile-web-app-capable")?.content, "yes");
+  assert.equal(metaByName("mobile-web-app-capable")?.content, "yes");
+  assert.equal(metaByName("apple-mobile-web-app-status-bar-style")?.content, "black-translucent");
+  assert.equal(metaByName("theme-color")?.content, "#0e0f11");
+});
+
+test("[R-2.4][N-1.6] <html lang=pt-BR>, the exact <title>, the charset and the data: favicon", () => {
+  assert.match(html, /<html lang="pt-BR">/);
+  assert.ok(html.includes("<title>Auxiliar de púlpito</title>"));
+  assert.ok(html.includes('<meta charset="utf-8">'));
+  assert.ok(html.includes('<link rel="icon" href="data:,">'));
+  assert.ok(html.trimStart().startsWith("<!DOCTYPE html>"));
+});
+
+test("[R-2.1] the body starts as the cover in the presenter view", () => {
+  assert.match(html, /<body class="on-capa" data-view="presenter">/);
+});

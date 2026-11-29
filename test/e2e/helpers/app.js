@@ -1,0 +1,160 @@
+"use strict";
+const { expect } = require("@playwright/test");
+
+/** A fixed wall-clock instant for the fake clock: 2026-03-01 15:00:00 in Sao Paulo (UTC-3). */
+const T0 = new Date("2026-03-01T15:00:00-03:00").getTime();
+
+const KEYS = {
+  settings: "pulpito-app:settings",
+  current: "pulpito-app:current",
+  library: "pulpito-app:library",
+};
+
+/** Collects page errors and console errors; call assertNone() at the end of a test. */
+function trackErrors(page) {
+  const errors = [];
+  page.on("pageerror", (e) => errors.push(`pageerror: ${e.message}`));
+  page.on("console", (m) => {
+    if (m.type() === "error") errors.push(`console.error: ${m.text()}`);
+  });
+  return { errors, assertNone: () => expect(errors, "page and console errors").toEqual([]) };
+}
+
+const asString = (v) => (typeof v === "string" ? v : JSON.stringify(v));
+
+/** Writes localStorage entries (objects are JSON-encoded) on the already loaded origin. */
+async function writeStorage(page, map) {
+  const entries = Object.fromEntries(Object.entries(map).map(([k, v]) => [k, asString(v)]));
+  await page.evaluate((m) => {
+    for (const [k, v] of Object.entries(m)) localStorage.setItem(k, v);
+  }, entries);
+}
+
+/** PLAN 12.2 seedStorage: go to the app, set the keys, reload. */
+async function seedStorage(page, map) {
+  if (page.url() === "about:blank") await page.goto("/index.html");
+  await writeStorage(page, map);
+  await page.reload();
+}
+
+/** PLAN 12.2 seedWorkingCopy: go to the app, set pulpito-app:current, reload. */
+async function seedWorkingCopy(page, sermon, { dirty = false, extra = {} } = {}) {
+  await seedStorage(page, { [KEYS.current]: { version: 1, dirty, sermon }, ...extra });
+}
+
+/**
+ * Opens the app.
+ * - clock: install the fake clock BEFORE the first goto, then freeze it (runFor advances it).
+ * - sermon / seed: seed the working copy and/or extra storage keys, then reload.
+ * - hash: set after loading, through a hash change.
+ */
+async function openApp(page, { sermon, dirty = false, seed, hash, clock = false } = {}) {
+  if (clock) await page.clock.install({ time: T0 });
+  await page.goto("/index.html");
+  if (sermon || seed) {
+    const map = { ...(seed || {}) };
+    if (sermon) map[KEYS.current] = { version: 1, dirty, sermon };
+    await seedStorage(page, map);
+  }
+  if (hash) await go(page, hash);
+  if (clock) await page.clock.pauseAt(T0 + 10_000);
+}
+
+/** Changes the hash without reloading (same-document navigation). */
+async function go(page, hash) {
+  await page.evaluate((h) => {
+    location.hash = h;
+  }, hash);
+}
+
+async function readKey(page, key) {
+  return page.evaluate((k) => {
+    const v = localStorage.getItem(k);
+    if (v === null) return null;
+    try {
+      return JSON.parse(v);
+    } catch {
+      return v;
+    }
+  }, key);
+}
+
+const rawKey = (page, key) => page.evaluate((k) => localStorage.getItem(k), key);
+
+async function storageKeys(page) {
+  return page.evaluate(() => Object.keys(localStorage).sort());
+}
+
+/** The current working copy sermon as stored (null if absent). */
+async function workingCopy(page) {
+  const v = await readKey(page, KEYS.current);
+  return v ? v : null;
+}
+
+/** ArrowRight n times: the first one starts the session and lands on slide 1. */
+async function toSlide(page, n) {
+  for (let k = 0; k < n; k++) await page.keyboard.press("ArrowRight");
+  if (n > 0) await expect(page.locator("#count")).toHaveText(new RegExp(`^${n} / \\d+$`));
+}
+
+const counter = (page) => page.locator("#count");
+
+/** PLAN 12.2 importText: go to #/prompt, fill #jsonInput and click #btnLoadJson. */
+async function importText(page, text) {
+  await go(page, "#/prompt");
+  await expect(page.locator("body")).toHaveAttribute("data-view", "prompt");
+  await page.locator("#jsonInput").fill(text);
+  await page.locator("#btnLoadJson").click();
+}
+
+/**
+ * Answers the next dialog. Returns a promise for { message, defaultValue, type }.
+ * action: "accept" | "dismiss"; value is the prompt() answer.
+ */
+function answerNextDialog(page, action = "accept", value) {
+  return new Promise((resolve) => {
+    page.once("dialog", async (d) => {
+      const info = { message: d.message(), defaultValue: d.defaultValue(), type: d.type() };
+      if (action === "accept") await d.accept(value);
+      else await d.dismiss();
+      resolve(info);
+    });
+  });
+}
+
+/** Counts dialogs that open while `fn` runs (they are dismissed). */
+async function countDialogs(page, fn) {
+  let n = 0;
+  const handler = (d) => {
+    n += 1;
+    d.dismiss().catch(() => {});
+  };
+  page.on("dialog", handler);
+  try {
+    await fn();
+  } finally {
+    page.off("dialog", handler);
+  }
+  return n;
+}
+
+/** True when the element is not interactable for a user: display none, hidden or no pointer events. */
+function isInert(locator) {
+  return locator.evaluate((el) => {
+    const cs = getComputedStyle(el);
+    return cs.display === "none" || cs.visibility === "hidden" || cs.pointerEvents === "none";
+  });
+}
+
+/** True when the scrim would be seen and clickable. */
+function scrimActive(page) {
+  return page.locator("#scrim").evaluate((el) => {
+    const cs = getComputedStyle(el);
+    return cs.display !== "none" && cs.visibility !== "hidden" && Number(cs.opacity) > 0 && cs.pointerEvents !== "none";
+  });
+}
+
+module.exports = {
+  T0, KEYS, trackErrors, writeStorage, seedStorage, seedWorkingCopy, openApp, go, readKey, rawKey, storageKeys,
+  workingCopy, toSlide, counter, importText, answerNextDialog, countDialogs, isInert, scrimActive,
+};

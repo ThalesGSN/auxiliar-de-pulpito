@@ -1,0 +1,102 @@
+const { test, expect } = require("@playwright/test");
+const { openApp, go, importText } = require("./helpers/app");
+const { promptExampleText } = require("./helpers/fixtures");
+
+const ORIGIN = "http://127.0.0.1:4173/";
+const ALLOWED_SCHEMES = ["data:", "blob:", "about:"];
+
+test(
+  "[N-1.3][N-1.4] a full flow (load, Start, navigate, panel, paste, every view, import, export, appearance) makes no request outside the page itself",
+  { tag: ["@mobile"] },
+  async ({ page }) => {
+    const urls = [];
+    page.on("request", (r) => urls.push(r.url()));
+    await openApp(page);
+
+    await page.locator("#btnStart").click();
+    await expect(page.locator("#count")).toHaveText("1 / 10");
+    await page.keyboard.press("ArrowRight");
+    await page.keyboard.press("ArrowRight");
+    await expect(page.locator("#count")).toHaveText("3 / 10");
+    await page.keyboard.press("d");
+    await page.keyboard.press("Escape");
+    await page.locator("#btnEdit").click();
+    await page.locator("#txtIn").fill("1 Texto de teste um. 2 Texto de teste dois.");
+    await page.locator("#btnOk").click();
+    await expect(page.locator("#texto")).toBeVisible();
+    await page.keyboard.press("Home");
+
+    for (const hash of ["#/prompt", "#/editar", "#/novo", "#/biblioteca", "#/aparencia"]) {
+      await go(page, hash);
+      await expect(page.locator("#view-" + { "#/prompt": "prompt", "#/editar": "editor", "#/novo": "new", "#/biblioteca": "library", "#/aparencia": "appearance" }[hash])).toBeVisible();
+    }
+
+    await importText(page, promptExampleText());
+    await expect(page.locator("#jsonResult")).toHaveAttribute("data-state", "success");
+    await go(page, "#/biblioteca");
+    const [download] = await Promise.all([page.waitForEvent("download"), page.locator("#btnLibExport").click()]);
+    expect(download.suggestedFilename()).toBe("o-bom-pastor.json");
+    await page.locator("#btnLibSave").click();
+    await expect(page.locator("#libraryStatus")).toHaveText("Sermão salvo na biblioteca.");
+
+    await go(page, "#/aparencia");
+    await page.locator("#themeGroup").getByText("Escuro", { exact: true }).click();
+    await page.locator("#accentGroup").getByText("Azul", { exact: true }).click();
+    await page.locator("#fontGroup").getByText("Georgia (serifada)", { exact: true }).click();
+    await go(page, "#/");
+    await expect(page.locator("#stage .capa h1.titulo")).toHaveText("O Bom Pastor");
+
+    expect(urls.length).toBeGreaterThan(0);
+    const offenders = urls.filter((u) => !u.startsWith(ORIGIN) && !ALLOWED_SCHEMES.some((s) => u.startsWith(s)));
+    expect(offenders, "requests to other origins").toEqual([]);
+    const sameOrigin = [...new Set(urls.filter((u) => u.startsWith(ORIGIN)))];
+    expect(sameOrigin, "the only same-origin request is the page itself").toEqual([ORIGIN + "index.html"]);
+  }
+);
+
+test("[N-13.4] the Content Security Policy blocks every network request type and eval", async ({ page }) => {
+  await openApp(page);
+  const result = await page.evaluate(async () => {
+    const seen = [];
+    document.addEventListener("securitypolicyviolation", (e) => seen.push(e.effectiveDirective));
+    fetch("https://blocked.invalid/data.json").catch(() => {});
+    new Image().src = "https://blocked.invalid/pixel.png";
+    const frame = document.createElement("iframe");
+    frame.src = "https://blocked.invalid/";
+    document.body.append(frame);
+    const script = document.createElement("script");
+    script.src = "https://blocked.invalid/x.js";
+    document.head.append(script);
+    let evalResult;
+    try {
+      evalResult = "ran:" + eval("1 + 1");
+    } catch (e) {
+      evalResult = e.name;
+    }
+    let fnResult;
+    try {
+      fnResult = "ran:" + new Function("return 2")();
+    } catch (e) {
+      fnResult = e.name;
+    }
+    await new Promise((resolve) => setTimeout(resolve, 800));
+    return { seen, evalResult, fnResult };
+  });
+  expect(result.evalResult).toBe("EvalError");
+  expect(result.fnResult).toBe("EvalError");
+  for (const directive of ["connect-src", "img-src", "frame-src", "script-src-elem"]) {
+    expect(result.seen, directive).toContain(directive);
+  }
+});
+
+test("[N-13.4][N-1.3] the page declares the exact policy and a data: favicon (no favicon request)", async ({ page }) => {
+  const urls = [];
+  page.on("request", (r) => urls.push(r.url()));
+  await openApp(page);
+  await expect(page.locator('meta[http-equiv="Content-Security-Policy"]')).toHaveAttribute(
+    "content",
+    "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'"
+  );
+  await expect(page.locator('link[rel="icon"]')).toHaveAttribute("href", "data:,");
+  expect(urls.some((u) => u.endsWith("/favicon.ico"))).toBe(false);
+});

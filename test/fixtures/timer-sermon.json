@@ -1,0 +1,58 @@
+{
+  "schemaVersion": 1,
+  "id": "timer-teste",
+  "title": "Sermão de teste de cronômetro",
+  "passage": "Sl 1",
+  "reading": {
+    "reference": "Sl 1",
+    "version": "TST",
+    "verses": [
+      {
+        "n": 1,
+        "text": "Primeiro versículo de teste."
+      },
+      {
+        "n": 2,
+        "text": "Segundo versículo de teste."
+      }
+    ]
+  },
+  "slides": [
+    {
+      "type": "cover"
+    },
+    {
+      "type": "item",
+      "label": "",
+      "title": "Um minuto",
+      "minutes": 1,
+      "points": []
+    },
+    {
+      "type": "item",
+      "label": "",
+      "title": "Meio minuto",
+      "minutes": 0.5,
+      "points": []
+    },
+    {
+      "type": "item",
+      "label": "",
+      "title": "Sem tempo",
+      "points": []
+    },
+    {
+      "type": "reading",
+      "label": "Leitura",
+      "title": "Sl 1",
+      "minutes": 1
+    },
+    {
+      "type": "item",
+      "label": "",
+      "title": "Longo",
+      "minutes": 120,
+      "points": []
+    }
+  ]
+}

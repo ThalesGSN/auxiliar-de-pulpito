@@ -1,0 +1,203 @@
+const { test, expect } = require("@playwright/test");
+const fs = require("node:fs");
+const { openApp, toSlide, readKey, go, isInert, importText } = require("./helpers/app");
+const { fixtureJson, fixtureText } = require("./helpers/fixtures");
+const { sermon, cover, reading } = require("./helpers/sermons");
+
+const PLACEHOLDER = "Cole aqui o texto com os números dos versículos (ex.: 1 Meus irmãos... 2 Porque, se...)";
+const PASTE = "1 Primeira frase de teste. 2 Segunda frase aqui. 3 Terceira frase por fim.";
+const PASTED = [
+  { n: 1, text: "Primeira frase de teste." },
+  { n: 2, text: "Segunda frase aqui." },
+  { n: 3, text: "Terceira frase por fim." },
+];
+const PASTED_TEXT = "1Primeira frase de teste. 2Segunda frase aqui. 3Terceira frase por fim.";
+
+test("[R-4.3.1][R-4.3.3][R-4.3.7] the reading slide: label line, reference and version, empty-text message, zones off", { tag: ["@mobile"] }, async ({ page }) => {
+  await openApp(page);
+  await toSlide(page, 3);
+  const slide = page.locator("#stage .leitura");
+  await expect(page.locator("body")).toHaveClass(/on-leitura/);
+  await expect(slide.locator(".head .rotulo")).toHaveText("Leitura · 2 min");
+  await expect(slide.locator(".head h1.titulo")).toHaveText(/^Tiago 2\.1-13\s*NAA$/);
+  await expect(slide.locator(".head h1.titulo span.versao")).toHaveText("NAA");
+  await expect(slide.locator(".vazio")).toContainText("O texto da NAA ainda não foi inserido.");
+  await expect(page.locator("#btnEdit")).toHaveText("Colar texto NAA");
+  expect(await isInert(page.locator("#zPrev"))).toBe(true);
+  expect(await isInert(page.locator("#zNext"))).toBe(true);
+  await expect(page.locator("#colar")).not.toHaveClass(/on/);
+});
+
+test("[R-4.3.1][R-7.2] the panel title is the slide title; the stage shows the reading reference instead", async ({ page }) => {
+  await openApp(page, {
+    sermon: sermon({ passage: "Sl 9", slides: [cover(), reading({ title: "Título da leitura" })] }),
+  });
+  await toSlide(page, 1);
+  await expect(page.locator("#stage .leitura h1.titulo")).toContainText("Sl 9");
+  await expect(page.locator("#stage .leitura h1.titulo")).not.toContainText("Título da leitura");
+  await expect(page.locator("#panelTitle")).toHaveText("Título da leitura");
+});
+
+test("[R-4.3.2][R-4.3.3][R-4.3.4][R-4.3.5] paste: open, cancel, save; verse numbers as sup; the replace link", { tag: ["@mobile"] }, async ({ page }) => {
+  await openApp(page);
+  await toSlide(page, 3);
+  await page.locator("#btnEdit").click();
+  await expect(page.locator("#colar")).toHaveClass(/on/);
+  await expect(page.locator("#txtIn")).toBeFocused();
+  await expect(page.locator("#txtIn")).toHaveAttribute("placeholder", PLACEHOLDER);
+  await expect(page.locator("#btnOk")).toHaveText("Salvar");
+  await expect(page.locator("#btnCancel")).toHaveText("Cancelar");
+
+  await page.locator("#btnCancel").click();
+  await expect(page.locator("#colar")).not.toHaveClass(/on/);
+  await expect(page.locator("#texto")).toHaveCount(0);
+
+  await page.locator("#btnEdit").click();
+  await page.locator("#txtIn").fill(PASTE);
+  await page.locator("#btnOk").click();
+  await expect(page.locator("#texto")).toBeVisible();
+  await expect(page.locator("#texto sup")).toHaveText(["1", "2", "3"]);
+  await expect(page.locator("#texto")).toHaveText(PASTED_TEXT);
+  await expect(page.locator("#btnEdit")).toHaveText("substituir texto");
+  await expect(page.locator("#stage .vazio")).toHaveCount(0);
+  expect(await page.locator("#texto").evaluate((el) => {
+    const cs = getComputedStyle(el);
+    return { select: cs.userSelect, overflowY: cs.overflowY };
+  })).toMatchObject({ select: "text" });
+  const overflowY = await page.locator("#texto").evaluate((el) => getComputedStyle(el).overflowY);
+  expect(["auto", "scroll"]).toContain(overflowY);
+});
+
+test("[R-4.3.4][R-4.3.5] substituir texto replaces the text", async ({ page }) => {
+  await openApp(page);
+  await toSlide(page, 3);
+  await page.locator("#btnEdit").click();
+  await page.locator("#txtIn").fill(PASTE);
+  await page.locator("#btnOk").click();
+  await page.locator("#btnEdit").click();
+  await expect(page.locator("#colar")).toHaveClass(/on/);
+  await page.locator("#txtIn").fill("1 Texto novo de teste. 2 Mais um versículo de teste.");
+  await page.locator("#btnOk").click();
+  await expect(page.locator("#texto")).toHaveText("1Texto novo de teste. 2Mais um versículo de teste.");
+  await expect(page.locator("#texto sup")).toHaveCount(2);
+});
+
+test("[R-4.3.5][R-4.3.6][R-8.3][R-8.5] a saved paste is stored as [{n,text}], survives reload and Reset", async ({ page }) => {
+  await openApp(page);
+  await toSlide(page, 3);
+  await page.locator("#btnEdit").click();
+  await page.locator("#txtIn").fill(PASTE);
+  await page.locator("#btnOk").click();
+  expect(await readKey(page, "pulpito:sermao-exemplo:leitura")).toEqual(PASTED);
+
+  await page.reload();
+  await expect(page.locator("#count")).toHaveText("3 / 10");
+  await expect(page.locator("#texto")).toHaveText(PASTED_TEXT);
+
+  await page.keyboard.press("Home");
+  await page.locator("#btnReset").click();
+  expect(await readKey(page, "pulpito:sermao-exemplo:leitura")).toEqual(PASTED);
+  await toSlide(page, 3);
+  await expect(page.locator("#texto")).toHaveText(PASTED_TEXT);
+});
+
+test("[R-4.3.5][R-4.3.6] an empty paste does nothing", async ({ page }) => {
+  await openApp(page);
+  await toSlide(page, 3);
+  await page.locator("#btnEdit").click();
+  await page.locator("#txtIn").fill("   \n  ");
+  await page.locator("#btnOk").click();
+  expect(await readKey(page, "pulpito:sermao-exemplo:leitura")).toBeNull();
+  await expect(page.locator("#texto")).toHaveCount(0);
+  await expect(page.locator("#btnEdit")).toHaveText("Colar texto NAA");
+});
+
+test("[R-4.3.6] the paste parser strips footnote markers and splits verses in sequence", async ({ page }) => {
+  await openApp(page);
+  await toSlide(page, 3);
+  await page.locator("#btnEdit").click();
+  await page.locator("#txtIn").fill("1 Texto #1Co 1.26 com nota. 2 Outro #Mt 5.3 trecho.");
+  await page.locator("#btnOk").click();
+  expect(await readKey(page, "pulpito:sermao-exemplo:leitura")).toEqual([
+    { n: 1, text: "Texto com nota." },
+    { n: 2, text: "Outro trecho." },
+  ]);
+});
+
+test("[R-4.3.5] a legacy {n,t} text stored for the sermon is shown", async ({ page }) => {
+  await openApp(page, {
+    seed: { "pulpito:sermao-exemplo:leitura": [{ n: 1, t: "Texto legado um." }, { n: 2, t: "Texto legado dois." }] },
+  });
+  await toSlide(page, 3);
+  await expect(page.locator("#texto")).toHaveText("1Texto legado um. 2Texto legado dois.");
+  await expect(page.locator("#btnEdit")).toHaveText("substituir texto");
+});
+
+test("[N-15.3] with an empty version the reading slide says O texto ainda não foi inserido. and Colar texto", async ({ page }) => {
+  await openApp(page, { sermon: fixtureJson("no-version.json") });
+  await toSlide(page, 1);
+  await expect(page.locator("#stage .vazio")).toContainText("O texto ainda não foi inserido.");
+  await expect(page.locator("#stage .vazio")).not.toContainText("O texto da");
+  await expect(page.locator("#btnEdit")).toHaveText("Colar texto");
+});
+
+test("[N-3.4][N-12.4][N-10.1] pasting on the example does not fork it, and the export contains the pasted verses", async ({ page }) => {
+  await openApp(page);
+  await toSlide(page, 3);
+  await page.locator("#btnEdit").click();
+  await page.locator("#txtIn").fill(PASTE);
+  await page.locator("#btnOk").click();
+  await page.keyboard.press("Home");
+  await expect(page.locator("#exampleBadge")).toHaveText("Sermão de exemplo");
+
+  await go(page, "#/biblioteca");
+  const [download] = await Promise.all([page.waitForEvent("download"), page.locator("#btnLibExport").click()]);
+  expect(download.suggestedFilename()).toBe("sem-area-vip-na-casa-do-rei.json");
+  const exported = JSON.parse(fs.readFileSync(await download.path(), "utf8"));
+  expect(exported.id).toBe("sermao-exemplo");
+  expect(exported.reading.verses).toEqual(PASTED);
+});
+
+test("[N-9.5][N-12.4] editing the verses in the editor updates the reading slide and the override key; clearing removes both", async ({ page }) => {
+  await openApp(page, { sermon: fixtureJson("timer-sermon.json") });
+  await toSlide(page, 4);
+  await expect(page.locator("#texto")).toHaveText("1Primeiro versículo de teste. 2Segundo versículo de teste.");
+
+  await page.locator("#btnEdit").click();
+  await page.locator("#txtIn").fill(PASTE);
+  await page.locator("#btnOk").click();
+  expect(await readKey(page, "pulpito:timer-teste:leitura")).toEqual(PASTED);
+
+  await go(page, "#/editar");
+  await expect(page.locator("#edVerses")).toHaveValue(PASTED.map((v) => `${v.n} ${v.text}`).join("\n"));
+  await page.locator("#edVerses").fill("1 Do editor um.\n2 Do editor dois.");
+  expect(await readKey(page, "pulpito:timer-teste:leitura")).toEqual([
+    { n: 1, text: "Do editor um." },
+    { n: 2, text: "Do editor dois." },
+  ]);
+  await page.locator("#btnEditorPresent").click();
+  await expect(page.locator("#texto")).toHaveText("1Do editor um. 2Do editor dois.");
+
+  await go(page, "#/editar");
+  await page.locator("#edVerses").fill("");
+  expect(await readKey(page, "pulpito:timer-teste:leitura")).toBeNull();
+  await page.locator("#btnEditorPresent").click();
+  await expect(page.locator("#texto")).toHaveCount(0);
+  await expect(page.locator("#btnEdit")).toHaveText("Colar texto TST");
+});
+
+test("[N-12.4] loading the example again restores the text pasted for its id", async ({ page }) => {
+  await openApp(page);
+  await toSlide(page, 3);
+  await page.locator("#btnEdit").click();
+  await page.locator("#txtIn").fill(PASTE);
+  await page.locator("#btnOk").click();
+
+  await importText(page, fixtureText("collision-a.json"));
+  await expect(page.locator("#jsonResult")).toHaveAttribute("data-state", "success");
+  await go(page, "#/biblioteca");
+  await page.locator("#btnLoadExample").click();
+  await expect(page.locator("body")).toHaveAttribute("data-view", "presenter");
+  await expect(page.locator("#count")).toHaveText("3 / 10");
+  await expect(page.locator("#texto")).toHaveText(PASTED_TEXT);
+});

@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "id": "mesmo-id",
+  "title": "Sermão A",
+  "passage": "Sl 4",
+  "reading": {
+    "reference": "Sl 4",
+    "version": "",
+    "verses": []
+  },
+  "slides": [
+    {
+      "type": "cover"
+    },
+    {
+      "type": "item",
+      "label": "",
+      "title": "Item do Sermão A",
+      "minutes": 1,
+      "points": [
+        "Lembrete do Sermão A"
+      ]
+    }
+  ]
+}

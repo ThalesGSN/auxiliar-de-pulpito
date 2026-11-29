@@ -1,0 +1,24 @@
+{
+  "__proto__": { "polluted": true },
+  "schemaVersion": 1,
+  "id": "<img src=x onerror=window.__xss=1>",
+  "title": "<script>window.__xss=1</script>",
+  "passage": "<img src=x onerror=window.__xss=1>",
+  "reading": {
+    "reference": "</h1><svg onload=window.__xss=1>",
+    "version": "<b>NAA</b>",
+    "verses": [{ "n": 1, "text": "<iframe srcdoc=x></iframe>" }]
+  },
+  "slides": [
+    { "type": "cover" },
+    {
+      "type": "item",
+      "label": "<b>x</b>",
+      "title": "**<img src=x onerror=window.__xss=1>**",
+      "points": ["*<script>window.__xss=1</script>*"],
+      "details": [{ "label": "<h1>x</h1>", "text": "<a href=javascript:window.__xss=1>link</a>" }],
+      "constructor": { "prototype": { "polluted": true } }
+    },
+    { "type": "reading", "label": "Leitura", "title": "Leitura", "minutes": 1 }
+  ]
+}

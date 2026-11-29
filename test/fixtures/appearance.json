@@ -1,0 +1,39 @@
+{
+  "schemaVersion": 1,
+  "id": "com-aparencia",
+  "title": "Sermão com aparência própria",
+  "passage": "Sl 23",
+  "reading": {
+    "reference": "Sl 23",
+    "version": "TST",
+    "verses": [
+      {
+        "n": 1,
+        "text": "Texto de teste do primeiro versículo."
+      }
+    ]
+  },
+  "appearance": {
+    "accent": "#5cc08a",
+    "font": "georgia"
+  },
+  "slides": [
+    {
+      "type": "cover"
+    },
+    {
+      "type": "item",
+      "label": "Início",
+      "title": "Primeiro ponto",
+      "minutes": 2,
+      "points": [
+        "um lembrete"
+      ]
+    },
+    {
+      "type": "reading",
+      "label": "Leitura",
+      "title": "Salmo 23"
+    }
+  ]
+}

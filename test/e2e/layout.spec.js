@@ -9,8 +9,7 @@ const VIEWS = [
   ["#/editar", "editor"],
   ["#/novo", "new"],
   ["#/biblioteca", "library"],
-  ["#/aparencia", "appearance"],
-];
+]; // PLAN-editor 4.3: no #/aparencia; the editor runs on the example (10 slides), so its strip overflows inside itself
 // The example's reading slide carries the 13 real BLT verses (PLAN 15), which is long enough to test the wrapping.
 
 const overflow = (page) =>
@@ -319,10 +318,20 @@ test("[14.15] with reduced motion no element in the presenter or in any view has
       return slow;
     });
   expect(await scan(), "presenter").toEqual([]);
-  for (const hash of ["#/prompt", "#/editar", "#/novo", "#/biblioteca", "#/aparencia"]) {
+  for (const hash of ["#/prompt", "#/editar", "#/novo", "#/biblioteca"]) {
     await go(page, hash);
     expect(await scan(), hash).toEqual([]);
   }
+  // PLAN-editor 5.5: the editor scan also covers the Design popover and a shown toast.
+  await go(page, "#/editar");
+  await page.locator("#btnDesign").click();
+  await expect(page.locator("#edDesign")).toBeVisible();
+  expect(await scan(), "editor with Design open").toEqual([]);
+  await page.keyboard.press("Escape");
+  await page.locator('#edThumbs > li.ed-thumb[data-index="2"]').click();
+  await page.locator("#edDelete").click();
+  await expect(page.locator('#edToast[data-state="shown"]')).toBeVisible();
+  expect(await scan(), "editor with a toast").toEqual([]);
 });
 
 test("[14.15] without the preference the stage and the panel still animate (nothing changes)", async ({ page }) => {

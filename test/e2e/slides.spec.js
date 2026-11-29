@@ -170,7 +170,7 @@ test("[R-6.2] shortcuts are ignored while typing in the paste textarea", async (
 test("[R-6.2][N-15.4] shortcuts are ignored on every non-presenter view", async ({ page }) => {
   await openApp(page);
   await toSlide(page, 1);
-  for (const hash of ["#/prompt", "#/editar", "#/novo", "#/biblioteca", "#/aparencia"]) {
+  for (const hash of ["#/prompt", "#/editar", "#/novo", "#/biblioteca"]) {
     await go(page, hash);
     await expect(page.locator("body")).not.toHaveAttribute("data-view", "presenter");
     for (const key of ["d", "t", "f", "ArrowRight", "End", "Space", "Escape"]) await page.keyboard.press(key);
@@ -182,6 +182,13 @@ test("[R-6.2][N-15.4] shortcuts are ignored on every non-presenter view", async 
   await expect(page.locator("body")).not.toHaveClass(/pinned/);
   await expect(page.locator("#timer")).not.toHaveClass(/paused/);
   expect((await readKey(page, "pulpito:sermao-exemplo")).pinned).toBe(false);
+
+  // PLAN-editor 5.5: nothing changed in the editor either (still the cover, the example not forked).
+  await go(page, "#/editar");
+  await expect(page.locator('#edThumbs > li.ed-thumb[aria-selected="true"]')).toHaveAttribute("data-index", "0");
+  const wc = await readKey(page, "pulpito-app:current");
+  expect(wc === null || wc.sermon.id === "sermao-exemplo", "the example is not forked").toBe(true);
+  await expect(page.locator("#editorExampleNotice")).toBeVisible();
 });
 
 test("[R-6.2][N-15.4] shortcuts are ignored while Ctrl, Meta or Alt is held", async ({ page }) => {

@@ -1,5 +1,6 @@
 const { test, expect } = require("@playwright/test");
-const { openApp, toSlide, go } = require("./helpers/app");
+const { openApp, toSlide, go, workingCopy } = require("./helpers/app");
+const { exampleJson } = require("./helpers/fixtures");
 const { swipe } = require("./helpers/swipe");
 
 const MOBILE = { tag: ["@mobile-only"] };
@@ -94,6 +95,11 @@ test("[N-15.5] a swipe on another view does nothing", MOBILE, async ({ page }) =
   await swipe(page, 180, 300, 300, 300, { durationMs: 100 });
   const vw = page.viewportSize().width;
   await swipe(page, vw - 10, 300, vw - 130, 300, { durationMs: 100 });
+  // PLAN-editor 5.5: the editor's slide order is untouched and the example is not forked.
+  await expect(page.locator("#edThumbs > li.ed-thumb .ed-thumb-title")).toHaveText(["Capa", ...exampleJson().slides.slice(1).map((s) => s.title)]);
+  const wc = await workingCopy(page);
+  expect(wc === null || wc.sermon.id === "sermao-exemplo", "not forked").toBe(true);
+  if (wc) expect(wc.sermon.slides.map((s) => s.title || "")).toEqual(exampleJson().slides.map((s) => s.title || ""));
   await go(page, "#/");
   await expect(count(page)).toHaveText("2 / 10");
   await expect(body(page)).not.toHaveClass(/panel-open/);

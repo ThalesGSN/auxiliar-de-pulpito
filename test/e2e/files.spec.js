@@ -153,12 +153,15 @@ test("[14.5][N-12.3] #editorStatus keeps the warning through editor re-renders u
   await page.locator("#edTitle").fill("Não cabe");
   await expect(status).toHaveText(MSG_WORKING_SAVE_FAILED);
 
-  await page.locator("#btnAddSlide").click(); // structural change: the list is re-rendered
-  await expect(page.locator("#edSlides > li")).toHaveCount(4);
+  await page.locator("#btnAddSlide").click(); // structural change: the rail and canvas are re-rendered
+  await expect(page.locator("#edThumbs > li.ed-thumb")).toHaveCount(4);
   await expect(status).toHaveText(MSG_WORKING_SAVE_FAILED);
-  await page.getByRole("button", { name: "Mover slide 2 para cima", exact: true }).click();
+  await page.locator('#edThumbs > li.ed-thumb[data-index="2"]').focus();
+  await page.keyboard.press("Alt+ArrowUp"); // PLAN-editor 5.5: moves slide 2 up
+  await expect(page.locator('#edThumbs > li.ed-thumb[data-index="1"]')).toBeFocused();
   await expect(status).toHaveText(MSG_WORKING_SAVE_FAILED);
-  await page.getByRole("button", { name: "Adicionar lembrete", exact: true }).first().click();
+  await page.locator('#edThumbs > li.ed-thumb[data-index="1"]').click();
+  await page.locator("#edAddPoint").click();
   await expect(status).toHaveText(MSG_WORKING_SAVE_FAILED);
 
   await restoreWrites(page);

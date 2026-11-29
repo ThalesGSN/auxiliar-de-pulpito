@@ -1,0 +1,1946 @@
+{
+  "dark": [
+    {
+      "index": 0,
+      "styles": {
+        "body": {
+          "background-color": "rgb(14, 15, 17)",
+          "color": "rgb(242, 240, 234)",
+          "font-family": "-apple-system, \"system-ui\", \"SF Pro Display\", \"Segoe UI\", Inter, Roboto, sans-serif"
+        },
+        "#stage": {
+          "display": "flex",
+          "padding-top": "90px",
+          "padding-left": "81.96px",
+          "font-family": "-apple-system, \"system-ui\", \"SF Pro Display\", \"Segoe UI\", Inter, Roboto, sans-serif"
+        },
+        "#stage .slide": {
+          "animation-name": "fade",
+          "text-align": "center"
+        },
+        "#stage .capa .titulo": {
+          "font-family": "-apple-system, \"system-ui\", \"SF Pro Display\", \"Segoe UI\", Inter, Roboto, sans-serif",
+          "font-weight": "700",
+          "font-size": "95.62px",
+          "line-height": "99.4448px",
+          "letter-spacing": "-1.9124px",
+          "color": "rgb(242, 240, 234)"
+        },
+        "#stage .rotulo": {
+          "color": "rgb(227, 179, 91)",
+          "font-size": "21.856px",
+          "font-weight": "600",
+          "letter-spacing": "3.05984px",
+          "text-transform": "uppercase",
+          "line-height": "normal"
+        },
+        "#stage p.exemplo": {
+          "color": "rgb(139, 138, 134)",
+          "font-size": "13px",
+          "font-weight": "400",
+          "text-transform": "uppercase"
+        },
+        "#stage .dica": {
+          "color": "rgb(85, 85, 79)",
+          "font-size": "13px"
+        },
+        "#stage kbd": {
+          "border-top-color": "rgb(58, 59, 64)",
+          "color": "rgb(85, 85, 79)"
+        },
+        "#stage .start": {
+          "background-color": "rgb(242, 240, 234)",
+          "color": "rgb(14, 15, 17)",
+          "font-size": "26px"
+        },
+        "#count": {
+          "color": "rgb(139, 138, 134)",
+          "font-size": "15px"
+        },
+        "#timer": {
+          "color": "rgb(242, 240, 234)",
+          "font-family": "-apple-system, \"system-ui\", \"SF Pro Display\", \"Segoe UI\", Inter, Roboto, sans-serif",
+          "font-size": "32px"
+        },
+        ".panel": {
+          "background-color": "rgb(22, 23, 26)",
+          "border-left-color": "rgb(42, 43, 47)",
+          "width": "440px"
+        },
+        ".panel-head h2": {
+          "color": "rgb(242, 240, 234)",
+          "font-size": "17px",
+          "font-weight": "600"
+        },
+        ".panel-body": {
+          "color": "rgb(217, 214, 206)",
+          "font-family": "-apple-system, \"system-ui\", \"SF Pro Display\", \"Segoe UI\", Inter, Roboto, sans-serif",
+          "font-size": "18px",
+          "line-height": "27.9px"
+        },
+        ".panel-body p": {
+          "color": "rgb(139, 138, 134)",
+          "font-size": "18px",
+          "line-height": "27.9px",
+          "margin-top": "24px",
+          "margin-bottom": "12.6px"
+        },
+        ".scrim": {
+          "background-color": "rgba(0, 0, 0, 0.35)"
+        },
+        ".progress": {
+          "background-color": "rgb(42, 43, 47)",
+          "height": "3px"
+        },
+        "#bar": {
+          "background-color": "rgb(227, 179, 91)"
+        },
+        "meta[name=theme-color]": {
+          "content": "#0e0f11"
+        }
+      }
+    },
+    {
+      "index": 1,
+      "styles": {
+        "body": {
+          "background-color": "rgb(14, 15, 17)",
+          "color": "rgb(242, 240, 234)",
+          "font-family": "-apple-system, \"system-ui\", \"SF Pro Display\", \"Segoe UI\", Inter, Roboto, sans-serif"
+        },
+        "#stage": {
+          "display": "flex",
+          "padding-top": "90px",
+          "padding-left": "81.96px",
+          "font-family": "-apple-system, \"system-ui\", \"SF Pro Display\", \"Segoe UI\", Inter, Roboto, sans-serif"
+        },
+        "#stage .slide": {
+          "animation-name": "fade",
+          "text-align": "start"
+        },
+        "#stage .rotulo": {
+          "color": "rgb(227, 179, 91)",
+          "font-size": "21.856px",
+          "font-weight": "600",
+          "letter-spacing": "3.05984px",
+          "text-transform": "uppercase",
+          "line-height": "normal"
+        },
+        "#count": {
+          "color": "rgb(139, 138, 134)",
+          "font-size": "15px"
+        },
+        "#timer": {
+          "color": "rgb(242, 240, 234)",
+          "font-family": "-apple-system, \"system-ui\", \"SF Pro Display\", \"Segoe UI\", Inter, Roboto, sans-serif",
+          "font-size": "32px"
+        },
+        ".panel": {
+          "background-color": "rgb(22, 23, 26)",
+          "border-left-color": "rgb(42, 43, 47)",
+          "width": "440px"
+        },
+        ".panel-head h2": {
+          "color": "rgb(242, 240, 234)",
+          "font-size": "17px",
+          "font-weight": "600"
+        },
+        ".panel-body": {
+          "color": "rgb(217, 214, 206)",
+          "font-family": "-apple-system, \"system-ui\", \"SF Pro Display\", \"Segoe UI\", Inter, Roboto, sans-serif",
+          "font-size": "18px",
+          "line-height": "27.9px"
+        },
+        ".panel-body p": {
+          "color": "rgb(139, 138, 134)",
+          "font-size": "18px",
+          "line-height": "27.9px",
+          "margin-top": "24px",
+          "margin-bottom": "12.6px"
+        },
+        ".scrim": {
+          "background-color": "rgba(0, 0, 0, 0.35)"
+        },
+        ".progress": {
+          "background-color": "rgb(42, 43, 47)",
+          "height": "3px"
+        },
+        "#bar": {
+          "background-color": "rgb(227, 179, 91)"
+        },
+        "meta[name=theme-color]": {
+          "content": "#0e0f11"
+        }
+      }
+    },
+    {
+      "index": 2,
+      "styles": {
+        "body": {
+          "background-color": "rgb(14, 15, 17)",
+          "color": "rgb(242, 240, 234)",
+          "font-family": "-apple-system, \"system-ui\", \"SF Pro Display\", \"Segoe UI\", Inter, Roboto, sans-serif"
+        },
+        "#stage": {
+          "display": "flex",
+          "padding-top": "90px",
+          "padding-left": "81.96px",
+          "font-family": "-apple-system, \"system-ui\", \"SF Pro Display\", \"Segoe UI\", Inter, Roboto, sans-serif"
+        },
+        "#stage .slide": {
+          "animation-name": "fade",
+          "text-align": "start"
+        },
+        "#stage .rotulo": {
+          "color": "rgb(227, 179, 91)",
+          "font-size": "21.856px",
+          "font-weight": "600",
+          "letter-spacing": "3.05984px",
+          "text-transform": "uppercase",
+          "line-height": "normal"
+        },
+        "#stage .topicos li": {
+          "color": "rgb(201, 199, 192)",
+          "font-size": "32.784px",
+          "font-weight": "400",
+          "line-height": "42.6192px"
+        },
+        "#count": {
+          "color": "rgb(139, 138, 134)",
+          "font-size": "15px"
+        },
+        "#timer": {
+          "color": "rgb(242, 240, 234)",
+          "font-family": "-apple-system, \"system-ui\", \"SF Pro Display\", \"Segoe UI\", Inter, Roboto, sans-serif",
+          "font-size": "32px"
+        },
+        ".panel": {
+          "background-color": "rgb(22, 23, 26)",
+          "border-left-color": "rgb(42, 43, 47)",
+          "width": "440px"
+        },
+        ".panel-head h2": {
+          "color": "rgb(242, 240, 234)",
+          "font-size": "17px",
+          "font-weight": "600"
+        },
+        ".panel-body": {
+          "color": "rgb(217, 214, 206)",
+          "font-family": "-apple-system, \"system-ui\", \"SF Pro Display\", \"Segoe UI\", Inter, Roboto, sans-serif",
+          "font-size": "18px",
+          "line-height": "27.9px"
+        },
+        ".panel-body h3": {
+          "color": "rgb(227, 179, 91)",
+          "font-size": "12.5px",
+          "font-weight": "700",
+          "letter-spacing": "1.5px",
+          "text-transform": "uppercase"
+        },
+        ".panel-body p": {
+          "color": "rgb(217, 214, 206)",
+          "font-size": "18px",
+          "line-height": "27.9px",
+          "margin-top": "0px",
+          "margin-bottom": "12.6px"
+        },
+        ".scrim": {
+          "background-color": "rgba(0, 0, 0, 0.35)"
+        },
+        ".progress": {
+          "background-color": "rgb(42, 43, 47)",
+          "height": "3px"
+        },
+        "#bar": {
+          "background-color": "rgb(227, 179, 91)"
+        },
+        "meta[name=theme-color]": {
+          "content": "#0e0f11"
+        }
+      }
+    },
+    {
+      "index": 3,
+      "styles": {
+        "body": {
+          "background-color": "rgb(14, 15, 17)",
+          "color": "rgb(242, 240, 234)",
+          "font-family": "-apple-system, \"system-ui\", \"SF Pro Display\", \"Segoe UI\", Inter, Roboto, sans-serif"
+        },
+        "#stage": {
+          "display": "flex",
+          "padding-top": "90px",
+          "padding-left": "81.96px",
+          "font-family": "-apple-system, \"system-ui\", \"SF Pro Display\", \"Segoe UI\", Inter, Roboto, sans-serif"
+        },
+        "#stage .slide": {
+          "animation-name": "fade",
+          "text-align": "start"
+        },
+        "#stage .leitura .titulo": {
+          "font-family": "-apple-system, \"system-ui\", \"SF Pro Display\", \"Segoe UI\", Inter, Roboto, sans-serif",
+          "font-weight": "700",
+          "font-size": "60.104px",
+          "line-height": "62.5082px",
+          "color": "rgb(242, 240, 234)"
+        },
+        "#stage .rotulo": {
+          "color": "rgb(227, 179, 91)",
+          "font-size": "21.856px",
+          "font-weight": "600",
+          "letter-spacing": "3.05984px",
+          "text-transform": "uppercase",
+          "line-height": "normal"
+        },
+        "#stage .texto": {
+          "color": "rgb(231, 228, 219)",
+          "font-family": "\"Iowan Old Style\", Palatino, Georgia, serif",
+          "font-size": "31.418px",
+          "line-height": "48.6979px"
+        },
+        "#stage .texto sup": {
+          "color": "rgb(227, 179, 91)",
+          "font-size": "15.709px",
+          "font-weight": "700"
+        },
+        "#stage .versao": {
+          "color": "rgb(139, 138, 134)",
+          "font-size": "27.0468px",
+          "font-weight": "500"
+        },
+        "#stage .editar-txt": {
+          "color": "rgb(85, 85, 79)"
+        },
+        "#count": {
+          "color": "rgb(139, 138, 134)",
+          "font-size": "15px"
+        },
+        "#timer": {
+          "color": "rgb(242, 240, 234)",
+          "font-family": "-apple-system, \"system-ui\", \"SF Pro Display\", \"Segoe UI\", Inter, Roboto, sans-serif",
+          "font-size": "32px"
+        },
+        ".panel": {
+          "background-color": "rgb(22, 23, 26)",
+          "border-left-color": "rgb(42, 43, 47)",
+          "width": "440px"
+        },
+        ".panel-head h2": {
+          "color": "rgb(242, 240, 234)",
+          "font-size": "17px",
+          "font-weight": "600"
+        },
+        ".panel-body": {
+          "color": "rgb(217, 214, 206)",
+          "font-family": "-apple-system, \"system-ui\", \"SF Pro Display\", \"Segoe UI\", Inter, Roboto, sans-serif",
+          "font-size": "18px",
+          "line-height": "27.9px"
+        },
+        ".panel-body h3": {
+          "color": "rgb(227, 179, 91)",
+          "font-size": "12.5px",
+          "font-weight": "700",
+          "letter-spacing": "1.5px",
+          "text-transform": "uppercase"
+        },
+        ".panel-body p": {
+          "color": "rgb(217, 214, 206)",
+          "font-size": "18px",
+          "line-height": "27.9px",
+          "margin-top": "0px",
+          "margin-bottom": "12.6px"
+        },
+        ".scrim": {
+          "background-color": "rgba(0, 0, 0, 0.35)"
+        },
+        ".progress": {
+          "background-color": "rgb(42, 43, 47)",
+          "height": "3px"
+        },
+        "#bar": {
+          "background-color": "rgb(227, 179, 91)"
+        },
+        "meta[name=theme-color]": {
+          "content": "#0e0f11"
+        }
+      }
+    },
+    {
+      "index": 4,
+      "styles": {
+        "body": {
+          "background-color": "rgb(14, 15, 17)",
+          "color": "rgb(242, 240, 234)",
+          "font-family": "-apple-system, \"system-ui\", \"SF Pro Display\", \"Segoe UI\", Inter, Roboto, sans-serif"
+        },
+        "#stage": {
+          "display": "flex",
+          "padding-top": "90px",
+          "padding-left": "81.96px",
+          "font-family": "-apple-system, \"system-ui\", \"SF Pro Display\", \"Segoe UI\", Inter, Roboto, sans-serif"
+        },
+        "#stage .slide": {
+          "animation-name": "fade",
+          "text-align": "start"
+        },
+        "#stage .rotulo": {
+          "color": "rgb(227, 179, 91)",
+          "font-size": "21.856px",
+          "font-weight": "600",
+          "letter-spacing": "3.05984px",
+          "text-transform": "uppercase",
+          "line-height": "normal"
+        },
+        "#stage .topicos li": {
+          "color": "rgb(201, 199, 192)",
+          "font-size": "32.784px",
+          "font-weight": "400",
+          "line-height": "42.6192px"
+        },
+        "#count": {
+          "color": "rgb(139, 138, 134)",
+          "font-size": "15px"
+        },
+        "#timer": {
+          "color": "rgb(242, 240, 234)",
+          "font-family": "-apple-system, \"system-ui\", \"SF Pro Display\", \"Segoe UI\", Inter, Roboto, sans-serif",
+          "font-size": "32px"
+        },
+        ".panel": {
+          "background-color": "rgb(22, 23, 26)",
+          "border-left-color": "rgb(42, 43, 47)",
+          "width": "440px"
+        },
+        ".panel-head h2": {
+          "color": "rgb(242, 240, 234)",
+          "font-size": "17px",
+          "font-weight": "600"
+        },
+        ".panel-body": {
+          "color": "rgb(217, 214, 206)",
+          "font-family": "-apple-system, \"system-ui\", \"SF Pro Display\", \"Segoe UI\", Inter, Roboto, sans-serif",
+          "font-size": "18px",
+          "line-height": "27.9px"
+        },
+        ".panel-body h3": {
+          "color": "rgb(227, 179, 91)",
+          "font-size": "12.5px",
+          "font-weight": "700",
+          "letter-spacing": "1.5px",
+          "text-transform": "uppercase"
+        },
+        ".panel-body p": {
+          "color": "rgb(217, 214, 206)",
+          "font-size": "18px",
+          "line-height": "27.9px",
+          "margin-top": "0px",
+          "margin-bottom": "12.6px"
+        },
+        ".scrim": {
+          "background-color": "rgba(0, 0, 0, 0.35)"
+        },
+        ".progress": {
+          "background-color": "rgb(42, 43, 47)",
+          "height": "3px"
+        },
+        "#bar": {
+          "background-color": "rgb(227, 179, 91)"
+        },
+        "meta[name=theme-color]": {
+          "content": "#0e0f11"
+        }
+      }
+    },
+    {
+      "index": 5,
+      "styles": {
+        "body": {
+          "background-color": "rgb(14, 15, 17)",
+          "color": "rgb(242, 240, 234)",
+          "font-family": "-apple-system, \"system-ui\", \"SF Pro Display\", \"Segoe UI\", Inter, Roboto, sans-serif"
+        },
+        "#stage": {
+          "display": "flex",
+          "padding-top": "90px",
+          "padding-left": "81.96px",
+          "font-family": "-apple-system, \"system-ui\", \"SF Pro Display\", \"Segoe UI\", Inter, Roboto, sans-serif"
+        },
+        "#stage .slide": {
+          "animation-name": "fade",
+          "text-align": "start"
+        },
+        "#stage .rotulo": {
+          "color": "rgb(227, 179, 91)",
+          "font-size": "21.856px",
+          "font-weight": "600",
+          "letter-spacing": "3.05984px",
+          "text-transform": "uppercase",
+          "line-height": "normal"
+        },
+        "#stage .topicos li": {
+          "color": "rgb(201, 199, 192)",
+          "font-size": "32.784px",
+          "font-weight": "400",
+          "line-height": "42.6192px"
+        },
+        "#count": {
+          "color": "rgb(139, 138, 134)",
+          "font-size": "15px"
+        },
+        "#timer": {
+          "color": "rgb(242, 240, 234)",
+          "font-family": "-apple-system, \"system-ui\", \"SF Pro Display\", \"Segoe UI\", Inter, Roboto, sans-serif",
+          "font-size": "32px"
+        },
+        ".panel": {
+          "background-color": "rgb(22, 23, 26)",
+          "border-left-color": "rgb(42, 43, 47)",
+          "width": "440px"
+        },
+        ".panel-head h2": {
+          "color": "rgb(242, 240, 234)",
+          "font-size": "17px",
+          "font-weight": "600"
+        },
+        ".panel-body": {
+          "color": "rgb(217, 214, 206)",
+          "font-family": "-apple-system, \"system-ui\", \"SF Pro Display\", \"Segoe UI\", Inter, Roboto, sans-serif",
+          "font-size": "18px",
+          "line-height": "27.9px"
+        },
+        ".panel-body h3": {
+          "color": "rgb(227, 179, 91)",
+          "font-size": "12.5px",
+          "font-weight": "700",
+          "letter-spacing": "1.5px",
+          "text-transform": "uppercase"
+        },
+        ".panel-body p": {
+          "color": "rgb(217, 214, 206)",
+          "font-size": "18px",
+          "line-height": "27.9px",
+          "margin-top": "0px",
+          "margin-bottom": "12.6px"
+        },
+        ".panel-body ol": {
+          "list-style-type": "lower-alpha",
+          "padding-left": "25.2px"
+        },
+        ".scrim": {
+          "background-color": "rgba(0, 0, 0, 0.35)"
+        },
+        ".progress": {
+          "background-color": "rgb(42, 43, 47)",
+          "height": "3px"
+        },
+        "#bar": {
+          "background-color": "rgb(227, 179, 91)"
+        },
+        "meta[name=theme-color]": {
+          "content": "#0e0f11"
+        }
+      }
+    },
+    {
+      "index": 6,
+      "styles": {
+        "body": {
+          "background-color": "rgb(14, 15, 17)",
+          "color": "rgb(242, 240, 234)",
+          "font-family": "-apple-system, \"system-ui\", \"SF Pro Display\", \"Segoe UI\", Inter, Roboto, sans-serif"
+        },
+        "#stage": {
+          "display": "flex",
+          "padding-top": "90px",
+          "padding-left": "81.96px",
+          "font-family": "-apple-system, \"system-ui\", \"SF Pro Display\", \"Segoe UI\", Inter, Roboto, sans-serif"
+        },
+        "#stage .slide": {
+          "animation-name": "fade",
+          "text-align": "start"
+        },
+        "#stage .rotulo": {
+          "color": "rgb(227, 179, 91)",
+          "font-size": "21.856px",
+          "font-weight": "600",
+          "letter-spacing": "3.05984px",
+          "text-transform": "uppercase",
+          "line-height": "normal"
+        },
+        "#stage .topicos li": {
+          "color": "rgb(201, 199, 192)",
+          "font-size": "32.784px",
+          "font-weight": "400",
+          "line-height": "42.6192px"
+        },
+        "#count": {
+          "color": "rgb(139, 138, 134)",
+          "font-size": "15px"
+        },
+        "#timer": {
+          "color": "rgb(242, 240, 234)",
+          "font-family": "-apple-system, \"system-ui\", \"SF Pro Display\", \"Segoe UI\", Inter, Roboto, sans-serif",
+          "font-size": "32px"
+        },
+        ".panel": {
+          "background-color": "rgb(22, 23, 26)",
+          "border-left-color": "rgb(42, 43, 47)",
+          "width": "440px"
+        },
+        ".panel-head h2": {
+          "color": "rgb(242, 240, 234)",
+          "font-size": "17px",
+          "font-weight": "600"
+        },
+        ".panel-body": {
+          "color": "rgb(217, 214, 206)",
+          "font-family": "-apple-system, \"system-ui\", \"SF Pro Display\", \"Segoe UI\", Inter, Roboto, sans-serif",
+          "font-size": "18px",
+          "line-height": "27.9px"
+        },
+        ".panel-body h3": {
+          "color": "rgb(227, 179, 91)",
+          "font-size": "12.5px",
+          "font-weight": "700",
+          "letter-spacing": "1.5px",
+          "text-transform": "uppercase"
+        },
+        ".panel-body p": {
+          "color": "rgb(217, 214, 206)",
+          "font-size": "18px",
+          "line-height": "27.9px",
+          "margin-top": "0px",
+          "margin-bottom": "12.6px"
+        },
+        ".panel-body ol": {
+          "list-style-type": "lower-alpha",
+          "padding-left": "25.2px"
+        },
+        ".scrim": {
+          "background-color": "rgba(0, 0, 0, 0.35)"
+        },
+        ".progress": {
+          "background-color": "rgb(42, 43, 47)",
+          "height": "3px"
+        },
+        "#bar": {
+          "background-color": "rgb(227, 179, 91)"
+        },
+        "meta[name=theme-color]": {
+          "content": "#0e0f11"
+        }
+      }
+    },
+    {
+      "index": 7,
+      "styles": {
+        "body": {
+          "background-color": "rgb(14, 15, 17)",
+          "color": "rgb(242, 240, 234)",
+          "font-family": "-apple-system, \"system-ui\", \"SF Pro Display\", \"Segoe UI\", Inter, Roboto, sans-serif"
+        },
+        "#stage": {
+          "display": "flex",
+          "padding-top": "90px",
+          "padding-left": "81.96px",
+          "font-family": "-apple-system, \"system-ui\", \"SF Pro Display\", \"Segoe UI\", Inter, Roboto, sans-serif"
+        },
+        "#stage .slide": {
+          "animation-name": "fade",
+          "text-align": "start"
+        },
+        "#stage .rotulo": {
+          "color": "rgb(227, 179, 91)",
+          "font-size": "21.856px",
+          "font-weight": "600",
+          "letter-spacing": "3.05984px",
+          "text-transform": "uppercase",
+          "line-height": "normal"
+        },
+        "#stage .topicos li": {
+          "color": "rgb(201, 199, 192)",
+          "font-size": "32.784px",
+          "font-weight": "400",
+          "line-height": "42.6192px"
+        },
+        "#count": {
+          "color": "rgb(139, 138, 134)",
+          "font-size": "15px"
+        },
+        "#timer": {
+          "color": "rgb(242, 240, 234)",
+          "font-family": "-apple-system, \"system-ui\", \"SF Pro Display\", \"Segoe UI\", Inter, Roboto, sans-serif",
+          "font-size": "32px"
+        },
+        ".panel": {
+          "background-color": "rgb(22, 23, 26)",
+          "border-left-color": "rgb(42, 43, 47)",
+          "width": "440px"
+        },
+        ".panel-head h2": {
+          "color": "rgb(242, 240, 234)",
+          "font-size": "17px",
+          "font-weight": "600"
+        },
+        ".panel-body": {
+          "color": "rgb(217, 214, 206)",
+          "font-family": "-apple-system, \"system-ui\", \"SF Pro Display\", \"Segoe UI\", Inter, Roboto, sans-serif",
+          "font-size": "18px",
+          "line-height": "27.9px"
+        },
+        ".panel-body h3": {
+          "color": "rgb(227, 179, 91)",
+          "font-size": "12.5px",
+          "font-weight": "700",
+          "letter-spacing": "1.5px",
+          "text-transform": "uppercase"
+        },
+        ".panel-body p": {
+          "color": "rgb(217, 214, 206)",
+          "font-size": "18px",
+          "line-height": "27.9px",
+          "margin-top": "0px",
+          "margin-bottom": "12.6px"
+        },
+        ".panel-body ol": {
+          "list-style-type": "lower-alpha",
+          "padding-left": "25.2px"
+        },
+        ".scrim": {
+          "background-color": "rgba(0, 0, 0, 0.35)"
+        },
+        ".progress": {
+          "background-color": "rgb(42, 43, 47)",
+          "height": "3px"
+        },
+        "#bar": {
+          "background-color": "rgb(227, 179, 91)"
+        },
+        "meta[name=theme-color]": {
+          "content": "#0e0f11"
+        }
+      }
+    },
+    {
+      "index": 8,
+      "styles": {
+        "body": {
+          "background-color": "rgb(14, 15, 17)",
+          "color": "rgb(242, 240, 234)",
+          "font-family": "-apple-system, \"system-ui\", \"SF Pro Display\", \"Segoe UI\", Inter, Roboto, sans-serif"
+        },
+        "#stage": {
+          "display": "flex",
+          "padding-top": "90px",
+          "padding-left": "81.96px",
+          "font-family": "-apple-system, \"system-ui\", \"SF Pro Display\", \"Segoe UI\", Inter, Roboto, sans-serif"
+        },
+        "#stage .slide": {
+          "animation-name": "fade",
+          "text-align": "start"
+        },
+        "#stage .rotulo": {
+          "color": "rgb(227, 179, 91)",
+          "font-size": "21.856px",
+          "font-weight": "600",
+          "letter-spacing": "3.05984px",
+          "text-transform": "uppercase",
+          "line-height": "normal"
+        },
+        "#stage .topicos li": {
+          "color": "rgb(201, 199, 192)",
+          "font-size": "32.784px",
+          "font-weight": "400",
+          "line-height": "42.6192px"
+        },
+        "#count": {
+          "color": "rgb(139, 138, 134)",
+          "font-size": "15px"
+        },
+        "#timer": {
+          "color": "rgb(242, 240, 234)",
+          "font-family": "-apple-system, \"system-ui\", \"SF Pro Display\", \"Segoe UI\", Inter, Roboto, sans-serif",
+          "font-size": "32px"
+        },
+        ".panel": {
+          "background-color": "rgb(22, 23, 26)",
+          "border-left-color": "rgb(42, 43, 47)",
+          "width": "440px"
+        },
+        ".panel-head h2": {
+          "color": "rgb(242, 240, 234)",
+          "font-size": "17px",
+          "font-weight": "600"
+        },
+        ".panel-body": {
+          "color": "rgb(217, 214, 206)",
+          "font-family": "-apple-system, \"system-ui\", \"SF Pro Display\", \"Segoe UI\", Inter, Roboto, sans-serif",
+          "font-size": "18px",
+          "line-height": "27.9px"
+        },
+        ".panel-body h3": {
+          "color": "rgb(227, 179, 91)",
+          "font-size": "12.5px",
+          "font-weight": "700",
+          "letter-spacing": "1.5px",
+          "text-transform": "uppercase"
+        },
+        ".panel-body p": {
+          "color": "rgb(217, 214, 206)",
+          "font-size": "18px",
+          "line-height": "27.9px",
+          "margin-top": "0px",
+          "margin-bottom": "12.6px"
+        },
+        ".panel-body ol": {
+          "list-style-type": "lower-alpha",
+          "padding-left": "25.2px"
+        },
+        ".scrim": {
+          "background-color": "rgba(0, 0, 0, 0.35)"
+        },
+        ".progress": {
+          "background-color": "rgb(42, 43, 47)",
+          "height": "3px"
+        },
+        "#bar": {
+          "background-color": "rgb(227, 179, 91)"
+        },
+        "meta[name=theme-color]": {
+          "content": "#0e0f11"
+        }
+      }
+    },
+    {
+      "index": 9,
+      "styles": {
+        "body": {
+          "background-color": "rgb(14, 15, 17)",
+          "color": "rgb(242, 240, 234)",
+          "font-family": "-apple-system, \"system-ui\", \"SF Pro Display\", \"Segoe UI\", Inter, Roboto, sans-serif"
+        },
+        "#stage": {
+          "display": "flex",
+          "padding-top": "90px",
+          "padding-left": "81.96px",
+          "font-family": "-apple-system, \"system-ui\", \"SF Pro Display\", \"Segoe UI\", Inter, Roboto, sans-serif"
+        },
+        "#stage .slide": {
+          "animation-name": "fade",
+          "text-align": "start"
+        },
+        "#stage .rotulo": {
+          "color": "rgb(227, 179, 91)",
+          "font-size": "21.856px",
+          "font-weight": "600",
+          "letter-spacing": "3.05984px",
+          "text-transform": "uppercase",
+          "line-height": "normal"
+        },
+        "#stage .topicos li": {
+          "color": "rgb(201, 199, 192)",
+          "font-size": "32.784px",
+          "font-weight": "400",
+          "line-height": "42.6192px"
+        },
+        "#count": {
+          "color": "rgb(139, 138, 134)",
+          "font-size": "15px"
+        },
+        "#timer": {
+          "color": "rgb(242, 240, 234)",
+          "font-family": "-apple-system, \"system-ui\", \"SF Pro Display\", \"Segoe UI\", Inter, Roboto, sans-serif",
+          "font-size": "32px"
+        },
+        ".panel": {
+          "background-color": "rgb(22, 23, 26)",
+          "border-left-color": "rgb(42, 43, 47)",
+          "width": "440px"
+        },
+        ".panel-head h2": {
+          "color": "rgb(242, 240, 234)",
+          "font-size": "17px",
+          "font-weight": "600"
+        },
+        ".panel-body": {
+          "color": "rgb(217, 214, 206)",
+          "font-family": "-apple-system, \"system-ui\", \"SF Pro Display\", \"Segoe UI\", Inter, Roboto, sans-serif",
+          "font-size": "18px",
+          "line-height": "27.9px"
+        },
+        ".panel-body h3": {
+          "color": "rgb(227, 179, 91)",
+          "font-size": "12.5px",
+          "font-weight": "700",
+          "letter-spacing": "1.5px",
+          "text-transform": "uppercase"
+        },
+        ".panel-body p": {
+          "color": "rgb(217, 214, 206)",
+          "font-size": "18px",
+          "line-height": "27.9px",
+          "margin-top": "0px",
+          "margin-bottom": "12.6px"
+        },
+        ".scrim": {
+          "background-color": "rgba(0, 0, 0, 0.35)"
+        },
+        ".progress": {
+          "background-color": "rgb(42, 43, 47)",
+          "height": "3px"
+        },
+        "#bar": {
+          "background-color": "rgb(227, 179, 91)"
+        },
+        "meta[name=theme-color]": {
+          "content": "#0e0f11"
+        }
+      }
+    },
+    {
+      "index": 10,
+      "styles": {
+        "body": {
+          "background-color": "rgb(14, 15, 17)",
+          "color": "rgb(242, 240, 234)",
+          "font-family": "-apple-system, \"system-ui\", \"SF Pro Display\", \"Segoe UI\", Inter, Roboto, sans-serif"
+        },
+        "#stage": {
+          "display": "flex",
+          "padding-top": "90px",
+          "padding-left": "81.96px",
+          "font-family": "-apple-system, \"system-ui\", \"SF Pro Display\", \"Segoe UI\", Inter, Roboto, sans-serif"
+        },
+        "#stage .slide": {
+          "animation-name": "fade",
+          "text-align": "start"
+        },
+        "#stage .rotulo": {
+          "color": "rgb(227, 179, 91)",
+          "font-size": "21.856px",
+          "font-weight": "600",
+          "letter-spacing": "3.05984px",
+          "text-transform": "uppercase",
+          "line-height": "normal"
+        },
+        "#count": {
+          "color": "rgb(139, 138, 134)",
+          "font-size": "15px"
+        },
+        "#timer": {
+          "color": "rgb(242, 240, 234)",
+          "font-family": "-apple-system, \"system-ui\", \"SF Pro Display\", \"Segoe UI\", Inter, Roboto, sans-serif",
+          "font-size": "32px"
+        },
+        ".panel": {
+          "background-color": "rgb(22, 23, 26)",
+          "border-left-color": "rgb(42, 43, 47)",
+          "width": "440px"
+        },
+        ".panel-head h2": {
+          "color": "rgb(242, 240, 234)",
+          "font-size": "17px",
+          "font-weight": "600"
+        },
+        ".panel-body": {
+          "color": "rgb(217, 214, 206)",
+          "font-family": "-apple-system, \"system-ui\", \"SF Pro Display\", \"Segoe UI\", Inter, Roboto, sans-serif",
+          "font-size": "18px",
+          "line-height": "27.9px"
+        },
+        ".panel-body p": {
+          "color": "rgb(139, 138, 134)",
+          "font-size": "18px",
+          "line-height": "27.9px",
+          "margin-top": "24px",
+          "margin-bottom": "12.6px"
+        },
+        ".scrim": {
+          "background-color": "rgba(0, 0, 0, 0.35)"
+        },
+        ".progress": {
+          "background-color": "rgb(42, 43, 47)",
+          "height": "3px"
+        },
+        "#bar": {
+          "background-color": "rgb(227, 179, 91)"
+        },
+        "meta[name=theme-color]": {
+          "content": "#0e0f11"
+        }
+      }
+    }
+  ],
+  "light": [
+    {
+      "index": 0,
+      "styles": {
+        "body": {
+          "background-color": "rgb(247, 245, 240)",
+          "color": "rgb(27, 26, 23)",
+          "font-family": "-apple-system, \"system-ui\", \"SF Pro Display\", \"Segoe UI\", Inter, Roboto, sans-serif"
+        },
+        "#stage": {
+          "display": "flex",
+          "padding-top": "90px",
+          "padding-left": "81.96px",
+          "font-family": "-apple-system, \"system-ui\", \"SF Pro Display\", \"Segoe UI\", Inter, Roboto, sans-serif"
+        },
+        "#stage .slide": {
+          "animation-name": "fade",
+          "text-align": "center"
+        },
+        "#stage .capa .titulo": {
+          "font-family": "-apple-system, \"system-ui\", \"SF Pro Display\", \"Segoe UI\", Inter, Roboto, sans-serif",
+          "font-weight": "700",
+          "font-size": "95.62px",
+          "line-height": "99.4448px",
+          "letter-spacing": "-1.9124px",
+          "color": "rgb(27, 26, 23)"
+        },
+        "#stage .rotulo": {
+          "color": "rgb(136, 107, 55)",
+          "font-size": "21.856px",
+          "font-weight": "600",
+          "letter-spacing": "3.05984px",
+          "text-transform": "uppercase",
+          "line-height": "normal"
+        },
+        "#stage p.exemplo": {
+          "color": "rgb(99, 98, 92)",
+          "font-size": "13px",
+          "font-weight": "400",
+          "text-transform": "uppercase"
+        },
+        "#stage .dica": {
+          "color": "rgb(107, 106, 99)",
+          "font-size": "13px"
+        },
+        "#stage kbd": {
+          "border-top-color": "rgb(201, 198, 189)",
+          "color": "rgb(107, 106, 99)"
+        },
+        "#stage .start": {
+          "background-color": "rgb(27, 26, 23)",
+          "color": "rgb(247, 245, 240)",
+          "font-size": "26px"
+        },
+        "#count": {
+          "color": "rgb(99, 98, 92)",
+          "font-size": "15px"
+        },
+        "#timer": {
+          "color": "rgb(27, 26, 23)",
+          "font-family": "-apple-system, \"system-ui\", \"SF Pro Display\", \"Segoe UI\", Inter, Roboto, sans-serif",
+          "font-size": "32px"
+        },
+        ".panel": {
+          "background-color": "rgb(255, 255, 255)",
+          "border-left-color": "rgb(226, 223, 215)",
+          "width": "440px"
+        },
+        ".panel-head h2": {
+          "color": "rgb(27, 26, 23)",
+          "font-size": "17px",
+          "font-weight": "600"
+        },
+        ".panel-body": {
+          "color": "rgb(52, 50, 45)",
+          "font-family": "-apple-system, \"system-ui\", \"SF Pro Display\", \"Segoe UI\", Inter, Roboto, sans-serif",
+          "font-size": "18px",
+          "line-height": "27.9px"
+        },
+        ".panel-body p": {
+          "color": "rgb(99, 98, 92)",
+          "font-size": "18px",
+          "line-height": "27.9px",
+          "margin-top": "24px",
+          "margin-bottom": "12.6px"
+        },
+        ".scrim": {
+          "background-color": "rgba(0, 0, 0, 0.25)"
+        },
+        ".progress": {
+          "background-color": "rgb(226, 223, 215)",
+          "height": "3px"
+        },
+        "#bar": {
+          "background-color": "rgb(136, 107, 55)"
+        },
+        "meta[name=theme-color]": {
+          "content": "#f7f5f0"
+        }
+      }
+    },
+    {
+      "index": 1,
+      "styles": {
+        "body": {
+          "background-color": "rgb(247, 245, 240)",
+          "color": "rgb(27, 26, 23)",
+          "font-family": "-apple-system, \"system-ui\", \"SF Pro Display\", \"Segoe UI\", Inter, Roboto, sans-serif"
+        },
+        "#stage": {
+          "display": "flex",
+          "padding-top": "90px",
+          "padding-left": "81.96px",
+          "font-family": "-apple-system, \"system-ui\", \"SF Pro Display\", \"Segoe UI\", Inter, Roboto, sans-serif"
+        },
+        "#stage .slide": {
+          "animation-name": "fade",
+          "text-align": "start"
+        },
+        "#stage .rotulo": {
+          "color": "rgb(136, 107, 55)",
+          "font-size": "21.856px",
+          "font-weight": "600",
+          "letter-spacing": "3.05984px",
+          "text-transform": "uppercase",
+          "line-height": "normal"
+        },
+        "#count": {
+          "color": "rgb(99, 98, 92)",
+          "font-size": "15px"
+        },
+        "#timer": {
+          "color": "rgb(27, 26, 23)",
+          "font-family": "-apple-system, \"system-ui\", \"SF Pro Display\", \"Segoe UI\", Inter, Roboto, sans-serif",
+          "font-size": "32px"
+        },
+        ".panel": {
+          "background-color": "rgb(255, 255, 255)",
+          "border-left-color": "rgb(226, 223, 215)",
+          "width": "440px"
+        },
+        ".panel-head h2": {
+          "color": "rgb(27, 26, 23)",
+          "font-size": "17px",
+          "font-weight": "600"
+        },
+        ".panel-body": {
+          "color": "rgb(52, 50, 45)",
+          "font-family": "-apple-system, \"system-ui\", \"SF Pro Display\", \"Segoe UI\", Inter, Roboto, sans-serif",
+          "font-size": "18px",
+          "line-height": "27.9px"
+        },
+        ".panel-body p": {
+          "color": "rgb(99, 98, 92)",
+          "font-size": "18px",
+          "line-height": "27.9px",
+          "margin-top": "24px",
+          "margin-bottom": "12.6px"
+        },
+        ".scrim": {
+          "background-color": "rgba(0, 0, 0, 0.25)"
+        },
+        ".progress": {
+          "background-color": "rgb(226, 223, 215)",
+          "height": "3px"
+        },
+        "#bar": {
+          "background-color": "rgb(136, 107, 55)"
+        },
+        "meta[name=theme-color]": {
+          "content": "#f7f5f0"
+        }
+      }
+    },
+    {
+      "index": 2,
+      "styles": {
+        "body": {
+          "background-color": "rgb(247, 245, 240)",
+          "color": "rgb(27, 26, 23)",
+          "font-family": "-apple-system, \"system-ui\", \"SF Pro Display\", \"Segoe UI\", Inter, Roboto, sans-serif"
+        },
+        "#stage": {
+          "display": "flex",
+          "padding-top": "90px",
+          "padding-left": "81.96px",
+          "font-family": "-apple-system, \"system-ui\", \"SF Pro Display\", \"Segoe UI\", Inter, Roboto, sans-serif"
+        },
+        "#stage .slide": {
+          "animation-name": "fade",
+          "text-align": "start"
+        },
+        "#stage .rotulo": {
+          "color": "rgb(136, 107, 55)",
+          "font-size": "21.856px",
+          "font-weight": "600",
+          "letter-spacing": "3.05984px",
+          "text-transform": "uppercase",
+          "line-height": "normal"
+        },
+        "#stage .topicos li": {
+          "color": "rgb(59, 57, 52)",
+          "font-size": "32.784px",
+          "font-weight": "400",
+          "line-height": "42.6192px"
+        },
+        "#count": {
+          "color": "rgb(99, 98, 92)",
+          "font-size": "15px"
+        },
+        "#timer": {
+          "color": "rgb(27, 26, 23)",
+          "font-family": "-apple-system, \"system-ui\", \"SF Pro Display\", \"Segoe UI\", Inter, Roboto, sans-serif",
+          "font-size": "32px"
+        },
+        ".panel": {
+          "background-color": "rgb(255, 255, 255)",
+          "border-left-color": "rgb(226, 223, 215)",
+          "width": "440px"
+        },
+        ".panel-head h2": {
+          "color": "rgb(27, 26, 23)",
+          "font-size": "17px",
+          "font-weight": "600"
+        },
+        ".panel-body": {
+          "color": "rgb(52, 50, 45)",
+          "font-family": "-apple-system, \"system-ui\", \"SF Pro Display\", \"Segoe UI\", Inter, Roboto, sans-serif",
+          "font-size": "18px",
+          "line-height": "27.9px"
+        },
+        ".panel-body h3": {
+          "color": "rgb(136, 107, 55)",
+          "font-size": "12.5px",
+          "font-weight": "700",
+          "letter-spacing": "1.5px",
+          "text-transform": "uppercase"
+        },
+        ".panel-body p": {
+          "color": "rgb(52, 50, 45)",
+          "font-size": "18px",
+          "line-height": "27.9px",
+          "margin-top": "0px",
+          "margin-bottom": "12.6px"
+        },
+        ".scrim": {
+          "background-color": "rgba(0, 0, 0, 0.25)"
+        },
+        ".progress": {
+          "background-color": "rgb(226, 223, 215)",
+          "height": "3px"
+        },
+        "#bar": {
+          "background-color": "rgb(136, 107, 55)"
+        },
+        "meta[name=theme-color]": {
+          "content": "#f7f5f0"
+        }
+      }
+    },
+    {
+      "index": 3,
+      "styles": {
+        "body": {
+          "background-color": "rgb(247, 245, 240)",
+          "color": "rgb(27, 26, 23)",
+          "font-family": "-apple-system, \"system-ui\", \"SF Pro Display\", \"Segoe UI\", Inter, Roboto, sans-serif"
+        },
+        "#stage": {
+          "display": "flex",
+          "padding-top": "90px",
+          "padding-left": "81.96px",
+          "font-family": "-apple-system, \"system-ui\", \"SF Pro Display\", \"Segoe UI\", Inter, Roboto, sans-serif"
+        },
+        "#stage .slide": {
+          "animation-name": "fade",
+          "text-align": "start"
+        },
+        "#stage .leitura .titulo": {
+          "font-family": "-apple-system, \"system-ui\", \"SF Pro Display\", \"Segoe UI\", Inter, Roboto, sans-serif",
+          "font-weight": "700",
+          "font-size": "60.104px",
+          "line-height": "62.5082px",
+          "color": "rgb(27, 26, 23)"
+        },
+        "#stage .rotulo": {
+          "color": "rgb(136, 107, 55)",
+          "font-size": "21.856px",
+          "font-weight": "600",
+          "letter-spacing": "3.05984px",
+          "text-transform": "uppercase",
+          "line-height": "normal"
+        },
+        "#stage .texto": {
+          "color": "rgb(38, 36, 31)",
+          "font-family": "\"Iowan Old Style\", Palatino, Georgia, serif",
+          "font-size": "31.418px",
+          "line-height": "48.6979px"
+        },
+        "#stage .texto sup": {
+          "color": "rgb(136, 107, 55)",
+          "font-size": "15.709px",
+          "font-weight": "700"
+        },
+        "#stage .versao": {
+          "color": "rgb(99, 98, 92)",
+          "font-size": "27.0468px",
+          "font-weight": "500"
+        },
+        "#stage .editar-txt": {
+          "color": "rgb(107, 106, 99)"
+        },
+        "#count": {
+          "color": "rgb(99, 98, 92)",
+          "font-size": "15px"
+        },
+        "#timer": {
+          "color": "rgb(27, 26, 23)",
+          "font-family": "-apple-system, \"system-ui\", \"SF Pro Display\", \"Segoe UI\", Inter, Roboto, sans-serif",
+          "font-size": "32px"
+        },
+        ".panel": {
+          "background-color": "rgb(255, 255, 255)",
+          "border-left-color": "rgb(226, 223, 215)",
+          "width": "440px"
+        },
+        ".panel-head h2": {
+          "color": "rgb(27, 26, 23)",
+          "font-size": "17px",
+          "font-weight": "600"
+        },
+        ".panel-body": {
+          "color": "rgb(52, 50, 45)",
+          "font-family": "-apple-system, \"system-ui\", \"SF Pro Display\", \"Segoe UI\", Inter, Roboto, sans-serif",
+          "font-size": "18px",
+          "line-height": "27.9px"
+        },
+        ".panel-body h3": {
+          "color": "rgb(136, 107, 55)",
+          "font-size": "12.5px",
+          "font-weight": "700",
+          "letter-spacing": "1.5px",
+          "text-transform": "uppercase"
+        },
+        ".panel-body p": {
+          "color": "rgb(52, 50, 45)",
+          "font-size": "18px",
+          "line-height": "27.9px",
+          "margin-top": "0px",
+          "margin-bottom": "12.6px"
+        },
+        ".scrim": {
+          "background-color": "rgba(0, 0, 0, 0.25)"
+        },
+        ".progress": {
+          "background-color": "rgb(226, 223, 215)",
+          "height": "3px"
+        },
+        "#bar": {
+          "background-color": "rgb(136, 107, 55)"
+        },
+        "meta[name=theme-color]": {
+          "content": "#f7f5f0"
+        }
+      }
+    },
+    {
+      "index": 4,
+      "styles": {
+        "body": {
+          "background-color": "rgb(247, 245, 240)",
+          "color": "rgb(27, 26, 23)",
+          "font-family": "-apple-system, \"system-ui\", \"SF Pro Display\", \"Segoe UI\", Inter, Roboto, sans-serif"
+        },
+        "#stage": {
+          "display": "flex",
+          "padding-top": "90px",
+          "padding-left": "81.96px",
+          "font-family": "-apple-system, \"system-ui\", \"SF Pro Display\", \"Segoe UI\", Inter, Roboto, sans-serif"
+        },
+        "#stage .slide": {
+          "animation-name": "fade",
+          "text-align": "start"
+        },
+        "#stage .rotulo": {
+          "color": "rgb(136, 107, 55)",
+          "font-size": "21.856px",
+          "font-weight": "600",
+          "letter-spacing": "3.05984px",
+          "text-transform": "uppercase",
+          "line-height": "normal"
+        },
+        "#stage .topicos li": {
+          "color": "rgb(59, 57, 52)",
+          "font-size": "32.784px",
+          "font-weight": "400",
+          "line-height": "42.6192px"
+        },
+        "#count": {
+          "color": "rgb(99, 98, 92)",
+          "font-size": "15px"
+        },
+        "#timer": {
+          "color": "rgb(27, 26, 23)",
+          "font-family": "-apple-system, \"system-ui\", \"SF Pro Display\", \"Segoe UI\", Inter, Roboto, sans-serif",
+          "font-size": "32px"
+        },
+        ".panel": {
+          "background-color": "rgb(255, 255, 255)",
+          "border-left-color": "rgb(226, 223, 215)",
+          "width": "440px"
+        },
+        ".panel-head h2": {
+          "color": "rgb(27, 26, 23)",
+          "font-size": "17px",
+          "font-weight": "600"
+        },
+        ".panel-body": {
+          "color": "rgb(52, 50, 45)",
+          "font-family": "-apple-system, \"system-ui\", \"SF Pro Display\", \"Segoe UI\", Inter, Roboto, sans-serif",
+          "font-size": "18px",
+          "line-height": "27.9px"
+        },
+        ".panel-body h3": {
+          "color": "rgb(136, 107, 55)",
+          "font-size": "12.5px",
+          "font-weight": "700",
+          "letter-spacing": "1.5px",
+          "text-transform": "uppercase"
+        },
+        ".panel-body p": {
+          "color": "rgb(52, 50, 45)",
+          "font-size": "18px",
+          "line-height": "27.9px",
+          "margin-top": "0px",
+          "margin-bottom": "12.6px"
+        },
+        ".scrim": {
+          "background-color": "rgba(0, 0, 0, 0.25)"
+        },
+        ".progress": {
+          "background-color": "rgb(226, 223, 215)",
+          "height": "3px"
+        },
+        "#bar": {
+          "background-color": "rgb(136, 107, 55)"
+        },
+        "meta[name=theme-color]": {
+          "content": "#f7f5f0"
+        }
+      }
+    },
+    {
+      "index": 5,
+      "styles": {
+        "body": {
+          "background-color": "rgb(247, 245, 240)",
+          "color": "rgb(27, 26, 23)",
+          "font-family": "-apple-system, \"system-ui\", \"SF Pro Display\", \"Segoe UI\", Inter, Roboto, sans-serif"
+        },
+        "#stage": {
+          "display": "flex",
+          "padding-top": "90px",
+          "padding-left": "81.96px",
+          "font-family": "-apple-system, \"system-ui\", \"SF Pro Display\", \"Segoe UI\", Inter, Roboto, sans-serif"
+        },
+        "#stage .slide": {
+          "animation-name": "fade",
+          "text-align": "start"
+        },
+        "#stage .rotulo": {
+          "color": "rgb(136, 107, 55)",
+          "font-size": "21.856px",
+          "font-weight": "600",
+          "letter-spacing": "3.05984px",
+          "text-transform": "uppercase",
+          "line-height": "normal"
+        },
+        "#stage .topicos li": {
+          "color": "rgb(59, 57, 52)",
+          "font-size": "32.784px",
+          "font-weight": "400",
+          "line-height": "42.6192px"
+        },
+        "#count": {
+          "color": "rgb(99, 98, 92)",
+          "font-size": "15px"
+        },
+        "#timer": {
+          "color": "rgb(27, 26, 23)",
+          "font-family": "-apple-system, \"system-ui\", \"SF Pro Display\", \"Segoe UI\", Inter, Roboto, sans-serif",
+          "font-size": "32px"
+        },
+        ".panel": {
+          "background-color": "rgb(255, 255, 255)",
+          "border-left-color": "rgb(226, 223, 215)",
+          "width": "440px"
+        },
+        ".panel-head h2": {
+          "color": "rgb(27, 26, 23)",
+          "font-size": "17px",
+          "font-weight": "600"
+        },
+        ".panel-body": {
+          "color": "rgb(52, 50, 45)",
+          "font-family": "-apple-system, \"system-ui\", \"SF Pro Display\", \"Segoe UI\", Inter, Roboto, sans-serif",
+          "font-size": "18px",
+          "line-height": "27.9px"
+        },
+        ".panel-body h3": {
+          "color": "rgb(136, 107, 55)",
+          "font-size": "12.5px",
+          "font-weight": "700",
+          "letter-spacing": "1.5px",
+          "text-transform": "uppercase"
+        },
+        ".panel-body p": {
+          "color": "rgb(52, 50, 45)",
+          "font-size": "18px",
+          "line-height": "27.9px",
+          "margin-top": "0px",
+          "margin-bottom": "12.6px"
+        },
+        ".panel-body ol": {
+          "list-style-type": "lower-alpha",
+          "padding-left": "25.2px"
+        },
+        ".scrim": {
+          "background-color": "rgba(0, 0, 0, 0.25)"
+        },
+        ".progress": {
+          "background-color": "rgb(226, 223, 215)",
+          "height": "3px"
+        },
+        "#bar": {
+          "background-color": "rgb(136, 107, 55)"
+        },
+        "meta[name=theme-color]": {
+          "content": "#f7f5f0"
+        }
+      }
+    },
+    {
+      "index": 6,
+      "styles": {
+        "body": {
+          "background-color": "rgb(247, 245, 240)",
+          "color": "rgb(27, 26, 23)",
+          "font-family": "-apple-system, \"system-ui\", \"SF Pro Display\", \"Segoe UI\", Inter, Roboto, sans-serif"
+        },
+        "#stage": {
+          "display": "flex",
+          "padding-top": "90px",
+          "padding-left": "81.96px",
+          "font-family": "-apple-system, \"system-ui\", \"SF Pro Display\", \"Segoe UI\", Inter, Roboto, sans-serif"
+        },
+        "#stage .slide": {
+          "animation-name": "fade",
+          "text-align": "start"
+        },
+        "#stage .rotulo": {
+          "color": "rgb(136, 107, 55)",
+          "font-size": "21.856px",
+          "font-weight": "600",
+          "letter-spacing": "3.05984px",
+          "text-transform": "uppercase",
+          "line-height": "normal"
+        },
+        "#stage .topicos li": {
+          "color": "rgb(59, 57, 52)",
+          "font-size": "32.784px",
+          "font-weight": "400",
+          "line-height": "42.6192px"
+        },
+        "#count": {
+          "color": "rgb(99, 98, 92)",
+          "font-size": "15px"
+        },
+        "#timer": {
+          "color": "rgb(27, 26, 23)",
+          "font-family": "-apple-system, \"system-ui\", \"SF Pro Display\", \"Segoe UI\", Inter, Roboto, sans-serif",
+          "font-size": "32px"
+        },
+        ".panel": {
+          "background-color": "rgb(255, 255, 255)",
+          "border-left-color": "rgb(226, 223, 215)",
+          "width": "440px"
+        },
+        ".panel-head h2": {
+          "color": "rgb(27, 26, 23)",
+          "font-size": "17px",
+          "font-weight": "600"
+        },
+        ".panel-body": {
+          "color": "rgb(52, 50, 45)",
+          "font-family": "-apple-system, \"system-ui\", \"SF Pro Display\", \"Segoe UI\", Inter, Roboto, sans-serif",
+          "font-size": "18px",
+          "line-height": "27.9px"
+        },
+        ".panel-body h3": {
+          "color": "rgb(136, 107, 55)",
+          "font-size": "12.5px",
+          "font-weight": "700",
+          "letter-spacing": "1.5px",
+          "text-transform": "uppercase"
+        },
+        ".panel-body p": {
+          "color": "rgb(52, 50, 45)",
+          "font-size": "18px",
+          "line-height": "27.9px",
+          "margin-top": "0px",
+          "margin-bottom": "12.6px"
+        },
+        ".panel-body ol": {
+          "list-style-type": "lower-alpha",
+          "padding-left": "25.2px"
+        },
+        ".scrim": {
+          "background-color": "rgba(0, 0, 0, 0.25)"
+        },
+        ".progress": {
+          "background-color": "rgb(226, 223, 215)",
+          "height": "3px"
+        },
+        "#bar": {
+          "background-color": "rgb(136, 107, 55)"
+        },
+        "meta[name=theme-color]": {
+          "content": "#f7f5f0"
+        }
+      }
+    },
+    {
+      "index": 7,
+      "styles": {
+        "body": {
+          "background-color": "rgb(247, 245, 240)",
+          "color": "rgb(27, 26, 23)",
+          "font-family": "-apple-system, \"system-ui\", \"SF Pro Display\", \"Segoe UI\", Inter, Roboto, sans-serif"
+        },
+        "#stage": {
+          "display": "flex",
+          "padding-top": "90px",
+          "padding-left": "81.96px",
+          "font-family": "-apple-system, \"system-ui\", \"SF Pro Display\", \"Segoe UI\", Inter, Roboto, sans-serif"
+        },
+        "#stage .slide": {
+          "animation-name": "fade",
+          "text-align": "start"
+        },
+        "#stage .rotulo": {
+          "color": "rgb(136, 107, 55)",
+          "font-size": "21.856px",
+          "font-weight": "600",
+          "letter-spacing": "3.05984px",
+          "text-transform": "uppercase",
+          "line-height": "normal"
+        },
+        "#stage .topicos li": {
+          "color": "rgb(59, 57, 52)",
+          "font-size": "32.784px",
+          "font-weight": "400",
+          "line-height": "42.6192px"
+        },
+        "#count": {
+          "color": "rgb(99, 98, 92)",
+          "font-size": "15px"
+        },
+        "#timer": {
+          "color": "rgb(27, 26, 23)",
+          "font-family": "-apple-system, \"system-ui\", \"SF Pro Display\", \"Segoe UI\", Inter, Roboto, sans-serif",
+          "font-size": "32px"
+        },
+        ".panel": {
+          "background-color": "rgb(255, 255, 255)",
+          "border-left-color": "rgb(226, 223, 215)",
+          "width": "440px"
+        },
+        ".panel-head h2": {
+          "color": "rgb(27, 26, 23)",
+          "font-size": "17px",
+          "font-weight": "600"
+        },
+        ".panel-body": {
+          "color": "rgb(52, 50, 45)",
+          "font-family": "-apple-system, \"system-ui\", \"SF Pro Display\", \"Segoe UI\", Inter, Roboto, sans-serif",
+          "font-size": "18px",
+          "line-height": "27.9px"
+        },
+        ".panel-body h3": {
+          "color": "rgb(136, 107, 55)",
+          "font-size": "12.5px",
+          "font-weight": "700",
+          "letter-spacing": "1.5px",
+          "text-transform": "uppercase"
+        },
+        ".panel-body p": {
+          "color": "rgb(52, 50, 45)",
+          "font-size": "18px",
+          "line-height": "27.9px",
+          "margin-top": "0px",
+          "margin-bottom": "12.6px"
+        },
+        ".panel-body ol": {
+          "list-style-type": "lower-alpha",
+          "padding-left": "25.2px"
+        },
+        ".scrim": {
+          "background-color": "rgba(0, 0, 0, 0.25)"
+        },
+        ".progress": {
+          "background-color": "rgb(226, 223, 215)",
+          "height": "3px"
+        },
+        "#bar": {
+          "background-color": "rgb(136, 107, 55)"
+        },
+        "meta[name=theme-color]": {
+          "content": "#f7f5f0"
+        }
+      }
+    },
+    {
+      "index": 8,
+      "styles": {
+        "body": {
+          "background-color": "rgb(247, 245, 240)",
+          "color": "rgb(27, 26, 23)",
+          "font-family": "-apple-system, \"system-ui\", \"SF Pro Display\", \"Segoe UI\", Inter, Roboto, sans-serif"
+        },
+        "#stage": {
+          "display": "flex",
+          "padding-top": "90px",
+          "padding-left": "81.96px",
+          "font-family": "-apple-system, \"system-ui\", \"SF Pro Display\", \"Segoe UI\", Inter, Roboto, sans-serif"
+        },
+        "#stage .slide": {
+          "animation-name": "fade",
+          "text-align": "start"
+        },
+        "#stage .rotulo": {
+          "color": "rgb(136, 107, 55)",
+          "font-size": "21.856px",
+          "font-weight": "600",
+          "letter-spacing": "3.05984px",
+          "text-transform": "uppercase",
+          "line-height": "normal"
+        },
+        "#stage .topicos li": {
+          "color": "rgb(59, 57, 52)",
+          "font-size": "32.784px",
+          "font-weight": "400",
+          "line-height": "42.6192px"
+        },
+        "#count": {
+          "color": "rgb(99, 98, 92)",
+          "font-size": "15px"
+        },
+        "#timer": {
+          "color": "rgb(27, 26, 23)",
+          "font-family": "-apple-system, \"system-ui\", \"SF Pro Display\", \"Segoe UI\", Inter, Roboto, sans-serif",
+          "font-size": "32px"
+        },
+        ".panel": {
+          "background-color": "rgb(255, 255, 255)",
+          "border-left-color": "rgb(226, 223, 215)",
+          "width": "440px"
+        },
+        ".panel-head h2": {
+          "color": "rgb(27, 26, 23)",
+          "font-size": "17px",
+          "font-weight": "600"
+        },
+        ".panel-body": {
+          "color": "rgb(52, 50, 45)",
+          "font-family": "-apple-system, \"system-ui\", \"SF Pro Display\", \"Segoe UI\", Inter, Roboto, sans-serif",
+          "font-size": "18px",
+          "line-height": "27.9px"
+        },
+        ".panel-body h3": {
+          "color": "rgb(136, 107, 55)",
+          "font-size": "12.5px",
+          "font-weight": "700",
+          "letter-spacing": "1.5px",
+          "text-transform": "uppercase"
+        },
+        ".panel-body p": {
+          "color": "rgb(52, 50, 45)",
+          "font-size": "18px",
+          "line-height": "27.9px",
+          "margin-top": "0px",
+          "margin-bottom": "12.6px"
+        },
+        ".panel-body ol": {
+          "list-style-type": "lower-alpha",
+          "padding-left": "25.2px"
+        },
+        ".scrim": {
+          "background-color": "rgba(0, 0, 0, 0.25)"
+        },
+        ".progress": {
+          "background-color": "rgb(226, 223, 215)",
+          "height": "3px"
+        },
+        "#bar": {
+          "background-color": "rgb(136, 107, 55)"
+        },
+        "meta[name=theme-color]": {
+          "content": "#f7f5f0"
+        }
+      }
+    },
+    {
+      "index": 9,
+      "styles": {
+        "body": {
+          "background-color": "rgb(247, 245, 240)",
+          "color": "rgb(27, 26, 23)",
+          "font-family": "-apple-system, \"system-ui\", \"SF Pro Display\", \"Segoe UI\", Inter, Roboto, sans-serif"
+        },
+        "#stage": {
+          "display": "flex",
+          "padding-top": "90px",
+          "padding-left": "81.96px",
+          "font-family": "-apple-system, \"system-ui\", \"SF Pro Display\", \"Segoe UI\", Inter, Roboto, sans-serif"
+        },
+        "#stage .slide": {
+          "animation-name": "fade",
+          "text-align": "start"
+        },
+        "#stage .rotulo": {
+          "color": "rgb(136, 107, 55)",
+          "font-size": "21.856px",
+          "font-weight": "600",
+          "letter-spacing": "3.05984px",
+          "text-transform": "uppercase",
+          "line-height": "normal"
+        },
+        "#stage .topicos li": {
+          "color": "rgb(59, 57, 52)",
+          "font-size": "32.784px",
+          "font-weight": "400",
+          "line-height": "42.6192px"
+        },
+        "#count": {
+          "color": "rgb(99, 98, 92)",
+          "font-size": "15px"
+        },
+        "#timer": {
+          "color": "rgb(27, 26, 23)",
+          "font-family": "-apple-system, \"system-ui\", \"SF Pro Display\", \"Segoe UI\", Inter, Roboto, sans-serif",
+          "font-size": "32px"
+        },
+        ".panel": {
+          "background-color": "rgb(255, 255, 255)",
+          "border-left-color": "rgb(226, 223, 215)",
+          "width": "440px"
+        },
+        ".panel-head h2": {
+          "color": "rgb(27, 26, 23)",
+          "font-size": "17px",
+          "font-weight": "600"
+        },
+        ".panel-body": {
+          "color": "rgb(52, 50, 45)",
+          "font-family": "-apple-system, \"system-ui\", \"SF Pro Display\", \"Segoe UI\", Inter, Roboto, sans-serif",
+          "font-size": "18px",
+          "line-height": "27.9px"
+        },
+        ".panel-body h3": {
+          "color": "rgb(136, 107, 55)",
+          "font-size": "12.5px",
+          "font-weight": "700",
+          "letter-spacing": "1.5px",
+          "text-transform": "uppercase"
+        },
+        ".panel-body p": {
+          "color": "rgb(52, 50, 45)",
+          "font-size": "18px",
+          "line-height": "27.9px",
+          "margin-top": "0px",
+          "margin-bottom": "12.6px"
+        },
+        ".scrim": {
+          "background-color": "rgba(0, 0, 0, 0.25)"
+        },
+        ".progress": {
+          "background-color": "rgb(226, 223, 215)",
+          "height": "3px"
+        },
+        "#bar": {
+          "background-color": "rgb(136, 107, 55)"
+        },
+        "meta[name=theme-color]": {
+          "content": "#f7f5f0"
+        }
+      }
+    },
+    {
+      "index": 10,
+      "styles": {
+        "body": {
+          "background-color": "rgb(247, 245, 240)",
+          "color": "rgb(27, 26, 23)",
+          "font-family": "-apple-system, \"system-ui\", \"SF Pro Display\", \"Segoe UI\", Inter, Roboto, sans-serif"
+        },
+        "#stage": {
+          "display": "flex",
+          "padding-top": "90px",
+          "padding-left": "81.96px",
+          "font-family": "-apple-system, \"system-ui\", \"SF Pro Display\", \"Segoe UI\", Inter, Roboto, sans-serif"
+        },
+        "#stage .slide": {
+          "animation-name": "fade",
+          "text-align": "start"
+        },
+        "#stage .rotulo": {
+          "color": "rgb(136, 107, 55)",
+          "font-size": "21.856px",
+          "font-weight": "600",
+          "letter-spacing": "3.05984px",
+          "text-transform": "uppercase",
+          "line-height": "normal"
+        },
+        "#count": {
+          "color": "rgb(99, 98, 92)",
+          "font-size": "15px"
+        },
+        "#timer": {
+          "color": "rgb(27, 26, 23)",
+          "font-family": "-apple-system, \"system-ui\", \"SF Pro Display\", \"Segoe UI\", Inter, Roboto, sans-serif",
+          "font-size": "32px"
+        },
+        ".panel": {
+          "background-color": "rgb(255, 255, 255)",
+          "border-left-color": "rgb(226, 223, 215)",
+          "width": "440px"
+        },
+        ".panel-head h2": {
+          "color": "rgb(27, 26, 23)",
+          "font-size": "17px",
+          "font-weight": "600"
+        },
+        ".panel-body": {
+          "color": "rgb(52, 50, 45)",
+          "font-family": "-apple-system, \"system-ui\", \"SF Pro Display\", \"Segoe UI\", Inter, Roboto, sans-serif",
+          "font-size": "18px",
+          "line-height": "27.9px"
+        },
+        ".panel-body p": {
+          "color": "rgb(99, 98, 92)",
+          "font-size": "18px",
+          "line-height": "27.9px",
+          "margin-top": "24px",
+          "margin-bottom": "12.6px"
+        },
+        ".scrim": {
+          "background-color": "rgba(0, 0, 0, 0.25)"
+        },
+        ".progress": {
+          "background-color": "rgb(226, 223, 215)",
+          "height": "3px"
+        },
+        "#bar": {
+          "background-color": "rgb(136, 107, 55)"
+        },
+        "meta[name=theme-color]": {
+          "content": "#f7f5f0"
+        }
+      }
+    }
+  ]
+}

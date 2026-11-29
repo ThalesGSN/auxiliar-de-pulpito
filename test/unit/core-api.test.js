@@ -9,7 +9,7 @@ const C = loadCore();
 // PLAN.md 4.13: the complete export list.
 const CONSTANT_NAMES = [
   "SCHEMA_VERSION", "EXAMPLE_ID", "LIMITS", "STORAGE_KEYS", "DEFAULT_SETTINGS", "THEME_COLORS",
-  "MIN_CONTRAST", "ACCENT_PRESETS", "FONTS", "PROMPT_EXAMPLE",
+  "MIN_CONTRAST", "ACCENT_PRESETS", "FONTS", "PROMPT_EXAMPLE", "EDITOR_HISTORY",
 ];
 const FUNCTION_NAMES = [
   "parseJson", "extractJson", "readSermonText", "validateSermon", "serializeSermon", "exportFilename",
@@ -27,6 +27,10 @@ const FUNCTION_NAMES = [
   "resolveTheme", "accentPresetId", "fontById", "buildPrompt", "moveItem", "moveSlide",
   "createEmptySlide", "changeSlideType", "blockToEditor", "editorToBlock", "slideHasContent",
   "blockHasContent",
+  // PLAN-editor 3.8
+  "insertSlideAfter", "duplicateSlide", "deleteSlide", "splitEntry", "joinEntry", "stepMinutes",
+  "changeBlockKind", "createHistory", "historyRecord", "historyUndo", "historyRedo", "canUndo", "canRedo",
+  "resolveAppearance", "changeAppearance",
 ];
 
 function isDeepFrozen(value) {
@@ -53,6 +57,11 @@ test("[N-1.2][N-7.1][N-8.1][N-12.2] constants equal PLAN 4.1", () => {
   assert.deepEqual(C.THEME_COLORS, EXPECTED.THEME_COLORS);
   assert.deepEqual(C.ACCENT_PRESETS, EXPECTED.ACCENT_PRESETS);
   assert.deepEqual(C.FONTS.map((f) => f.id), ["padrao", "charter", "georgia", "humanista", "verdana"]);
+});
+
+test("[E-7.1] EDITOR_HISTORY equals PLAN-editor 3.3 and is deep-frozen", () => {
+  assert.deepEqual(C.EDITOR_HISTORY, { limit: 100, coalesceMs: 800 });
+  assert.ok(isDeepFrozen(C.EDITOR_HISTORY));
 });
 
 test("[N-4.1] PROMPT_EXAMPLE is exactly the object from PLAN 11.2 (same key order)", () => {

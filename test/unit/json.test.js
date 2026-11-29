@@ -2,6 +2,7 @@
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
 const { loadCore } = require("./helpers/load-core");
+const { fixtureText } = require("./helpers/fixtures");
 
 const C = loadCore();
 
@@ -323,4 +324,14 @@ test("[14.11][N-2.6] many fences with the object at the very end are also found 
   assert.equal(r.ok, true);
   assert.deepEqual(r.value, { a: 1 });
   assert.ok(elapsed < 500, `took ${Math.round(elapsed)} ms`);
+});
+
+test("[A-1][N-2.5] readSermonText of a file with an invalid appearance is ok, with the invalid-accent and invalid-font warnings, and no appearance", () => {
+  const r = C.readSermonText(fixtureText("appearance-invalid.json"));
+  assert.equal(r.ok, true);
+  assert.deepEqual(r.warnings.map((w) => w.message).sort(), [
+    'Campo "appearance.accent": não é uma cor válida (use o formato #rrggbb); foi ignorado.',
+    'Campo "appearance.font": não é uma fonte conhecida; foi ignorado.',
+  ]);
+  assert.ok(!("appearance" in r.sermon));
 });

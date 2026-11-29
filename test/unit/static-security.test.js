@@ -34,6 +34,12 @@ test("[N-13.2] none of the forbidden tokens appears anywhere in index.html, comm
   assert.deepEqual(found, []);
 });
 
+test("[E-2.6][N-13.2] the paste path never parses HTML: insertHTML, text/html, DOMParser and createContextualFragment are absent (PLAN-editor 4.4)", () => {
+  assert.ok(html.length > 0, "index.html is readable");
+  const forbidden = ["insertHTML", "text/html", "DOMParser", "createContextualFragment"];
+  assert.deepEqual(forbidden.filter((t) => html.includes(t)), []);
+});
+
 test("[N-13.2] there are no inline event-handler attributes", () => {
   assert.equal(/<[^>]*\son[a-z]+\s*=/i.test(html), false);
 });

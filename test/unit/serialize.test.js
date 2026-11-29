@@ -82,3 +82,12 @@ test("[N-3.2] sermonsEqual compares the canonical serialization; isExampleSermon
   assert.equal(C.isExampleSermon(null), false);
   assert.equal(C.isExampleSermon(undefined), false);
 });
+
+test("[A-1][N-2.7] a canonical sermon with an appearance serializes byte-identical to its file (appearance between reading and slides)", () => {
+  const text = fixtureText("appearance.json");
+  const r = C.readSermonText(text);
+  assert.equal(r.ok, true);
+  assert.deepEqual(r.warnings, []);
+  assert.deepEqual(r.sermon.appearance, { accent: "#5cc08a", font: "georgia" });
+  assert.equal(C.serializeSermon(r.sermon), text);
+});

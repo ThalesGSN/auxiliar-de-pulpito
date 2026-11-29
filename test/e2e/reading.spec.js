@@ -172,19 +172,28 @@ test("[N-9.5][N-12.4] editing the verses in the editor updates the reading slide
   await page.locator("#btnOk").click();
   expect(await readKey(page, "pulpito:timer-teste:leitura")).toEqual(PASTED);
 
-  await go(page, "#/editar");
-  await expect(page.locator("#edVerses")).toHaveValue(PASTED.map((v) => `${v.n} ${v.text}`).join("\n"));
+  // PLAN-editor 5.5: #edVerses is now an in-place editable on the reading slide's canvas.
+  const openReading = async () => {
+    await go(page, "#/editar");
+    await page.locator('#edThumbs > li.ed-thumb[data-type="reading"]').first().click();
+    await expect(page.locator("#edCanvas")).toHaveAttribute("data-type", "reading");
+  };
+  await openReading();
+  await page.locator("#edVerses").focus();
+  expect(await page.locator("#edVerses").evaluate((el) => el.textContent)).toBe(PASTED.map((v) => `${v.n} ${v.text}`).join("\n"));
   await page.locator("#edVerses").fill("1 Do editor um.\n2 Do editor dois.");
-  expect(await readKey(page, "pulpito:timer-teste:leitura")).toEqual([
+  await expect.poll(() => readKey(page, "pulpito:timer-teste:leitura")).toEqual([
     { n: 1, text: "Do editor um." },
     { n: 2, text: "Do editor dois." },
   ]);
+  await page.locator("#edTitle").focus();
+  await expect(page.locator("#edVerses sup")).toHaveText(["1", "2"]);
   await page.locator("#btnEditorPresent").click();
   await expect(page.locator("#texto")).toHaveText("1Do editor um. 2Do editor dois.");
 
-  await go(page, "#/editar");
+  await openReading();
   await page.locator("#edVerses").fill("");
-  expect(await readKey(page, "pulpito:timer-teste:leitura")).toBeNull();
+  await expect.poll(() => readKey(page, "pulpito:timer-teste:leitura")).toBeNull();
   await page.locator("#btnEditorPresent").click();
   await expect(page.locator("#texto")).toHaveCount(0);
   await expect(page.locator("#btnEdit")).toHaveText("Colar texto TST");

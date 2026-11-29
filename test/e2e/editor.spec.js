@@ -1,589 +1,1162 @@
 const { test, expect } = require("@playwright/test");
+const fs = require("node:fs");
 const {
-  openApp, go, workingCopy, answerNextDialog, countDialogs, readKey, trackErrors, toSlide,
+  openApp, go, workingCopy, countDialogs, readKey, trackErrors, failWrites, restoreWrites, KEYS, writeStorage,
 } = require("./helpers/app");
-const { fixtureJson } = require("./helpers/fixtures");
-const { sermon, cover, item, richSermon, numberedSermon, emptySlidesSermon, sessionState } = require("./helpers/sermons");
+const { EXPECTED } = require("./helpers/fixtures");
+const { sermon, cover, item, reading, richSermon, numberedSermon, emptySlidesSermon, sessionState, emptyReadingExample, EMPTY_READING_KEY } = require("./helpers/sermons");
+const { colorInfo, heights } = require("./helpers/snippets");
+const { contrast, toRgbString } = require("./helpers/style");
+const E = require("./helpers/editor");
 
-const MSG_FORK = "Uma cópia do exemplo foi criada para você editar. O exemplo original continua disponível em “Sermões salvos”.";
-const MSG_EXAMPLE_NOTICE =
-  "Este é o sermão de exemplo. Ao alterar qualquer campo, uma cópia sua será criada e o exemplo original continuará disponível.";
-const MSG_STORAGE_NOTICE = "Os dados ficam apenas neste navegador. Use “Salvar JSON” para guardar uma cópia segura no seu computador.";
-const MSG_WORKING_SAVE_FAILED =
-  "Atenção: não foi possível guardar as alterações neste navegador. Use “Salvar JSON” para não perder o trabalho.";
-const MSG_TYPE_TO_READING = "Mudar para leitura bíblica remove os lembretes deste slide. Continuar?";
+const {
+  MSG, FORK_ID, openEditor, thumbs, thumb, selectedThumb, thumbTitles, canvas, point, points, ghostPoint, note, notes,
+  toast, toastText, toastUndo, menu, menuItem, live, selectSlide, storedTitles, storedSermon, storedSlide, caret,
+  caretOffset, retype, typeAtEnd, paste, drop, center, mouseDragThumb, touchSession, openThumbMenu, openDesign, cssVar,
+} = E;
+
+// PLAN-editor 5.2: the WYSIWYG editor. Ids, strings and structure follow PLAN-editor 1–2.
 
 const body = (page) => page.locator("body");
-const card = (page, k) => page.locator(`#edSlides > li[data-index="${k}"]`);
-const field = (container, name) => container.getByLabel(name, { exact: true });
-const slideTitle = (page, k) => field(card(page, k), "Título");
-const button = (container, name) => container.getByRole("button", { name, exact: true });
-const blocksOf = (page, k) => card(page, k).locator("li.ed-block");
-const pointInputs = (page, k) => card(page, k).locator("ul.ed-points input");
-
-async function titles(page) {
-  const n = await page.locator("#edSlides > li").count();
-  const out = [];
-  for (let k = 1; k < n; k++) out.push(await slideTitle(page, k).inputValue());
-  return out;
-}
-const values = (locator) => locator.evaluateAll((els) => els.map((e) => e.value));
-
-const openEditor = (page, options = {}) => openApp(page, { ...options, hash: "#/editar" });
 const present = async (page) => {
   await page.locator("#btnEditorPresent").click();
   await expect(body(page)).toHaveAttribute("data-view", "presenter");
 };
-const slideOf = async (page, k) => (await workingCopy(page)).sermon.slides[k];
+const back = async (page) => {
+  await go(page, "#/editar");
+  await expect(body(page)).toHaveAttribute("data-view", "editor");
+};
+const textContent = (locator) => locator.evaluate((el) => el.textContent);
+const notForked = async (page) => {
+  const wc = await workingCopy(page);
+  return wc === null || wc.sermon.id === "sermao-exemplo";
+};
+const UNDO = "ControlOrMeta+z";
+const REDO = "ControlOrMeta+Shift+z";
+const PRESENTER_IDS = ["stage", "exampleBadge", "btnStart", "texto", "btnEdit", "txtIn", "colar", "btnOk", "btnCancel", "pasteError", "panelTitle", "panelBody"];
+
+/** A sermon with every kind of editable: label, points, the three note formats, and a reading slide. */
+function fullSermon() {
+  return sermon({
+    id: "completo",
+    title: "Sermão completo",
+    passage: "Sl 1",
+    verses: [{ n: 1, text: "Primeiro." }, { n: 2, text: "Segundo." }],
+    slides: [
+      cover(),
+      item("Item um", {
+        label: "Parte",
+        minutes: 2,
+        points: ["p1", "p2"],
+        details: [
+          { label: "Lista", items: ["a", "b"] },
+          { label: "Texto", text: "um texto" },
+          { label: "Parágrafos", paragraphs: ["ab", "cd"] },
+        ],
+      }),
+      reading({ label: "Leitura", title: "Título da leitura", minutes: 1 }),
+      item("Item dois", { minutes: 3 }),
+    ],
+  });
+}
 
 // ---------------------------------------------------------------------------
-// Structure and fields
+// Structure and look
 // ---------------------------------------------------------------------------
 
-test("[N-9.1][N-3.2][N-9.2] the editor shows the working copy: fields, maxlength limits, the example notice, toolbar and notices", async ({ page }) => {
+test("[E-1.1][E-8.1][N-9.1] desktop: heading focused, top bar, total time, undo/redo disabled, notices, rail left of the canvas, notes below", async ({ page }) => {
   await openEditor(page);
-  await expect(page.locator("#editorHeading")).toHaveText("Editar sermão");
-  await expect(page.locator("#editorExampleNotice")).toBeVisible();
-  await expect(page.locator("#editorExampleNotice")).toHaveText(MSG_EXAMPLE_NOTICE);
+  const heading = page.locator("#editorHeading");
+  await expect(heading).toBeFocused();
+  await expect(heading).toHaveText("Editar sermão");
+  await expect(heading).toHaveClass(/sr-only/);
+  await expect(heading).toHaveAttribute("tabindex", "-1");
+
+  const view = page.locator("#view-editor");
+  await expect(view).toHaveAttribute("aria-labelledby", "editorHeading");
+  expect((await view.getAttribute("class")).split(/\s+/).sort()).toEqual(["view", "view-editor"]);
+  await expect(view.locator("a").first()).toHaveClass(/voltar/);
+  expect(await textContent(view.locator("a.voltar"))).toBe("← Voltar à apresentação");
+  await expect(view.locator("a.voltar")).toHaveAttribute("href", "#/");
+
+  const order = await page.locator("header.ed-top").evaluate((top) => {
+    const want = ["a.voltar", "#editorHeading", "#edTitle", "#edTotal", "#btnUndo", "#btnRedo", "#btnDesign", "#edDesign", "#btnEditorPresent", "#btnEditorSave", "#btnEditorExport"];
+    const all = [...top.querySelectorAll("*")];
+    return want.map((sel) => all.indexOf(top.querySelector(sel)));
+  });
+  expect(order.every((i) => i >= 0), "every top-bar control is inside header.ed-top").toBe(true);
+  expect([...order].sort((a, b) => a - b)).toEqual(order);
+
+  const title = page.locator("#edTitle");
+  await expect(title).toHaveValue("Sem área VIP na casa do Rei");
+  await expect(title).toHaveAttribute("type", "text");
+  await expect(title).toHaveAttribute("aria-label", "Título do sermão");
+  await expect(title).toHaveAttribute("maxlength", "300");
+  await expect(title).toHaveAttribute("autocomplete", "off");
+  await expect(title).toHaveAttribute("placeholder", "Sermão sem título");
+  await expect(page.locator("#edTotal")).toHaveText("Tempo total: 20 min");
+
+  const undo = page.locator("#btnUndo");
+  const redo = page.locator("#btnRedo");
+  await expect(undo).toHaveText("↶");
+  await expect(redo).toHaveText("↷");
+  await expect(undo).toHaveAttribute("aria-label", "Desfazer");
+  await expect(redo).toHaveAttribute("aria-label", "Refazer");
+  await expect(undo).toHaveAttribute("title", /^Desfazer \((Ctrl\+Z|⌘Z)\)$/);
+  await expect(redo).toHaveAttribute("title", /^Refazer \((Ctrl\+Shift\+Z|⇧⌘Z)\)$/);
+  await expect(undo).toBeDisabled();
+  await expect(redo).toBeDisabled();
+  await expect(page.locator("#btnDesign")).toHaveText("Design");
   await expect(page.locator("#btnEditorPresent")).toHaveText("Apresentar");
+  await expect(page.locator("#btnEditorPresent")).toHaveClass(/primary/);
   await expect(page.locator("#btnEditorSave")).toHaveText("Salvar na biblioteca");
   await expect(page.locator("#btnEditorExport")).toHaveText("Salvar JSON");
-  await expect(page.locator("#editorStatus")).toHaveAttribute("role", "status");
-  await expect(page.locator("#editorStorageNotice")).toHaveText(MSG_STORAGE_NOTICE);
+
+  await expect(page.locator("div.ed-notices #editorExampleNotice")).toHaveText(MSG.exampleNotice);
+  await expect(page.locator("div.ed-notices #editorStatus")).toHaveAttribute("role", "status");
+  await expect(page.locator("div.ed-notices #editorStorageUnavailable")).toHaveAttribute("role", "alert");
+  await expect(page.locator("main.ed-main footer.ed-foot #editorStorageNotice")).toHaveText(MSG.storageNotice);
   await expect(page.locator("#editorLive")).toHaveAttribute("aria-live", "polite");
   await expect(page.locator("#editorLive")).toHaveClass(/sr-only/);
 
-  const set = page.locator("#edSermon");
-  await expect(set.locator("legend")).toHaveText("Sermão");
-  for (const [id, label, value, max] of [
-    ["edTitle", "Título do sermão", "Sem área VIP na casa do Rei", "300"],
-    ["edPassage", "Passagem bíblica", "Tiago 2.1-13", "200"],
-    ["edReadingRef", "Referência da leitura", "Tiago 2.1-13", "200"],
-    ["edReadingVersion", "Versão da Bíblia", "BLT", "50"],
-  ]) {
-    const input = page.locator(`#${id}`);
-    await expect(set.getByLabel(label, { exact: true })).toHaveAttribute("id", id);
-    await expect(input).toHaveValue(value);
-    await expect(input).toHaveAttribute("maxlength", max);
+  const rail = await page.locator("nav#edRail").boundingBox();
+  const cv = await canvas(page).boundingBox();
+  const notesBox = await page.locator("#edNotes").boundingBox();
+  expect(rail.x + rail.width, "the rail is left of the canvas").toBeLessThanOrEqual(cv.x + 1);
+  expect(notesBox.y, "the notes are below the canvas").toBeGreaterThanOrEqual(cv.y + cv.height - 1);
+  await expect(page.locator("nav#edRail")).toHaveAttribute("aria-label", "Slides");
+  await expect(thumbs(page)).toHaveCount(11);
+  await expect(selectedThumb(page)).toHaveCount(1);
+  await expect(thumb(page, 0)).toHaveAttribute("aria-selected", "true");
+  await expect(page.locator("#edThumbs")).toHaveAttribute("role", "listbox");
+  await expect(page.locator("#edThumbs")).toHaveAttribute("aria-orientation", "vertical");
+  await expect(page.locator("#btnAddSlide")).toHaveText("+ Novo slide");
+  await expect(page.locator("#btnAddSlide")).toHaveAttribute("aria-label", "Adicionar slide");
+  await expect(page.locator("#edEmpty")).toBeHidden();
+
+  const viewScrolls = await view.evaluate((el) => el.scrollHeight > el.clientHeight + 1 && getComputedStyle(el).overflowY !== "hidden");
+  expect(viewScrolls, "#view-editor does not scroll as a whole on desktop").toBe(false);
+});
+
+test("[E-1.3] the editor is not a form: no textarea, select, label or fieldset outside #edDesign; the only inputs are #edTitle and #edMinutes", async ({ page }) => {
+  await openEditor(page);
+  await selectSlide(page, 2);
+  const found = await page.locator("#view-editor").evaluate((view) => {
+    const outside = (el) => !el.closest("#edDesign");
+    const formish = [...view.querySelectorAll("textarea, select, label, fieldset")].filter(outside).map((e) => e.tagName + "#" + e.id);
+    const inputs = [...view.querySelectorAll("input:not([type=radio])")].filter(outside).map((e) => e.id).sort();
+    return { formish, inputs };
+  });
+  expect(found.formish).toEqual([]);
+  expect(found.inputs).toEqual(["edMinutes", "edTitle"]);
+});
+
+test("[E-5.1] thumbnails: index, type, number, caption, accessible name, a real slide render and the ⋯ menu button", async ({ page }) => {
+  await openEditor(page);
+  const t = thumbs(page);
+  await expect(t).toHaveCount(11);
+  expect(await t.evaluateAll((els) => els.map((e) => e.dataset.index))).toEqual(["0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10"]);
+  expect(await t.evaluateAll((els) => els.map((e) => e.dataset.type))).toEqual(["cover", "item", "item", "reading", "item", "item", "item", "item", "item", "item", "item"]);
+  expect(await t.evaluateAll((els) => els.map((e) => e.getAttribute("role")))).toEqual(Array(11).fill("option"));
+  expect(await page.locator("#edThumbs .ed-thumb-num").evaluateAll((els) => els.map((e) => e.textContent))).toEqual(["", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10"]);
+  expect(await page.locator("#edThumbs .ed-thumb-num").evaluateAll((els) => els.every((e) => e.getAttribute("aria-hidden") === "true"))).toBe(true);
+  expect(await page.locator("#edThumbs .ed-thumb-view").evaluateAll((els) => els.every((e) => e.getAttribute("aria-hidden") === "true"))).toBe(true);
+  const titles = await thumbTitles(page);
+  expect(titles.slice(0, 4)).toEqual(["Capa", "Oração inicial", "A régua do coração", "Tiago 2.1-13"]);
+  expect(titles[10]).toBe("Oração final");
+  expect((await page.locator("#edThumbs .ed-thumb-time").evaluateAll((els) => els.map((e) => e.textContent))).slice(0, 4)).toEqual(["", "2 min", "3,5 min", "2 min"]);
+
+  await expect(thumb(page, 0)).toHaveAttribute("aria-label", "Capa: Sem área VIP na casa do Rei");
+  await expect(thumb(page, 1)).toHaveAttribute("aria-label", "Slide 1: Oração inicial, 2 min");
+  await expect(thumb(page, 2)).toHaveAttribute("aria-label", "Slide 2: A régua do coração, 3,5 min");
+  await expect(page.getByRole("option", { name: /^Slide 2:/ })).toHaveCount(1);
+
+  await expect(thumb(page, 0).locator(".ed-thumb-view section.slide.capa .titulo")).toHaveText("Sem área VIP na casa do Rei");
+  await expect(thumb(page, 2).locator(".ed-thumb-view section.slide .titulo")).toHaveText("A régua do coração");
+  await expect(thumb(page, 2).locator(".ed-thumb-view .topicos li")).toHaveCount(3);
+  await expect(thumb(page, 3).locator(".ed-thumb-view section.slide.leitura .titulo")).toContainText("Tiago 2.1-13");
+  expect(await thumb(page, 2).locator(".ed-thumb-view").evaluate((el) => getComputedStyle(el).pointerEvents)).toBe("none");
+
+  await expect(thumb(page, 0).locator("button.ed-thumb-menu")).toHaveCount(0);
+  for (const k of [1, 5, 10]) {
+    const b = thumb(page, k).locator("button.ed-thumb-menu");
+    await expect(b).toHaveText("⋯");
+    await expect(b).toHaveAttribute("aria-label", `Opções do slide ${k}`);
+    await expect(b).toHaveAttribute("aria-haspopup", "menu");
+    await expect(b).toHaveAttribute("tabindex", "-1");
   }
-  const verses = set.getByLabel("Texto da leitura (um versículo por linha, começando pelo número)");
-  await expect(verses).toHaveAttribute("id", "edVerses");
-  await expect(verses).toHaveValue(fixtureJson("blt-tiago-2.json").verses.map((v) => `${v.n} ${v.text}`).join("\n"));
-  await expect(set.locator("p.hint")).toHaveText("Opcional. Se ficar vazio, o texto pode ser colado no próprio slide de leitura.");
+  expect(await t.evaluateAll((els) => els.map((e) => e.getAttribute("tabindex")))).toEqual(["0", ...Array(10).fill("-1")]);
 });
 
-test("[N-9.2][N-9.3] the slide list: cover card, slide cards, controls, labels and attributes", async ({ page }) => {
+test("[E-1.1][E-2.7] the canvas per slide type: cover, item and reading, with no h1 and no presenter ids", async ({ page }) => {
   await openEditor(page);
-  await expect(page.locator("#edSlidesHeading")).toHaveText("Slides");
-  await expect(page.locator("#edSlides")).toHaveJSProperty("tagName", "OL");
-  await expect(page.locator("#edSlides > li")).toHaveCount(11);
+  await expect(canvas(page)).toHaveAttribute("role", "group");
+  await expect(canvas(page)).toHaveAttribute("aria-label", "Slide em edição");
+  await expect(canvas(page)).toHaveAttribute("data-index", "0");
+  await expect(canvas(page)).toHaveAttribute("data-type", "cover");
+  await expect(page.locator("#edCanvas .ed-stage .ed-frame section.slide.capa")).toHaveCount(1);
+  await expect(page.locator("#edCanvas p.exemplo")).toHaveText("Sermão de exemplo");
+  expect(await page.locator("#edCanvas p.exemplo").getAttribute("id")).toBeNull();
+  expect(await textContent(page.locator("#edCanvas .rotulo"))).toBe("Tiago 2.1-13 · Tempo estimado: 20 min");
+  expect(await textContent(page.locator("#edPassage"))).toBe("Tiago 2.1-13");
+  expect(await textContent(page.locator("#edCanvas .ed-cover-estimate"))).toBe(" · Tempo estimado: 20 min");
+  await expect(page.locator("#edCanvas div.titulo#edCoverTitle")).toHaveText("Sem área VIP na casa do Rei");
+  await expect(page.locator("#edSlideName")).toHaveText("Capa");
+  await expect(page.locator("#edLayout")).toBeHidden();
+  await expect(page.locator("#edDuplicate")).toBeHidden();
+  await expect(page.locator("#edDelete")).toBeHidden();
+  await expect(page.locator(".ed-time")).toBeHidden();
 
-  const cv = page.locator("#edSlides > li.ed-slide.ed-cover");
-  await expect(cv).toHaveAttribute("data-index", "0");
-  await expect(cv.locator("h3")).toHaveText("Capa");
-  await expect(cv.locator("p")).toHaveText("Mostra o título, a passagem e o tempo estimado.");
-  await expect(cv.locator("button, input, select, textarea, .ed-handle")).toHaveCount(0);
+  await selectSlide(page, 2);
+  await expect(canvas(page)).toHaveAttribute("data-type", "item");
+  await expect(page.locator("#edSlideName")).toHaveText("Slide 2 de 10");
+  await expect(page.locator("#edLayout")).toHaveText("Layout: Item do sermão");
+  await expect(page.locator("#edLayout")).toHaveAttribute("aria-haspopup", "menu");
+  expect(await textContent(page.locator("#edCanvas .rotulo"))).toBe("Introdução · 3,5 min");
+  expect(await textContent(page.locator("#edLabel"))).toBe("Introdução");
+  expect(await textContent(page.locator("#edCanvas .ed-label-time"))).toBe(" · 3,5 min");
+  await expect(page.locator("#edCanvas div.titulo#edSlideTitle")).toHaveText("A régua do coração");
+  await expect(page.locator("#edCanvas ul.topicos#edPoints li.ed-point")).toHaveCount(3);
+  await expect(page.locator("#edAddPoint")).toHaveText("+");
+  await expect(page.locator("#edAddPoint")).toHaveAttribute("aria-label", "Adicionar lembrete");
+  await expect(page.locator("#edMinutes")).toHaveValue("3,5");
+  await expect(page.locator("#edDuplicate")).toHaveText("Duplicar");
+  await expect(page.locator("#edDelete")).toHaveText("Excluir");
 
-  const c2 = card(page, 2);
-  await expect(c2).toHaveClass(/ed-slide/);
-  await expect(c2.locator("h3.ed-slide-heading")).toHaveText("Slide 2");
-  await expect(c2.locator(".ed-handle")).toHaveAttribute("aria-hidden", "true");
-  await expect(c2.locator(".ed-handle")).toHaveText("⠿");
-  expect(await c2.locator(".ed-handle").evaluate((el) => getComputedStyle(el).touchAction)).toBe("none");
+  await selectSlide(page, 3);
+  await expect(canvas(page)).toHaveAttribute("data-type", "reading");
+  await expect(page.locator("#edLayout")).toHaveText("Layout: Leitura bíblica");
+  expect(await textContent(page.locator("#edCanvas .rotulo"))).toBe("Leitura · 2 min");
+  expect(await textContent(page.locator("#edCanvas .titulo #edReadingRef"))).toBe("Tiago 2.1-13");
+  await expect(page.locator("#edCanvas .titulo span.versao#edReadingVersion")).toHaveText("BLT");
+  await expect(page.locator("#edCanvas div.texto#edVerses sup")).toHaveCount(13);
+  await expect(page.locator("#edSlideTitle")).toHaveCount(0);
 
-  const type = field(c2, "Tipo do slide");
-  await expect(type).toHaveValue("item");
-  await expect(type.locator("option")).toHaveText(["Item do sermão", "Leitura bíblica"]);
-  expect(await type.locator("option").evaluateAll((o) => o.map((x) => x.value))).toEqual(["item", "reading"]);
-
-  await expect(field(c2, "Rótulo")).toHaveValue("Introdução");
-  await expect(field(c2, "Rótulo")).toHaveAttribute("maxlength", "200");
-  await expect(field(c2, "Título")).toHaveValue("A régua do coração");
-  await expect(field(c2, "Título")).toHaveAttribute("maxlength", "300");
-  const minutes = field(c2, "Minutos previstos");
-  await expect(minutes).toHaveValue(/^3[.,]5$/);
-  for (const [attr, value] of [["type", "text"], ["inputmode", "decimal"], ["autocomplete", "off"]]) {
-    await expect(minutes).toHaveAttribute(attr, value);
-  }
-
-  await expect(c2.getByRole("group", { name: "Lembretes (até 3)" })).toHaveCount(1);
-  await expect(pointInputs(page, 2)).toHaveCount(3);
-  await expect(field(c2, "Lembrete 2")).toHaveValue("*The Man in the High Castle*");
-  await expect(field(c2, "Lembrete 2")).toHaveAttribute("maxlength", "500");
-  await expect(button(c2, "Mover lembrete 2 para cima")).toBeVisible();
-  await expect(button(c2, "Mover lembrete 2 para baixo")).toBeVisible();
-  await expect(button(c2, "Remover lembrete 2")).toBeVisible();
-  await expect(button(c2, "Adicionar lembrete")).toHaveClass(/ed-add-point/);
-
-  await expect(c2.getByRole("group", { name: "Detalhes (painel lateral)" })).toHaveCount(1);
-  const blocks = blocksOf(page, 2);
-  await expect(blocks).toHaveCount(3);
-  const b1 = blocks.nth(0);
-  await expect(field(b1, "Título do bloco")).toHaveValue("Pedir para abrir em");
-  await expect(field(b1, "Título do bloco")).toHaveAttribute("maxlength", "200");
-  await expect(field(b1, "Formato")).toHaveValue("text");
-  await expect(field(b1, "Conteúdo")).toHaveValue("Tiago 2.1-13");
-  const kind = field(blocks.nth(1), "Formato");
-  await expect(kind).toHaveValue("paragraphs");
-  await expect(kind.locator("option")).toHaveText(["Lista (um item por linha)", "Parágrafo", "Parágrafos (separe com uma linha em branco)"]);
-  expect(await kind.locator("option").evaluateAll((o) => o.map((x) => x.value))).toEqual(["items", "text", "paragraphs"]);
-  await expect(field(blocks.nth(1), "Conteúdo")).toHaveValue(/\n\n/);
-  await expect(button(b1, "Mover bloco 1 para cima")).toBeVisible();
-  await expect(button(b1, "Mover bloco 1 para baixo")).toBeVisible();
-  await expect(button(b1, "Remover bloco 1")).toBeVisible();
-  await expect(button(c2, "Adicionar bloco")).toHaveClass(/ed-add-block/);
-
-  await expect(button(c2, "Mover slide 2 para cima")).toHaveClass(/ed-up/);
-  await expect(button(c2, "Mover slide 2 para baixo")).toHaveClass(/ed-down/);
-  await expect(button(c2, "Remover slide 2")).toHaveClass(/ed-remove/);
-  await expect(button(card(page, 1), "Mover slide 1 para cima")).toBeDisabled();
-  await expect(button(card(page, 10), "Mover slide 10 para baixo")).toBeDisabled();
-  await expect(button(card(page, 10), "Mover slide 10 para cima")).toBeEnabled();
-  await expect(page.locator("#btnAddSlide")).toHaveText("Adicionar slide");
+  for (const sel of ["#edCanvas h1", "#edThumbs h1"]) await expect(page.locator(sel), sel).toHaveCount(0);
+  await expect(page.locator("#view-editor h1")).toHaveCount(1);
+  const presentIds = await page.locator("#view-editor").evaluate((v, ids) => ids.filter((id) => v.querySelector("#" + id)), PRESENTER_IDS);
+  expect(presentIds).toEqual([]);
+  await expect(page.locator("#edCanvas :is(.start, .dica, nav, textarea, .editar-txt)")).toHaveCount(0);
 });
 
-test("[N-9.2] a reading slide has no reminders fieldset but has details; the example's reading card shows its type", async ({ page }) => {
+test("[E-1.1][R-9.1] computed-style parity: the canvas and notes look like the presenter and its panel; the canvas does not animate", async ({ page }) => {
   await openEditor(page);
-  const reading = card(page, 3);
-  await expect(field(reading, "Tipo do slide")).toHaveValue("reading");
-  await expect(reading.getByRole("group", { name: "Lembretes (até 3)" })).toHaveCount(0);
-  await expect(reading.getByRole("group", { name: "Detalhes (painel lateral)" })).toHaveCount(1);
-  await expect(reading.locator("li.ed-block")).toHaveCount(1);
-  await expect(field(reading.locator("li.ed-block").first(), "Título do bloco")).toHaveValue("Texto bíblico");
-  await expect(field(reading.locator("li.ed-block").first(), "Formato")).toHaveValue("text");
-  await expect(field(reading, "Título")).toHaveValue("Tiago 2.1-13");
-  await expect(field(reading, "Minutos previstos")).toHaveValue("2");
-});
+  const measure = (locator) =>
+    locator.first().evaluate((el) => {
+      const cs = getComputedStyle(el);
+      const fs = parseFloat(cs.fontSize);
+      const ratio = (v) => (v === "normal" ? "normal" : (parseFloat(v) / fs).toFixed(2));
+      return {
+        color: cs.color, fontFamily: cs.fontFamily, fontWeight: cs.fontWeight, letterSpacing: ratio(cs.letterSpacing),
+        textTransform: cs.textTransform, lineHeight: ratio(cs.lineHeight),
+      };
+    });
+  const fontSize = (locator) => locator.first().evaluate((el) => getComputedStyle(el).fontSize);
 
-test("[N-3.2][N-3.4] opening and leaving the editor without a change does not fork the example", async ({ page }) => {
-  await openEditor(page);
-  await expect(page.locator("#editorExampleNotice")).toBeVisible();
+  await selectSlide(page, 2);
+  const ed = {
+    rotulo: await measure(page.locator("#edCanvas .rotulo")),
+    titulo: await measure(page.locator("#edCanvas .titulo")),
+    li: await measure(page.locator("#edCanvas .topicos li")),
+    h3: await measure(page.locator("#edNotesBody h3.ed-note-label")),
+    p: await measure(page.locator("#edNotesBody p")),
+  };
+  expect(await fontSize(page.locator("#edCanvas .rotulo"))).toBe("20.48px");
+  expect(await fontSize(page.locator("#edCanvas .titulo"))).toBe("94.72px");
+  expect(await fontSize(page.locator("#edCanvas .topicos li"))).toBe("30.72px");
+  expect(await page.locator("#edCanvas .slide").evaluate((el) => getComputedStyle(el).animationName)).toBe("none");
+  await expect(page.locator("#edCanvas .ed-frame")).toHaveCSS("width", "1280px");
+  await expect(page.locator("#edCanvas .ed-frame")).toHaveCSS("height", "800px");
+
+  await selectSlide(page, 3);
+  const edTexto = await measure(page.locator("#edCanvas .texto"));
+  expect(await fontSize(page.locator("#edCanvas .texto"))).toBe("29.44px");
+  expect(await fontSize(page.locator("#edCanvas .leitura .titulo"))).toBe("56.32px");
+  await selectSlide(page, 0);
+  expect(await fontSize(page.locator("#edCanvas .capa .titulo"))).toBe("89.6px");
+
   await present(page);
-  await expect(page.locator("#exampleBadge")).toHaveText("Sermão de exemplo");
-  const wc = await workingCopy(page);
-  expect(wc.sermon.id).toBe("sermao-exemplo");
-  expect(wc.dirty).toBe(false);
-});
-
-// ---------------------------------------------------------------------------
-// Forking the example (N-3.4)
-// ---------------------------------------------------------------------------
-
-test("[N-3.4][N-3.3] the first edit forks the example: status, notice and badge disappear, new id, dirty", async ({ page }) => {
-  await openEditor(page);
-  await page.locator("#edTitle").fill("Minha versão");
-  await expect(page.locator("#editorStatus")).toHaveText(MSG_FORK);
-  await expect(page.locator("#editorExampleNotice")).toBeHidden();
-  const wc = await workingCopy(page);
-  expect(wc.sermon.id).toBe("sem-area-vip-na-casa-do-rei");
-  expect(wc.sermon.title).toBe("Minha versão");
-  expect(wc.dirty).toBe(true);
-  expect(wc.sermon.slides).toHaveLength(11);
-  await present(page);
-  await expect(page.locator("#exampleBadge")).toHaveCount(0);
-  await expect(page.locator("#stage .capa h1.titulo")).toHaveText("Minha versão");
-});
-
-test("[N-3.4][N-3.3][N-11.3] after a fork, Carregar sermão de exemplo asks about the unsaved copy and brings back the labeled example", async ({ page }) => {
-  await openEditor(page);
-  await page.locator("#edTitle").fill("Minha versão");
-  await go(page, "#/biblioteca");
-  const asked = answerNextDialog(page, "accept");
-  await page.locator("#btnLoadExample").click();
-  expect((await asked).message).toBe(
-    "O sermão atual (“Minha versão”) tem alterações que não foram salvas na biblioteca nem exportadas. Se continuar, elas serão perdidas. Continuar?"
-  );
-  await expect(body(page)).toHaveAttribute("data-view", "presenter");
-  await expect(page.locator("#exampleBadge")).toHaveText("Sermão de exemplo");
-  await expect(page.locator("#stage .capa h1.titulo")).toHaveText("Sem área VIP na casa do Rei");
-  expect((await workingCopy(page)).sermon.id).toBe("sermao-exemplo");
-});
-
-test("[N-3.4] a fork never inherits old session data stored under the new id", async ({ page }) => {
-  await openApp(page, { seed: { "pulpito:sem-area-vip-na-casa-do-rei": sessionState({ i: 4, started: true }) }, hash: "#/editar" });
-  await page.locator("#edPassage").fill("Outra passagem");
-  const left = await readKey(page, "pulpito:sem-area-vip-na-casa-do-rei");
-  expect(left === null || left.started === false).toBe(true);
-});
-
-// ---------------------------------------------------------------------------
-// Editing the sermon fields
-// ---------------------------------------------------------------------------
-
-test("[N-9.4][N-12.1] editing title, passage and a slide title changes the presenter; switching views and reloading keep everything", { tag: ["@mobile"] }, async ({ page }) => {
-  await openEditor(page);
-  await page.locator("#edTitle").fill("Novo título");
-  await page.locator("#edPassage").fill("Jo 3.16");
-  await slideTitle(page, 1).fill("Prece de abertura");
-  await present(page);
-  await expect(page.locator("#stage .capa h1.titulo")).toHaveText("Novo título");
-  await expect(page.locator("#stage .capa .rotulo")).toHaveText("Jo 3.16 · Tempo estimado: 20 min");
   await page.keyboard.press("ArrowRight");
-  await expect(page.locator("#count")).toHaveText("1 / 10");
-  await expect(page.locator("#stage h1.titulo")).toHaveText("Prece de abertura");
-
-  await page.reload();
-  await expect(page.locator("#count")).toHaveText("1 / 10");
-  await expect(page.locator("#stage h1.titulo")).toHaveText("Prece de abertura");
-  await go(page, "#/editar");
-  await expect(page.locator("#edTitle")).toHaveValue("Novo título");
-  await expect(page.locator("#edPassage")).toHaveValue("Jo 3.16");
-  await expect(slideTitle(page, 1)).toHaveValue("Prece de abertura");
+  await page.keyboard.press("ArrowRight");
+  await expect(page.locator("#count")).toHaveText("2 / 10");
+  await page.keyboard.press("d");
+  await expect(body(page)).toHaveClass(/panel-open/);
+  expect(ed.rotulo, ".rotulo").toEqual(await measure(page.locator("#stage .rotulo")));
+  expect(ed.titulo, ".titulo").toEqual(await measure(page.locator("#stage .titulo")));
+  expect(ed.li, ".topicos li").toEqual(await measure(page.locator("#stage .topicos li")));
+  expect(ed.h3, "notes h3").toEqual(await measure(page.locator("#panelBody h3")));
+  expect(ed.p, "notes p").toEqual(await measure(page.locator("#panelBody p")));
+  await page.keyboard.press("d");
+  await page.keyboard.press("ArrowRight");
+  await expect(page.locator("#count")).toHaveText("3 / 10");
+  expect(edTexto, ".texto").toEqual(await measure(page.locator("#stage .texto")));
 });
 
-test("[N-9.1] the reference, the version and the verses are editable and reach the working copy", async ({ page }) => {
+// ---------------------------------------------------------------------------
+// In-place editing
+// ---------------------------------------------------------------------------
+
+test("[E-2.1][E-9.1][N-9.4] editing the slide title, label, a point, the cover title, the passage and #edTitle updates the working copy and the thumbnails live", async ({ page }) => {
   await openEditor(page, { sermon: richSermon() });
-  await page.locator("#edReadingRef").fill("Sl 23");
-  await page.locator("#edReadingVersion").fill("TST");
-  await page.locator("#edVerses").fill("1 Texto de teste um.\n2 Texto de teste dois.");
-  const s = (await workingCopy(page)).sermon;
-  expect(s.reading.reference).toBe("Sl 23");
-  expect(s.reading.version).toBe("TST");
-  expect(s.reading.verses).toEqual([{ n: 1, text: "Texto de teste um." }, { n: 2, text: "Texto de teste dois." }]);
+  await selectSlide(page, 1);
+  await expect(page.locator("#edSlideTitle")).toHaveAttribute("contenteditable", "plaintext-only");
+  await expect(page.locator("#edSlideTitle")).toHaveAttribute("role", "textbox");
+  await expect(page.locator("#edSlideTitle")).toHaveAttribute("spellcheck", "true");
+
+  await retype(page, page.locator("#edSlideTitle"), "Novo título");
+  await expect.poll(async () => (await storedSlide(page, 1)).title).toBe("Novo título");
+  await expect(thumb(page, 1).locator(".ed-thumb-title")).toHaveText("Novo título");
+  await expect(thumb(page, 1).locator(".ed-thumb-view .titulo")).toHaveText("Novo título");
+  await expect(thumb(page, 1)).toHaveAttribute("aria-label", "Slide 1: Novo título");
+
+  await retype(page, page.locator("#edLabel"), "Rótulo novo");
+  await expect.poll(async () => (await storedSlide(page, 1)).label).toBe("Rótulo novo");
+  await expect(thumb(page, 1).locator(".ed-thumb-view .rotulo")).toContainText("Rótulo novo");
+
+  await retype(page, point(page, 0), "alfa editado");
+  await expect.poll(async () => (await storedSlide(page, 1)).points).toEqual(["alfa editado", "beta", "gama"]);
+  await expect(thumb(page, 1).locator(".ed-thumb-view .topicos li").first()).toHaveText("alfa editado");
+
+  await selectSlide(page, 0);
+  await retype(page, page.locator("#edCoverTitle"), "Capa nova");
+  await expect.poll(async () => (await storedSermon(page)).title).toBe("Capa nova");
+  await expect(page.locator("#edTitle")).toHaveValue("Capa nova");
+  await expect(thumb(page, 0)).toHaveAttribute("aria-label", "Capa: Capa nova");
+
+  await retype(page, page.locator("#edPassage"), "Jo 3");
+  await expect.poll(async () => (await storedSermon(page)).passage).toBe("Jo 3");
+  expect(await textContent(page.locator("#edCanvas .rotulo"))).toBe("Jo 3 · Tempo estimado: 1 min");
+
+  await page.locator("#edTitle").fill("Título pelo topo");
+  await expect.poll(async () => (await storedSermon(page)).title).toBe("Título pelo topo");
+  await expect(page.locator("#edCoverTitle")).toHaveText("Título pelo topo");
   expect((await workingCopy(page)).dirty).toBe(true);
 });
 
-test("[N-9.2] label and minutes: the presenter shows 2,5 min and the item timer; clearing the minutes removes both", async ({ page }) => {
+test("[E-2.2] a focused editable shows the raw markup; a blurred one shows em and strong", async ({ page }) => {
   await openEditor(page, { sermon: richSermon() });
-  const c1 = card(page, 1);
-  await field(c1, "Rótulo").fill("Novo rótulo");
-  await field(c1, "Minutos previstos").fill("2.5");
-  expect((await slideOf(page, 1)).minutes).toBe(2.5);
-  await present(page);
-  await page.keyboard.press("ArrowRight");
-  await expect(page.locator("#stage .rotulo")).toHaveText("Novo rótulo · 2,5 min");
-  await expect(page.locator("#slideTimerBox")).not.toHaveCSS("visibility", "hidden");
+  await selectSlide(page, 1);
+  const title = page.locator("#edSlideTitle");
+  await retype(page, title, "*itálico* e **negrito**");
+  await page.locator("#edTitle").focus();
+  await expect(title.locator("em")).toHaveText("itálico");
+  await expect(title.locator("strong")).toHaveText("negrito");
+  expect(await textContent(title)).toBe("itálico e negrito");
 
-  await go(page, "#/editar");
-  await field(card(page, 1), "Minutos previstos").fill("");
-  expect("minutes" in (await slideOf(page, 1))).toBe(false);
-  await present(page);
-  await expect(page.locator("#stage .rotulo")).toHaveText("Novo rótulo");
-  await expect(page.locator("#slideTimerBox")).toHaveCSS("visibility", "hidden");
+  await title.focus();
+  expect(await title.evaluate((el) => el.children.length)).toBe(0);
+  expect(await textContent(title)).toBe("*itálico* e **negrito**");
+
+  const p = point(page, 1);
+  await retype(page, p, "um *dois*");
+  await page.locator("#edTitle").focus();
+  await expect(p.locator("em")).toHaveText("dois");
+  await p.focus();
+  expect(await p.evaluate((el) => el.children.length)).toBe(0);
+  expect(await textContent(p)).toBe("um *dois*");
+  expect((await storedSlide(page, 1)).points[1]).toBe("um *dois*");
 });
 
-test("[N-9.2] points: add (focused), remove without asking, reorder; the presenter follows", async ({ page }) => {
+test("[E-2.3] placeholders on empty fields, a dashed outline on hover and a solid accent outline on focus", async ({ page }) => {
   await openEditor(page, { sermon: richSermon() });
-  const c1 = card(page, 1);
-  await expect(pointInputs(page, 1)).toHaveCount(3);
-  expect(await values(pointInputs(page, 1))).toEqual(["alfa", "beta", "gama"]);
+  await selectSlide(page, 2);
+  await page.locator("#btnAddSlide").click();
+  const title = page.locator("#edSlideTitle");
+  await expect(title).toBeFocused();
+  expect(await textContent(title)).toBe("");
+  await expect(title).toHaveAttribute("data-placeholder", "Clique para adicionar título");
+  expect(await title.evaluate((el) => getComputedStyle(el, "::before").content)).toBe('"Clique para adicionar título"');
 
-  await button(c1, "Adicionar lembrete").click();
-  await expect(field(c1, "Lembrete 4")).toBeFocused();
-  await page.keyboard.type("delta");
-  expect(await values(pointInputs(page, 1))).toEqual(["alfa", "beta", "gama", "delta"]);
+  const ghost = ghostPoint(page);
+  await expect(ghost).toHaveCount(1);
+  await expect(ghost).toHaveAttribute("data-ghost", "true");
+  expect(await ghost.getAttribute("data-point")).toBeNull();
+  await expect(ghost).toHaveAttribute("data-placeholder", "Clique para adicionar lembrete");
+  expect(await ghost.evaluate((el) => getComputedStyle(el, "::before").content)).toBe('"Clique para adicionar lembrete"');
+  await expect(page.locator("#edLabel")).toHaveAttribute("data-placeholder", "Clique para adicionar rótulo");
 
-  const dialogs = await countDialogs(page, async () => {
-    await button(c1, "Remover lembrete 1").click();
-    await expect(pointInputs(page, 1)).toHaveCount(3);
+  await page.locator("#edLabel").hover();
+  await expect(page.locator("#edLabel")).toHaveCSS("outline-style", "dashed");
+  await page.mouse.move(1, 1);
+  await ghost.focus();
+  await expect(ghost).toHaveCSS("outline-style", "solid");
+  await expect(ghost).toHaveCSS("outline-color", toRgbString(await cssVar(page, "--accent")));
+  await expect(ghost).toHaveCSS("cursor", "text");
+});
+
+test("[E-2.4] Enter and Backspace behave like a slide editor: next point, split, join, delete empty, back to the title", async ({ page }) => {
+  await openEditor(page, { sermon: sermon({ id: "teclas", slides: [cover(), item("Título")] }) });
+  await selectSlide(page, 1);
+  const title = page.locator("#edSlideTitle");
+  const pts = async () => (await storedSlide(page, 1)).points;
+
+  await caret(title, "end");
+  await page.keyboard.press("Enter");
+  await expect(ghostPoint(page)).toBeFocused();
+  expect((await storedSlide(page, 1)).title).toBe("Título");
+
+  await page.keyboard.type("primeiro");
+  await expect.poll(pts).toEqual(["primeiro"]);
+  await page.keyboard.press("Enter");
+  await expect.poll(pts).toEqual(["primeiro", ""]);
+  await expect(point(page, 1)).toBeFocused();
+
+  await page.keyboard.type("segundo palavra");
+  await caret(point(page, 1), 7);
+  await page.keyboard.press("Enter");
+  await expect.poll(pts).toEqual(["primeiro", "segundo", " palavra"]);
+  await expect(point(page, 2)).toBeFocused();
+  expect(await caretOffset(point(page, 2))).toBe(0);
+
+  await page.keyboard.press("Backspace");
+  await expect.poll(pts).toEqual(["primeiro", "segundo palavra"]);
+  await expect(point(page, 1)).toBeFocused();
+  expect(await caretOffset(point(page, 1))).toBe(7);
+
+  await caret(point(page, 1), "end");
+  await page.keyboard.press("Enter");
+  await expect.poll(pts).toEqual(["primeiro", "segundo palavra", ""]);
+  await page.keyboard.press("Backspace");
+  await expect.poll(pts).toEqual(["primeiro", "segundo palavra"]);
+  await expect(point(page, 1)).toBeFocused();
+  expect(await caretOffset(point(page, 1))).toBe(15);
+
+  await caret(point(page, 1), 0);
+  await page.keyboard.press("Backspace");
+  await expect.poll(pts).toEqual(["primeirosegundo palavra"]);
+  await expect(point(page, 0)).toBeFocused();
+  expect(await caretOffset(point(page, 0))).toBe(8);
+
+  await page.keyboard.press("ControlOrMeta+a");
+  await page.keyboard.press("Backspace");
+  await expect.poll(pts).toEqual([""]);
+  await page.keyboard.press("Backspace");
+  await expect.poll(pts).toEqual([]);
+  await expect(title).toBeFocused();
+  expect(await caretOffset(title)).toBe(6);
+
+  await ghostPoint(page).focus();
+  await page.keyboard.press("Enter");
+  await expect(ghostPoint(page)).toBeFocused();
+  expect(await pts()).toEqual([]);
+
+  await caret(page.locator("#edLabel"), "end");
+  await page.keyboard.type("Rótulo");
+  await page.keyboard.press("Enter");
+  await expect(title).toBeFocused();
+  const slide = await storedSlide(page, 1);
+  expect(slide.label).toBe("Rótulo");
+  expect(slide.title).toBe("Título");
+  expect(JSON.stringify(slide).includes("\\n"), "no newline in single-line fields").toBe(false);
+});
+
+test("[E-2.4] an empty point is removed when focus leaves it; one with text stays", async ({ page }) => {
+  await openEditor(page, { sermon: sermon({ id: "vazio", slides: [cover(), item("T", { points: ["a", "b"] })] }) });
+  await selectSlide(page, 1);
+  await caret(point(page, 0), "end");
+  await page.keyboard.press("Enter");
+  await expect.poll(async () => (await storedSlide(page, 1)).points).toEqual(["a", "", "b"]);
+  await page.locator("#edSlideTitle").focus();
+  await expect.poll(async () => (await storedSlide(page, 1)).points).toEqual(["a", "b"]);
+  await expect(points(page)).toHaveCount(2);
+
+  await caret(point(page, 0), "end");
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("x");
+  await page.locator("#edSlideTitle").focus();
+  await expect.poll(async () => (await storedSlide(page, 1)).points).toEqual(["a", "x", "b"]);
+});
+
+test("[E-2.5][N-2.4] every editable carries its maximum length, and typing or pasting stops at it", async ({ page }) => {
+  await openEditor(page, { sermon: fullSermon() });
+  const max = (sel) => page.locator(sel).first().getAttribute("data-maxlength");
+  expect(await max("#edCoverTitle")).toBe("300");
+  expect(await max("#edPassage")).toBe("200");
+  await selectSlide(page, 1);
+  expect(await max("#edLabel")).toBe("200");
+  expect(await max("#edSlideTitle")).toBe("300");
+  expect(await max("li.ed-point")).toBe("500");
+  expect(await max("h3.ed-note-label")).toBe("200");
+  expect(await max("li.ed-note-entry")).toBe("10000");
+  expect(await max("p.ed-note-text")).toBe("10000");
+  expect(await max("p.ed-note-entry")).toBe("10000");
+  await selectSlide(page, 2);
+  expect(await max("#edReadingRef")).toBe("200");
+  expect(await max("#edReadingVersion")).toBe("50");
+  expect(await max("#edPanelTitle")).toBe("300");
+  expect(await page.locator("#edVerses").getAttribute("data-maxlength")).toBeNull();
+  await expect(page.locator("#edTitle")).toHaveAttribute("maxlength", "300");
+
+  await retype(page, page.locator("#edReadingVersion"), "");
+  await paste(page.locator("#edReadingVersion"), { "text/plain": "v".repeat(60) });
+  await expect.poll(async () => (await storedSermon(page)).reading.version).toBe("v".repeat(50));
+  expect((await textContent(page.locator("#edReadingVersion"))).length).toBe(50);
+
+  await selectSlide(page, 1);
+  await retype(page, page.locator("#edSlideTitle"), "");
+  await paste(page.locator("#edSlideTitle"), { "text/plain": "t".repeat(299) });
+  await page.keyboard.type("xyz");
+  await expect.poll(async () => (await storedSlide(page, 1)).title).toBe("t".repeat(299) + "x");
+  expect((await textContent(page.locator("#edSlideTitle"))).length).toBe(300);
+
+  await retype(page, point(page, 0), "");
+  await paste(point(page, 0), { "text/plain": "p".repeat(600) });
+  await expect.poll(async () => (await storedSlide(page, 1)).points[0]).toBe("p".repeat(500));
+
+  await retype(page, page.locator("#edLabel"), "");
+  await paste(page.locator("#edLabel"), { "text/plain": "l".repeat(250) });
+  await expect.poll(async () => (await storedSlide(page, 1)).label).toBe("l".repeat(200));
+
+  await page.reload();
+  await expect(body(page)).toHaveAttribute("data-view", "editor");
+  const s = await storedSlide(page, 1);
+  expect(s.title).toHaveLength(300);
+  expect(s.points[0]).toHaveLength(500);
+  await expect(thumbs(page)).toHaveCount(4);
+});
+
+test("[E-2.6][N-13.1] paste and drop insert plain text only: HTML never becomes markup", async ({ page }) => {
+  await openEditor(page, { sermon: sermon({ id: "colar", slides: [cover(), item("", { points: [] })] }) });
+  await selectSlide(page, 1);
+  const title = page.locator("#edSlideTitle");
+  await paste(title, { "text/html": '<b>x</b><img src=x onerror="window.__xss=1">', "text/plain": "x" });
+  expect(await textContent(title)).toBe("x");
+  expect(await title.evaluate((el) => el.children.length)).toBe(0);
+  await expect.poll(async () => (await storedSlide(page, 1)).title).toBe("x");
+
+  await paste(title, { "text/html": "<b>y</b>" });
+  expect(await textContent(title)).toBe("x");
+  await page.waitForTimeout(100);
+  expect(await page.evaluate(() => window.__xss)).toBeUndefined();
+  await expect(page.locator("#view-editor img, #view-editor b")).toHaveCount(0);
+
+  await page.locator("#edLabel").focus();
+  await paste(page.locator("#edLabel"), { "text/plain": "um\ndois\n  três" });
+  await expect.poll(async () => (await storedSlide(page, 1)).label).toBe("um dois três");
+
+  await paste(ghostPoint(page), { "text/plain": "primeiro\nsegundo\nterceiro" });
+  await expect.poll(async () => (await storedSlide(page, 1)).points).toEqual(["primeiro", "segundo", "terceiro"]);
+
+  await caret(title, "end");
+  await drop(title, { "text/html": "<b>z</b>" });
+  expect(await textContent(title)).toBe("x");
+  expect(await title.evaluate((el) => el.children.length)).toBe(0);
+  expect((await storedSlide(page, 1)).title).toBe("x");
+});
+
+test("[E-2.7][N-9.5][N-12.4] the reading slide: reference and version change the presenter; typed verses update the sermon and the override; clearing removes it", async ({ page }) => {
+  await openEditor(page, { sermon: emptyReadingExample(), seed: { [EMPTY_READING_KEY]: [{ n: 1, text: "Colado antes." }] } });
+  const k = await thumbs(page).evaluateAll((els) => els.findIndex((e) => e.dataset.type === "reading"));
+  await selectSlide(page, k);
+  await retype(page, page.locator("#edReadingRef"), "Tiago 2.1-5");
+  await retype(page, page.locator("#edReadingVersion"), "NVI");
+  await expect.poll(async () => (await storedSermon(page)).reading).toMatchObject({ reference: "Tiago 2.1-5", version: "NVI" });
+
+  const verses = page.locator("#edVerses");
+  await expect(verses).toHaveAttribute("aria-multiline", "true");
+  await expect(verses).toHaveAttribute("data-placeholder", "Clique para digitar ou colar o texto, um versículo por linha, começando pelo número");
+  await retype(page, verses, "1 Um.\n2 Dois.");
+  await expect.poll(async () => (await storedSermon(page)).reading.verses).toEqual([{ n: 1, text: "Um." }, { n: 2, text: "Dois." }]);
+  await expect.poll(() => readKey(page, EMPTY_READING_KEY)).toEqual([{ n: 1, text: "Um." }, { n: 2, text: "Dois." }]);
+  await page.locator("#edTitle").focus();
+  await expect(verses.locator("sup")).toHaveText(["1", "2"]);
+
+  await present(page);
+  for (let i = 0; i < k; i++) await page.keyboard.press("ArrowRight");
+  await expect(page.locator("#stage .leitura .titulo")).toContainText("Tiago 2.1-5");
+  await expect(page.locator("#stage .leitura .versao")).toHaveText("NVI");
+  await expect(page.locator("#texto")).toHaveText("1Um. 2Dois.");
+
+  await back(page);
+  await selectSlide(page, k);
+  await retype(page, page.locator("#edVerses"), "");
+  await expect.poll(async () => (await storedSermon(page)).reading.verses).toEqual([]);
+  await expect.poll(() => readKey(page, EMPTY_READING_KEY)).toBeNull();
+});
+
+// ---------------------------------------------------------------------------
+// Time
+// ---------------------------------------------------------------------------
+
+test("[E-3.1] the minutes stepper: half-minute steps, the canvas label, arrow keys, limits", async ({ page }) => {
+  await openEditor(page, { sermon: sermon({ id: "tempo", slides: [cover(), item("Sem tempo"), item("Longo", { minutes: 600 })] }) });
+  await selectSlide(page, 1);
+  const dec = page.locator("#edMinutesDec");
+  const inc = page.locator("#edMinutesInc");
+  const input = page.locator("#edMinutes");
+  await expect(dec).toHaveText("−");
+  await expect(inc).toHaveText("+");
+  await expect(dec).toHaveAttribute("aria-label", "Menos meio minuto");
+  await expect(inc).toHaveAttribute("aria-label", "Mais meio minuto");
+  for (const [name, value] of [["type", "text"], ["inputmode", "decimal"], ["autocomplete", "off"], ["size", "4"], ["placeholder", "—"], ["aria-label", "Minutos previstos"]]) {
+    await expect(input).toHaveAttribute(name, value);
+  }
+  await expect(page.locator(".ed-time .ed-time-label")).toHaveText("Tempo");
+  await expect(dec).toBeDisabled();
+  await expect(input).toHaveValue("");
+
+  await inc.click();
+  await expect(input).toHaveValue("0,5");
+  await expect(page.locator("#edCanvas .ed-label-time")).toHaveText("30 s");
+  await expect(thumb(page, 1).locator(".ed-thumb-time")).toHaveText("30 s");
+  await expect.poll(async () => (await storedSlide(page, 1)).minutes).toBe(0.5);
+  await inc.click();
+  await expect(input).toHaveValue("1");
+  await expect.poll(async () => (await storedSlide(page, 1)).minutes).toBe(1);
+  await dec.click();
+  await dec.click();
+  await expect(input).toHaveValue("");
+  await expect.poll(async () => "minutes" in (await storedSlide(page, 1))).toBe(false);
+  await expect(dec).toBeDisabled();
+
+  await input.focus();
+  await page.keyboard.press("ArrowUp");
+  await expect.poll(async () => (await storedSlide(page, 1)).minutes).toBe(0.5);
+  await page.keyboard.press("ArrowDown");
+  await expect.poll(async () => "minutes" in (await storedSlide(page, 1))).toBe(false);
+
+  await selectSlide(page, 2);
+  await expect(input).toHaveValue("600");
+  await expect(inc).toBeDisabled();
+  await expect(dec).toBeEnabled();
+});
+
+for (const locale of ["pt-BR", "en-US"]) {
+  test.describe(`typed minutes (${locale})`, () => {
+    test.use({ locale });
+
+    test(`[E-3.1][14.10] typing 2,5 stores 2.5 and the presenter label ends with "· 2,5 min"; 2.5 works; abc removes; blur normalizes (${locale})`, async ({ page }) => {
+      await openEditor(page, { sermon: richSermon() });
+      await selectSlide(page, 1);
+      const input = page.locator("#edMinutes");
+      await input.click();
+      await input.fill("");
+      await input.pressSequentially("2,5");
+      await expect.poll(async () => (await storedSlide(page, 1)).minutes).toBe(2.5);
+      await page.keyboard.press("Enter");
+      await expect(input).toHaveValue("2,5");
+
+      await present(page);
+      await page.keyboard.press("ArrowRight");
+      expect(await textContent(page.locator("#stage .rotulo"))).toBe("Parte um · 2,5 min");
+
+      await back(page);
+      await selectSlide(page, 1);
+      await input.fill("");
+      await input.pressSequentially("1.5");
+      await expect.poll(async () => (await storedSlide(page, 1)).minutes).toBe(1.5);
+      await page.locator("#edTitle").focus();
+      await expect(input).toHaveValue("1,5");
+
+      await input.fill("");
+      await input.pressSequentially("abc");
+      await page.locator("#edTitle").focus();
+      await expect.poll(async () => "minutes" in (await storedSlide(page, 1))).toBe(false);
+      await expect(input).toHaveValue("");
+    });
   });
-  expect(dialogs).toBe(0);
-  expect(await values(pointInputs(page, 1))).toEqual(["beta", "gama", "delta"]);
+}
 
-  await button(c1, "Mover lembrete 3 para cima").click();
-  expect(await values(pointInputs(page, 1))).toEqual(["beta", "delta", "gama"]);
-  await button(c1, "Mover lembrete 1 para baixo").click();
-  expect(await values(pointInputs(page, 1))).toEqual(["delta", "beta", "gama"]);
-  expect((await slideOf(page, 1)).points).toEqual(["delta", "beta", "gama"]);
+test("[E-3.2] #edTotal and the cover estimate update live after a minutes change, an add, a delete and an undo", async ({ page }) => {
+  await openEditor(page, { sermon: sermon({ id: "total", passage: "Sl 1", slides: [cover(), item("A", { minutes: 2 }), item("B", { minutes: 3 })] }) });
+  const total = page.locator("#edTotal");
+  await expect(total).toHaveText("Tempo total: 5 min");
+  expect(await textContent(page.locator("#edCanvas .ed-cover-estimate"))).toBe(" · Tempo estimado: 5 min");
 
-  await present(page);
-  await page.keyboard.press("ArrowRight");
-  await expect(page.locator("#stage ul.topicos li")).toHaveText(["delta", "beta", "gama"]);
+  await selectSlide(page, 1);
+  await page.locator("#edMinutesInc").click();
+  await expect(total).toHaveText("Tempo total: 5,5 min");
+  await page.locator("#btnAddSlide").click();
+  await expect(thumbs(page)).toHaveCount(4);
+  await expect(total).toHaveText("Tempo total: 5,5 min");
+  await selectSlide(page, 3);
+  await page.locator("#edDelete").click();
+  await expect(thumbs(page)).toHaveCount(3);
+  await expect(total).toHaveText("Tempo total: 2,5 min");
+  await page.keyboard.press(UNDO);
+  await expect(total).toHaveText("Tempo total: 5,5 min");
+  await selectSlide(page, 0);
+  expect(await textContent(page.locator("#edCanvas .ed-cover-estimate"))).toBe(" · Tempo estimado: 5,5 min");
+  expect(await textContent(page.locator("#edCanvas .rotulo"))).toBe("Sl 1 · Tempo estimado: 5,5 min");
+
+  await retype(page, page.locator("#edPassage"), "");
+  expect(await textContent(page.locator("#edCanvas .ed-cover-estimate"))).toBe("Tempo estimado: 5,5 min");
 });
 
-test("[N-9.2][N-9.5] editing a point does not re-render the list: focus and caret stay", async ({ page }) => {
-  await openEditor(page, { sermon: richSermon() });
-  const first = field(card(page, 1), "Lembrete 1");
-  await first.click();
-  await page.keyboard.press("End");
-  await page.keyboard.type("123");
-  await expect(first).toBeFocused();
-  await expect(first).toHaveValue("alfa123");
-});
+// ---------------------------------------------------------------------------
+// Notes
+// ---------------------------------------------------------------------------
 
-test("[N-9.2][N-11.4] blocks: add (focused label), change kind, reorder, and remove with a confirm when there is content", async ({ page }) => {
+test("[E-4.1] notes render like the side panel, and edits reach the presenter's panel", async ({ page }) => {
   await openEditor(page, { sermon: richSermon() });
-  const blocks = blocksOf(page, 1);
-  await expect(blocks).toHaveCount(2);
-  await expect(field(blocks.nth(0), "Título do bloco")).toHaveValue("Notas");
-  await expect(field(blocks.nth(0), "Formato")).toHaveValue("items");
-  await expect(field(blocks.nth(0), "Conteúdo")).toHaveValue("x1\nx2");
-  await expect(field(blocks.nth(1), "Formato")).toHaveValue("text");
+  await selectSlide(page, 1);
+  const toggle = page.locator("#edNotesToggle");
+  await expect(page.locator("section#edNotes h2.ed-notes-head #edNotesToggle")).toHaveCount(1);
+  await expect(toggle).toHaveAttribute("aria-expanded", "true");
+  await expect(toggle).toHaveAttribute("aria-controls", "edNotesBody");
+  await expect(toggle).toContainText("Notas");
+  await expect(toggle.locator(".ed-notes-count")).toHaveText("(2)");
+  await expect(page.locator("#edNotesBody")).toBeVisible();
+  await expect(page.locator("#edPanelTitle")).toHaveText("Primeiro");
+  await expect(notes(page)).toHaveCount(2);
+  await expect(note(page, 0).locator("h3.ed-note-label")).toHaveText("Notas");
+  await expect(note(page, 0).locator("button.ed-note-menu")).toHaveText("Lista ▾");
+  await expect(note(page, 0).locator("button.ed-note-menu")).toHaveAttribute("aria-label", "Lista · opções da nota 1");
+  await expect(note(page, 0).locator("button.ed-note-menu")).toHaveAttribute("aria-haspopup", "menu");
+  await expect(note(page, 0).locator("ol.ed-note-items li.ed-note-entry")).toHaveText(["x1", "x2"]);
+  await expect(note(page, 1).locator("h3.ed-note-label")).toHaveText("Texto");
+  await expect(note(page, 1).locator("button.ed-note-menu")).toHaveText("Texto ▾");
+  await expect(note(page, 1).locator("p.ed-note-text")).toHaveText("Um parágrafo único.");
+  await expect(note(page, 1).locator("p.ed-note-text")).toHaveAttribute("aria-multiline", "true");
+  await expect(note(page, 0).locator("h3.ed-note-label")).toHaveAttribute("aria-label", "Título da nota 1");
+  await expect(note(page, 0).locator("li.ed-note-entry").nth(1)).toHaveAttribute("aria-label", "Item 2 da nota 1");
+  await expect(note(page, 1).locator("p.ed-note-text")).toHaveAttribute("aria-label", "Texto da nota 2");
+  await expect(page.locator("#edAddNote")).toHaveText("+ Adicionar nota");
+  await expect(page.locator("#edAddNote")).toHaveAttribute("aria-label", "Adicionar nota");
 
-  await field(blocks.nth(1), "Formato").selectOption("paragraphs");
-  await field(blocks.nth(1), "Conteúdo").fill("um\n\ndois");
-  expect((await slideOf(page, 1)).details[1]).toEqual({ label: "Texto", paragraphs: ["um", "dois"] });
-  await field(blocks.nth(0), "Conteúdo").fill("  a  \n\n b ");
-  expect((await slideOf(page, 1)).details[0]).toEqual({ label: "Notas", items: ["a", "b"] });
-  await field(blocks.nth(0), "Conteúdo").fill("x1\nx2");
+  await retype(page, note(page, 0).locator("h3.ed-note-label"), "Notas editadas");
+  await retype(page, note(page, 0).locator("li.ed-note-entry").first(), "x1 editado");
+  await expect.poll(async () => (await storedSlide(page, 1)).details[0]).toEqual({ label: "Notas editadas", items: ["x1 editado", "x2"] });
+
+  await toggle.click();
+  await expect(toggle).toHaveAttribute("aria-expanded", "false");
+  await expect(page.locator("#edNotesBody")).toBeHidden();
+  await toggle.click();
+  await expect(page.locator("#edNotesBody")).toBeVisible();
 
   await present(page);
   await page.keyboard.press("ArrowRight");
   await page.keyboard.press("d");
-  await expect(page.locator("#panelBody h3")).toHaveText(["Notas", "Texto"]);
-  await expect(page.locator("#panelBody ol li")).toHaveText(["x1", "x2"]);
-  await expect(page.locator("#panelBody p")).toHaveText(["um", "dois"]);
-
-  await go(page, "#/editar");
-  await button(card(page, 1), "Mover bloco 2 para cima").click();
-  await expect(field(blocksOf(page, 1).nth(0), "Título do bloco")).toHaveValue("Texto");
-  expect((await slideOf(page, 1)).details.map((b) => b.label)).toEqual(["Texto", "Notas"]);
-
-  const dismissed = answerNextDialog(page, "dismiss");
-  await button(blocksOf(page, 1).nth(0), "Remover bloco 1").click();
-  expect((await dismissed).message).toBe("Remover o bloco “Texto”?");
-  await expect(blocksOf(page, 1)).toHaveCount(2);
-  const accepted = answerNextDialog(page, "accept");
-  await button(blocksOf(page, 1).nth(0), "Remover bloco 1").click();
-  await accepted;
-  await expect(blocksOf(page, 1)).toHaveCount(1);
-  expect((await slideOf(page, 1)).details.map((b) => b.label)).toEqual(["Notas"]);
+  await expect(page.locator("#panelBody h3").first()).toHaveText("Notas editadas");
+  await expect(page.locator("#panelBody li").first()).toHaveText("x1 editado");
+  await expect(page.locator("#panelTitle")).toHaveText("Primeiro");
 });
 
-test("[N-9.2][N-11.4] a new empty block is removed without asking; one with content but no title asks Remover este bloco?", async ({ page }) => {
+test("[E-4.1] notes: add, change format, Alt+↑ reorder, delete with Undo; an empty note goes without a toast; never a dialog", async ({ page }) => {
   await openEditor(page, { sermon: richSermon() });
-  const c1 = card(page, 1);
-  await button(c1, "Adicionar bloco").click();
-  const blocks = blocksOf(page, 1);
-  await expect(blocks).toHaveCount(3);
-  await expect(field(blocks.nth(2), "Título do bloco")).toBeFocused();
-  await expect(field(blocks.nth(2), "Formato")).toHaveValue("text");
+  await selectSlide(page, 1);
+  const details = async () => (await storedSlide(page, 1)).details;
+  const dialogs = await countDialogs(page, async () => {
+    await page.locator("#edAddNote").click();
+    await expect(notes(page)).toHaveCount(3);
+    await expect(note(page, 2).locator("h3.ed-note-label")).toBeFocused();
+    await expect.poll(async () => (await details())[2]).toEqual({ label: "", text: "" });
+    await expect(page.locator("#edNotesToggle .ed-notes-count")).toHaveText("(3)");
 
-  const none = await countDialogs(page, async () => {
-    await button(blocks.nth(2), "Remover bloco 3").click();
-    await expect(blocksOf(page, 1)).toHaveCount(2);
+    await note(page, 0).locator("button.ed-note-menu").click();
+    await expect(menu(page)).toBeVisible();
+    await expect(page.getByRole("menuitemradio", { name: "Lista", exact: true })).toHaveAttribute("aria-checked", "true");
+    await expect(menu(page).locator("[data-action]")).toHaveText(["Lista", "Texto", "Parágrafos", "Mover para cima", "Mover para baixo", "Excluir nota"]);
+    await expect(menuItem(page, "up")).toBeDisabled();
+    await menuItem(page, "kind-text").click();
+    await expect.poll(async () => (await details())[0]).toEqual({ label: "Notas", text: "x1\nx2" });
+    await expect(note(page, 0).locator("button.ed-note-menu")).toHaveText("Texto ▾");
+    await expect(note(page, 0).locator("p.ed-note-text")).toHaveCount(1);
+    await note(page, 0).locator("button.ed-note-menu").click();
+    await menuItem(page, "kind-paragraphs").click();
+    await expect.poll(async () => (await details())[0]).toEqual({ label: "Notas", paragraphs: ["x1\nx2"] });
+    await expect(note(page, 0).locator("button.ed-note-menu")).toHaveText("Parágrafos ▾");
+
+    await caret(note(page, 1).locator("h3.ed-note-label"), "end");
+    await page.keyboard.press("Alt+ArrowUp");
+    await expect.poll(async () => (await details()).map((b) => b.label)).toEqual(["Texto", "Notas", ""]);
+    await expect(note(page, 0).locator("h3.ed-note-label")).toBeFocused();
+
+    await note(page, 1).locator("button.ed-note-menu").click();
+    await menuItem(page, "delete").click();
+    await expect.poll(async () => (await details()).map((b) => b.label)).toEqual(["Texto", ""]);
+    await expect(toastText(page)).toHaveText("Nota excluída.");
+    await toastUndo(page).click();
+    await expect.poll(async () => (await details()).map((b) => b.label)).toEqual(["Texto", "Notas", ""]);
+    await expect(toast(page)).not.toHaveAttribute("data-state", "shown");
+
+    await note(page, 2).locator("button.ed-note-menu").click();
+    await menuItem(page, "delete").click();
+    await expect.poll(async () => (await details()).length).toBe(2);
+    await expect(toast(page)).not.toHaveAttribute("data-state", "shown");
   });
-  expect(none).toBe(0);
-
-  await button(c1, "Adicionar bloco").click();
-  await field(blocksOf(page, 1).nth(2), "Conteúdo").fill("abc");
-  const asked = answerNextDialog(page, "accept");
-  await button(blocksOf(page, 1).nth(2), "Remover bloco 3").click();
-  expect((await asked).message).toBe("Remover este bloco?");
-  await expect(blocksOf(page, 1)).toHaveCount(2);
+  expect(dialogs).toBe(0);
 });
 
-// ---------------------------------------------------------------------------
-// Adding, removing and moving slides
-// ---------------------------------------------------------------------------
+test("[E-4.1][E-2.4] notes: Enter splits entries and paragraphs, Backspace joins, an empty note goes with Backspace; empty states; the panel title", async ({ page }) => {
+  await openEditor(page, { sermon: fullSermon() });
+  await selectSlide(page, 1);
+  const details = async () => (await storedSlide(page, 1)).details;
+  const listEntry = (e) => note(page, 0).locator(`li.ed-note-entry[data-entry="${e}"]`);
+  await caret(listEntry(0), 1);
+  await page.keyboard.type("1");
+  await expect.poll(async () => (await details())[0].items).toEqual(["a1", "b"]);
+  await caret(listEntry(0), 1);
+  await page.keyboard.press("Enter");
+  await expect.poll(async () => (await details())[0].items).toEqual(["a", "1", "b"]);
+  await expect(listEntry(1)).toBeFocused();
+  await page.keyboard.press("Backspace");
+  await expect.poll(async () => (await details())[0].items).toEqual(["a1", "b"]);
+  await expect(listEntry(0)).toBeFocused();
 
-test("[N-9.3] Adicionar slide appends an item and focuses its title", async ({ page }) => {
-  await openEditor(page, { sermon: richSermon() });
-  await expect(page.locator("#edSlides > li")).toHaveCount(3);
-  await page.locator("#btnAddSlide").click();
-  await expect(page.locator("#edSlides > li")).toHaveCount(4);
-  await expect(card(page, 3).locator("h3.ed-slide-heading")).toHaveText("Slide 3");
-  await expect(slideTitle(page, 3)).toBeFocused();
-  await expect(field(card(page, 3), "Tipo do slide")).toHaveValue("item");
-  await page.keyboard.type("Terceiro");
-  expect(await slideOf(page, 3)).toMatchObject({ type: "item", title: "Terceiro", label: "", points: [] });
+  const para = (e) => note(page, 2).locator(`p.ed-note-entry[data-entry="${e}"]`);
+  await expect(para(0)).toHaveAttribute("aria-label", "Parágrafo 1 da nota 3");
+  await caret(para(0), 1);
+  await page.keyboard.press("Enter");
+  await expect.poll(async () => (await details())[2].paragraphs).toEqual(["a", "b", "cd"]);
+  await page.keyboard.press("Backspace");
+  await expect.poll(async () => (await details())[2].paragraphs).toEqual(["ab", "cd"]);
+
+  const text = note(page, 1).locator("p.ed-note-text");
+  await caret(text, "end");
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("linha");
+  await expect.poll(async () => (await details())[1].text).toBe("um texto\nlinha");
+
+  await page.locator("#edAddNote").click();
+  await expect(notes(page)).toHaveCount(4);
+  await expect(note(page, 3).locator("h3.ed-note-label")).toBeFocused();
+  await page.keyboard.press("Backspace");
+  await expect(notes(page)).toHaveCount(3);
+  await expect.poll(async () => (await details()).length).toBe(3);
+  await expect(toast(page)).not.toHaveAttribute("data-state", "shown");
+
+  await expect(page.locator("#edPanelTitle")).not.toHaveAttribute("contenteditable", /^(true|plaintext-only)$/);
+  await expect(page.locator("#edPanelTitle")).toHaveText("Item um");
+
+  await selectSlide(page, 3);
+  await expect(page.locator("#edNotesEmpty")).toHaveText("Sem detalhes para este item.");
+  await expect(page.locator("#edNotesEmpty")).toHaveClass(/nada/);
+  await selectSlide(page, 0);
+  await expect(page.locator("#edNotesEmpty")).toHaveText("Sem detalhes para este item.");
+  await expect(page.locator("#edPanelTitle")).toHaveText("Sermão completo");
+  await selectSlide(page, 2);
+  await expect(page.locator("#edNotesEmpty")).toHaveText("Ler o texto em voz alta.");
+  const panelTitle = page.locator("#edPanelTitle");
+  await expect(panelTitle).toHaveAttribute("contenteditable", /^(true|plaintext-only)$/);
+  await expect(panelTitle).toHaveAttribute("aria-label", "Título do slide no painel");
+  await retype(page, panelTitle, "Painel da leitura");
+  await expect.poll(async () => (await storedSlide(page, 2)).title).toBe("Painel da leitura");
   await present(page);
-  await toSlide(page, 3);
-  await expect(page.locator("#count")).toHaveText("3 / 3");
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("ArrowRight");
+  await expect(page.locator("#count")).toHaveText("2 / 3");
+  await page.keyboard.press("d");
+  await expect(page.locator("#panelTitle")).toHaveText("Painel da leitura");
 });
 
-test("[N-9.3][N-11.4] removing a slide with content asks first (dismiss keeps it, accept removes it); an empty one goes without a dialog", async ({ page }) => {
-  await openEditor(page, { sermon: richSermon() });
-  const dismissed = answerNextDialog(page, "dismiss");
-  await button(card(page, 1), "Remover slide 1").click();
-  expect((await dismissed).message).toBe("Remover o slide 1 (“Primeiro”)? O conteúdo dele será perdido.");
-  await expect(page.locator("#edSlides > li")).toHaveCount(3);
+// ---------------------------------------------------------------------------
+// Slide management
+// ---------------------------------------------------------------------------
 
-  await page.locator("#btnAddSlide").click();
-  await expect(page.locator("#edSlides > li")).toHaveCount(4);
-  const none = await countDialogs(page, async () => {
-    await button(card(page, 3), "Remover slide 3").click();
-    await expect(page.locator("#edSlides > li")).toHaveCount(3);
-  });
-  expect(none).toBe(0);
-
-  await page.locator("#btnAddSlide").click();
-  await field(card(page, 3), "Rótulo").fill("só rótulo");
-  const noTitle = answerNextDialog(page, "dismiss");
-  await button(card(page, 3), "Remover slide 3").click();
-  expect((await noTitle).message).toBe("Remover o slide 3? O conteúdo dele será perdido.");
-  await expect(page.locator("#edSlides > li")).toHaveCount(4);
-
-  const accepted = answerNextDialog(page, "accept");
-  await button(card(page, 1), "Remover slide 1").click();
-  await accepted;
-  await expect(page.locator("#edSlides > li")).toHaveCount(3);
-  expect(await titles(page)).toEqual(["Segundo", ""]);
-});
-
-test("[N-14.2] after removing a slide, focus goes to the next slide's heading, or to Adicionar slide", async ({ page }) => {
-  await openEditor(page, { sermon: numberedSermon(3) });
-  const accepted1 = answerNextDialog(page, "accept");
-  await button(card(page, 1), "Remover slide 1").click();
-  await accepted1;
-  await expect(page.locator("#edSlides > li")).toHaveCount(3);
-  await expect(card(page, 1).locator("h3.ed-slide-heading")).toBeFocused();
-
-  const accepted2 = answerNextDialog(page, "accept");
-  await button(card(page, 2), "Remover slide 2").click();
-  await accepted2;
-  await expect(page.locator("#edSlides > li")).toHaveCount(2);
-  await expect(page.locator("#btnAddSlide")).toBeFocused();
-});
-
-test("[N-9.3][N-14.2] the move buttons reorder, keep focus on the moved slide and announce the new position", async ({ page }) => {
+test("[E-5.2][N-9.3] add creates a blank slide after the selected one, selects it, focuses its title and announces it", async ({ page }) => {
   await openEditor(page, { sermon: numberedSermon(4) });
-  expect(await titles(page)).toEqual(["S1", "S2", "S3", "S4"]);
-  const live = page.locator("#editorLive");
+  await selectSlide(page, 2);
+  await page.locator("#btnAddSlide").click();
+  await expect.poll(() => storedTitles(page)).toEqual(["S1", "S2", "", "S3", "S4"]);
+  await expect(thumb(page, 3)).toHaveAttribute("aria-selected", "true");
+  await expect(page.locator("#edSlideTitle")).toBeFocused();
+  await expect(live(page)).toHaveText("Slide 3 adicionado.");
+  expect(await storedSlide(page, 3)).toEqual({ type: "item", label: "", title: "", points: [] });
 
-  await button(card(page, 2), "Mover slide 2 para baixo").click();
-  expect(await titles(page)).toEqual(["S1", "S3", "S2", "S4"]);
-  await expect(button(card(page, 3), "Mover slide 3 para baixo")).toBeFocused();
-  await expect(live).toHaveText("Slide movido para a posição 3.");
+  await selectSlide(page, 0);
+  await page.locator("#btnAddSlide").click();
+  await expect.poll(() => storedTitles(page)).toEqual(["", "S1", "S2", "", "S3", "S4"]);
+  await expect(thumb(page, 1)).toHaveAttribute("aria-selected", "true");
+  await expect(live(page)).toHaveText("Slide 1 adicionado.");
 
-  await button(card(page, 3), "Mover slide 3 para cima").click();
-  expect(await titles(page)).toEqual(["S1", "S2", "S3", "S4"]);
-  await expect(button(card(page, 2), "Mover slide 2 para cima")).toBeFocused();
-  await expect(live).toHaveText("Slide movido para a posição 2.");
-
-  await button(card(page, 2), "Mover slide 2 para cima").click();
-  expect(await titles(page)).toEqual(["S2", "S1", "S3", "S4"]);
-  await expect(button(card(page, 1), "Mover slide 1 para baixo"), "up is disabled at the top, so focus goes to the other button").toBeFocused();
-  await expect(live).toHaveText("Slide movido para a posição 1.");
-
-  await button(card(page, 3), "Mover slide 3 para baixo").click();
-  expect(await titles(page)).toEqual(["S2", "S1", "S4", "S3"]);
-  await expect(button(card(page, 4), "Mover slide 4 para cima")).toBeFocused();
-  expect((await workingCopy(page)).sermon.slides.map((s) => s.title)).toEqual([undefined, "S2", "S1", "S4", "S3"]);
+  await page.keyboard.press("Escape");
+  const insert = page.locator('#edRail button.ed-insert[data-after="3"]');
+  await expect(insert).toHaveAttribute("aria-label", "Adicionar slide depois do slide 3");
+  await expect(page.locator('#edRail button.ed-insert[data-after="0"]')).toHaveAttribute("aria-label", "Adicionar slide depois da capa");
+  await expect(insert).toHaveAttribute("tabindex", "-1");
+  await thumb(page, 3).hover();
+  await insert.dispatchEvent("click"); // it shows on hover of the gap (visual, PLAN-editor 5.6); the click is what matters here
+  await expect.poll(() => storedTitles(page)).toEqual(["", "S1", "S2", "", "", "S3", "S4"]);
+  await expect(thumb(page, 4)).toHaveAttribute("aria-selected", "true");
 });
 
-test.describe("drag and drop", () => {
-  test.use({ viewport: { width: 1366, height: 4000 } });
+test("[E-5.3][N-11.4] delete: no dialog, selection moves, toast with Desfazer restores; Ctrl/Cmd+Z too; the cover cannot be deleted", async ({ page }) => {
+  const s = numberedSermon(4);
+  s.slides[2] = item("S2", { label: "Dois", minutes: 2, points: ["p"], details: [{ label: "n", text: "t" }] });
+  await openEditor(page, { sermon: s });
+  const dialogs = await countDialogs(page, async () => {
+    await selectSlide(page, 2);
+    await thumb(page, 2).focus();
+    await page.keyboard.press("Delete");
+    await expect.poll(() => storedTitles(page)).toEqual(["S1", "S3", "S4"]);
+    await expect(thumb(page, 2)).toHaveAttribute("aria-selected", "true");
+    await expect(thumb(page, 2)).toBeFocused();
+    await expect(thumb(page, 2).locator(".ed-thumb-title")).toHaveText("S3");
+    await expect(toastText(page)).toHaveText("Slide excluído.");
+    await expect(toastUndo(page)).toHaveText("Desfazer");
+    await expect(toast(page)).toHaveAttribute("role", "status");
+    await expect(toast(page)).toHaveAttribute("aria-live", "polite");
 
-  test("[N-9.3] a mouse drag of slide 2's handle below the middle of slide 4 gives 1, 3, 4, 2, 5; the cover has no handle", async ({ page }) => {
-    await openEditor(page, { sermon: numberedSermon(5) });
-    await expect(page.locator("#edSlides > li.ed-cover .ed-handle")).toHaveCount(0);
-    const handle = await card(page, 2).locator(".ed-handle").boundingBox();
-    const target = await card(page, 4).boundingBox();
-    const x = handle.x + handle.width / 2;
-    const y = handle.y + handle.height / 2;
+    await toastUndo(page).click();
+    await expect.poll(() => storedTitles(page)).toEqual(["S1", "S2", "S3", "S4"]);
+    await expect(thumb(page, 2)).toHaveAttribute("aria-selected", "true");
+    await expect(canvas(page)).toHaveAttribute("data-index", "2");
+    expect(await storedSlide(page, 2)).toEqual(s.slides[2]);
+    await expect(toast(page)).not.toHaveAttribute("data-state", "shown");
 
-    await page.mouse.move(x, y);
-    await page.mouse.down();
-    await page.mouse.move(x, y + 25, { steps: 4 });
-    await page.mouse.move(x, target.y + target.height * 0.75, { steps: 12 });
-    await expect(card(page, 2)).toHaveClass(/ed-dragging/);
-    await expect(page.locator("#edSlides .ed-drop-before, #edSlides .ed-drop-after")).toHaveCount(1);
-    await page.mouse.up();
+    await thumb(page, 2).focus();
+    await page.keyboard.press("Backspace");
+    await expect.poll(() => storedTitles(page)).toEqual(["S1", "S3", "S4"]);
+    await page.keyboard.press(UNDO);
+    await expect.poll(() => storedTitles(page)).toEqual(["S1", "S2", "S3", "S4"]);
 
-    expect(await titles(page)).toEqual(["S1", "S3", "S4", "S2", "S5"]);
-    await expect(page.locator("#edSlides .ed-dragging")).toHaveCount(0);
-    await expect(page.locator("#edSlides .ed-drop-before, #edSlides .ed-drop-after")).toHaveCount(0);
-    await expect(page.locator("#editorLive")).toHaveText("Slide movido para a posição 4.");
-    expect((await workingCopy(page)).sermon.slides.map((s) => s.title).slice(1)).toEqual(["S1", "S3", "S4", "S2", "S5"]);
+    await selectSlide(page, 4);
+    await page.keyboard.press("Delete");
+    await expect.poll(() => storedTitles(page)).toEqual(["S1", "S2", "S3"]);
+    await expect(thumb(page, 3)).toHaveAttribute("aria-selected", "true");
+    await expect(thumb(page, 3)).toBeFocused();
+
+    await selectSlide(page, 0);
+    await page.keyboard.press("Delete");
+    await page.keyboard.press("Backspace");
+    await expect(thumbs(page)).toHaveCount(4);
+
+    await selectSlide(page, 1);
+    await page.locator("#edDelete").click();
+    await expect.poll(() => storedTitles(page)).toEqual(["S2", "S3"]);
+    await expect(thumb(page, 1)).toBeFocused();
   });
-
-  test("[N-9.3] dropping a slide where it started changes nothing", async ({ page }) => {
-    await openEditor(page, { sermon: numberedSermon(3) });
-    const handle = await card(page, 2).locator(".ed-handle").boundingBox();
-    const x = handle.x + handle.width / 2;
-    const y = handle.y + handle.height / 2;
-    await page.mouse.move(x, y);
-    await page.mouse.down();
-    await page.mouse.move(x, y + 10, { steps: 3 });
-    await page.mouse.up();
-    expect(await titles(page)).toEqual(["S1", "S2", "S3"]);
-  });
+  expect(dialogs).toBe(0);
 });
 
-test.describe("touch drag", () => {
-  test.use({ viewport: { width: 393, height: 3000 } });
-
-  test("[N-9.3] a touch drag of slide 1's handle below the middle of slide 3 reorders (CDP touch events)", { tag: ["@mobile-only"] }, async ({ page }) => {
-    await openEditor(page, { sermon: numberedSermon(3) });
-    const handle = await card(page, 1).locator(".ed-handle").boundingBox();
-    const target = await card(page, 3).boundingBox();
-    const x = handle.x + handle.width / 2;
-    const y = handle.y + handle.height / 2;
-    const endY = target.y + target.height * 0.75;
-
-    const cdp = await page.context().newCDPSession(page);
-    const touch = (type, px, py) =>
-      cdp.send("Input.dispatchTouchEvent", { type, touchPoints: type === "touchEnd" ? [] : [{ x: px, y: py }] });
-    await touch("touchStart", x, y);
-    const steps = 12;
-    for (let k = 1; k <= steps; k++) await touch("touchMove", x, y + ((endY - y) * k) / steps);
-    await touch("touchEnd", x, endY);
-
-    await expect.poll(() => titles(page)).toEqual(["S2", "S3", "S1"]);
-    await expect(page.locator("#editorLive")).toHaveText("Slide movido para a posição 3.");
+test("[E-5.3] the toast hides after 6 s, stays while hovered, and hides on the next edit; it has no size while empty", async ({ page }) => {
+  await openEditor(page, { sermon: numberedSermon(5), clock: true });
+  const box = () => toast(page).evaluate((el) => {
+    const cs = getComputedStyle(el);
+    const px = (...props) => props.reduce((sum, p) => sum + parseFloat(cs.getPropertyValue(p) || "0"), 0);
+    return { h: el.getBoundingClientRect().height, box: px("margin-top", "margin-bottom", "padding-top", "padding-bottom", "border-top-width", "border-bottom-width") };
   });
+  await expect(toast(page)).toBeAttached();
+  await expect(toast(page)).toHaveAttribute("role", "status");
+  expect(await box()).toEqual({ h: 0, box: 0 });
+
+  await selectSlide(page, 1);
+  await page.locator("#edDelete").click();
+  await expect(toastText(page)).toHaveText("Slide excluído.");
+  await page.clock.runFor(5900);
+  await expect(toast(page)).toHaveAttribute("data-state", "shown");
+  await page.clock.runFor(200);
+  await expect(toast(page)).not.toHaveAttribute("data-state", "shown");
+  expect((await box()).h).toBe(0);
+
+  await page.locator("#edDelete").click();
+  await expect(toast(page)).toHaveAttribute("data-state", "shown");
+  await page.locator("#edToast .ed-toast-box").hover();
+  await page.clock.runFor(8000);
+  await expect(toast(page)).toHaveAttribute("data-state", "shown");
+  await page.mouse.move(1, 1);
+  await page.clock.runFor(5900);
+  await expect(toast(page)).toHaveAttribute("data-state", "shown");
+  await page.clock.runFor(200);
+  await expect(toast(page)).not.toHaveAttribute("data-state", "shown");
+
+  await page.locator("#edDelete").click();
+  await expect(toast(page)).toHaveAttribute("data-state", "shown");
+  await typeAtEnd(page, page.locator("#edSlideTitle"), "x");
+  await expect(toast(page)).not.toHaveAttribute("data-state", "shown");
 });
 
-// ---------------------------------------------------------------------------
-// Changing the type
-// ---------------------------------------------------------------------------
+test("[E-5.3] duplicate: Ctrl/Cmd+D, #edDuplicate and the menu make a deep copy right after, selected; the cover cannot be duplicated", async ({ page }) => {
+  const s = numberedSermon(3);
+  s.slides[2] = item("S2", { label: "Dois", minutes: 2, points: ["p"], details: [{ label: "n", items: ["i"] }] });
+  await openEditor(page, { sermon: s });
+  await selectSlide(page, 2);
+  await page.keyboard.press("ControlOrMeta+d");
+  await expect.poll(() => storedTitles(page)).toEqual(["S1", "S2", "S2", "S3"]);
+  expect(await storedSlide(page, 3)).toEqual(s.slides[2]);
+  await expect(thumb(page, 3)).toHaveAttribute("aria-selected", "true");
+  await expect(thumb(page, 3)).toBeFocused();
+  await expect(live(page)).toHaveText("Cópia do slide adicionada na posição 3.");
 
-test("[N-9.2] item to reading with reminders asks first: dismiss keeps the reminders, accept drops them; back to item adds an empty list", async ({ page }) => {
+  await retype(page, page.locator("#edSlideTitle"), "Cópia");
+  await retype(page, point(page, 0), "q");
+  await expect.poll(() => storedTitles(page)).toEqual(["S1", "S2", "Cópia", "S3"]);
+  expect(await storedSlide(page, 2)).toEqual(s.slides[2]);
+
+  await selectSlide(page, 1);
+  await page.locator("#edDuplicate").click();
+  await expect.poll(() => storedTitles(page)).toEqual(["S1", "S1", "S2", "Cópia", "S3"]);
+  await expect(thumb(page, 2)).toHaveAttribute("aria-selected", "true");
+
+  await openThumbMenu(page, 5);
+  await menuItem(page, "duplicate").click();
+  await expect.poll(() => storedTitles(page)).toEqual(["S1", "S1", "S2", "Cópia", "S3", "S3"]);
+  await expect(thumb(page, 6)).toHaveAttribute("aria-selected", "true");
+
+  await selectSlide(page, 0);
+  await expect(page.locator("#edDuplicate")).toBeHidden();
+  await page.keyboard.press("ControlOrMeta+d");
+  await expect(thumbs(page)).toHaveCount(7);
+});
+
+test("[E-5.3] the thumbnail menu: ⋯, right-click and Shift+F10; items and disabled states; keyboard; Esc returns focus; none on the cover", async ({ page }) => {
+  await openEditor(page, { sermon: numberedSermon(3) });
+  await openThumbMenu(page, 1);
+  await expect(menu(page)).toHaveAttribute("role", "menu");
+  await expect(menu(page).locator("[data-action]")).toHaveText(["Duplicar", "Mover para cima", "Mover para baixo", "Item do sermão", "Leitura bíblica", "Excluir slide"]);
+  expect(await menu(page).locator("[data-action]").evaluateAll((els) => els.map((e) => e.dataset.action))).toEqual(["duplicate", "up", "down", "layout-item", "layout-reading", "delete"]);
+  expect(await menu(page).locator("[data-action]").evaluateAll((els) => els.map((e) => e.getAttribute("role")))).toEqual(["menuitem", "menuitem", "menuitem", "menuitemradio", "menuitemradio", "menuitem"]);
+  await expect(menuItem(page, "up")).toBeDisabled();
+  await expect(menuItem(page, "up")).toHaveAttribute("aria-disabled", "true");
+  await expect(menuItem(page, "down")).toBeEnabled();
+  await expect(menuItem(page, "layout-item")).toHaveAttribute("aria-checked", "true");
+  await expect(menuItem(page, "duplicate")).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(menu(page)).toBeHidden();
+
+  await thumb(page, 3).click({ button: "right" });
+  await expect(menu(page)).toBeVisible();
+  await expect(menuItem(page, "down")).toBeDisabled();
+  await expect(menuItem(page, "up")).toBeEnabled();
+  await page.locator("#edSlideName").click();
+  await expect(menu(page)).toBeHidden();
+
+  await selectSlide(page, 2);
+  await thumb(page, 2).focus();
+  await page.keyboard.press("Shift+F10");
+  await expect(menu(page)).toBeVisible();
+  await expect(menuItem(page, "duplicate")).toBeFocused();
+  await page.keyboard.press("ArrowDown");
+  await expect(menuItem(page, "up")).toBeFocused();
+  await page.keyboard.press("End");
+  await expect(menuItem(page, "delete")).toBeFocused();
+  await page.keyboard.press("Home");
+  await expect(menuItem(page, "duplicate")).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(menu(page)).toBeHidden();
+  await expect(thumb(page, 2)).toBeFocused();
+
+  await page.keyboard.press("Shift+F10");
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("Enter");
+  await expect(menu(page)).toBeHidden();
+  await expect.poll(() => storedTitles(page)).toEqual(["S2", "S1", "S3"]);
+
+  await thumb(page, 0).click({ button: "right" });
+  await expect(menu(page)).toBeHidden();
+  await thumb(page, 0).focus();
+  await page.keyboard.press("Shift+F10");
+  await expect(menu(page)).toBeHidden();
+});
+
+test("[E-5.3][N-9.2] the layout switch: item with points to reading with no dialog, a toast and an announcement; undo restores the points", async ({ page }) => {
   await openEditor(page, { sermon: richSermon() });
-  const c1 = card(page, 1);
-  const type = field(c1, "Tipo do slide");
+  await selectSlide(page, 1);
+  const dialogs = await countDialogs(page, async () => {
+    await page.locator("#edLayout").click();
+    await expect(menu(page)).toBeVisible();
+    await expect(page.getByRole("menuitemradio", { name: "Item do sermão", exact: true })).toHaveAttribute("aria-checked", "true");
+    await expect(page.getByRole("menuitemradio", { name: "Leitura bíblica", exact: true })).toHaveAttribute("aria-checked", "false");
+    await page.getByRole("menuitemradio", { name: "Leitura bíblica", exact: true }).click();
+    await expect.poll(async () => (await storedSlide(page, 1)).type).toBe("reading");
+    expect("points" in (await storedSlide(page, 1))).toBe(false);
+    await expect(toastText(page)).toHaveText("Os lembretes deste slide foram removidos.");
+    await expect(live(page)).toHaveText("Layout alterado para Leitura bíblica.");
+    await expect(page.locator("#edLayout")).toHaveText("Layout: Leitura bíblica");
+    await expect(canvas(page)).toHaveAttribute("data-type", "reading");
+    await expect(thumb(page, 1)).toHaveAttribute("data-type", "reading");
 
-  const dismissed = answerNextDialog(page, "dismiss");
-  await type.selectOption("reading");
-  expect((await dismissed).message).toBe(MSG_TYPE_TO_READING);
-  await expect(type).toHaveValue("item");
-  await expect(pointInputs(page, 1)).toHaveCount(3);
-  expect((await slideOf(page, 1)).type).toBe("item");
+    await page.keyboard.press(UNDO);
+    await expect.poll(async () => (await storedSlide(page, 1)).points).toEqual(["alfa", "beta", "gama"]);
+    await expect(canvas(page)).toHaveAttribute("data-type", "item");
 
-  const accepted = answerNextDialog(page, "accept");
-  await type.selectOption("reading");
-  expect((await accepted).message).toBe(MSG_TYPE_TO_READING);
-  await expect(c1.getByRole("group", { name: "Lembretes (até 3)" })).toHaveCount(0);
-  const slide = await slideOf(page, 1);
-  expect(slide).toMatchObject({ type: "reading", label: "Parte um", title: "Primeiro" });
-  expect("points" in slide).toBe(false);
-  expect(slide.details).toHaveLength(2);
+    await page.locator("#edLayout").click();
+    await menuItem(page, "layout-reading").click();
+    await expect.poll(async () => (await storedSlide(page, 1)).type).toBe("reading");
+    await page.locator("#edLayout").click();
+    await menuItem(page, "layout-item").click();
+    await expect.poll(async () => (await storedSlide(page, 1)).points).toEqual([]);
+    await expect(live(page)).toHaveText("Layout alterado para Item do sermão.");
 
-  const none = await countDialogs(page, async () => {
-    await field(card(page, 1), "Tipo do slide").selectOption("item");
-    await expect(card(page, 1).getByRole("group", { name: "Lembretes (até 3)" })).toHaveCount(1);
+    await selectSlide(page, 2);
+    await page.locator("#edLayout").click();
+    await menuItem(page, "layout-reading").click();
+    await expect.poll(async () => (await storedSlide(page, 2)).type).toBe("reading");
+    await expect(toast(page)).not.toHaveAttribute("data-state", "shown");
   });
-  expect(none).toBe(0);
-  await expect(pointInputs(page, 1)).toHaveCount(0);
-  expect((await slideOf(page, 1)).points).toEqual([]);
+  expect(dialogs).toBe(0);
 });
 
-test("[N-9.2] item to reading without reminders needs no confirm", async ({ page }) => {
-  await openEditor(page, { sermon: richSermon() });
-  const none = await countDialogs(page, async () => {
-    await field(card(page, 2), "Tipo do slide").selectOption("reading");
-    await expect(field(card(page, 2), "Tipo do slide")).toHaveValue("reading");
-  });
-  expect(none).toBe(0);
-  expect((await slideOf(page, 2)).type).toBe("reading");
+test("[E-5.3][N-2.4] limits disable the controls: 200 slides, 20 points, 50 notes", async ({ page }) => {
+  const s = emptySlidesSermon(199);
+  s.slides[1] = item("Cheio", { points: Array.from({ length: 20 }, (_, k) => `p${k + 1}`), details: Array.from({ length: 50 }, (_, k) => ({ label: `n${k + 1}`, text: "t" })) });
+  await openEditor(page, { sermon: s });
+  await expect(thumbs(page)).toHaveCount(200);
+  await expect(page.locator("#btnAddSlide")).toBeDisabled();
+  await selectSlide(page, 1);
+  await expect(page.locator("#edDuplicate")).toBeDisabled();
+  await page.keyboard.press("ControlOrMeta+d");
+  await expect(thumbs(page)).toHaveCount(200);
+  await openThumbMenu(page, 1);
+  await expect(menuItem(page, "duplicate")).toBeDisabled();
+  await page.keyboard.press("Escape");
+
+  await expect(points(page)).toHaveCount(20);
+  await expect(page.locator("#edAddPoint")).toBeDisabled();
+  await caret(point(page, 19), "end");
+  await page.keyboard.press("Enter");
+  await page.waitForTimeout(100);
+  expect((await storedSlide(page, 1)).points).toHaveLength(20);
+  await expect(page.locator("#edAddNote")).toBeDisabled();
+  expect((await storedSermon(page)).slides).toHaveLength(200);
 });
 
-// ---------------------------------------------------------------------------
-// Robustness
-// ---------------------------------------------------------------------------
+test("[E-5.1][E-8.1] keyboard selection on thumbnails: arrows, Home/End, roving tabindex; Enter/F2 edit; Esc returns", async ({ page }) => {
+  await openEditor(page, { sermon: numberedSermon(3) });
+  await thumb(page, 0).focus();
+  await page.keyboard.press("ArrowDown");
+  await expect(thumb(page, 1)).toBeFocused();
+  await expect(thumb(page, 1)).toHaveAttribute("aria-selected", "true");
+  await expect(thumb(page, 1)).toHaveAttribute("tabindex", "0");
+  expect(await thumbs(page).evaluateAll((els) => els.filter((e) => e.getAttribute("tabindex") === "0").length)).toBe(1);
+  await page.keyboard.press("End");
+  await expect(thumb(page, 3)).toBeFocused();
+  await page.keyboard.press("Home");
+  await expect(thumb(page, 0)).toBeFocused();
+  await page.keyboard.press("ArrowRight");
+  await expect(thumb(page, 1)).toBeFocused();
+  await page.keyboard.press("ArrowLeft");
+  await expect(thumb(page, 0)).toBeFocused();
+  await page.keyboard.press("ArrowUp");
+  await expect(thumb(page, 0)).toBeFocused();
 
-test("[N-9.6] deleting slides during a started session keeps the current slide in range; with no slides left the cover shows the empty state", async ({ page }) => {
+  await page.keyboard.press("Enter");
+  await expect(page.locator("#edCoverTitle")).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(thumb(page, 0)).toBeFocused();
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("Enter");
+  await expect(page.locator("#edSlideTitle")).toBeFocused();
+  expect(await caretOffset(page.locator("#edSlideTitle"))).toBe(2);
+  await page.keyboard.press("Escape");
+  await expect(thumb(page, 1)).toBeFocused();
+  await page.keyboard.press("F2");
+  await expect(page.locator("#edSlideTitle")).toBeFocused();
+});
+
+test("[N-9.6][N-9.8] deleting slides during a started session keeps the presenter in range; with only the cover left both show the empty state", async ({ page }) => {
   const errors = trackErrors(page);
-  await openApp(page, {
-    sermon: emptySlidesSermon(10),
-    seed: { "pulpito:muitos-vazios": sessionState({ i: 9, started: true }) },
-  });
+  await openApp(page, { sermon: emptySlidesSermon(10), seed: { "pulpito:muitos-vazios": sessionState({ i: 9, started: true }) } });
   await expect(page.locator("#count")).toHaveText("9 / 10");
-  await go(page, "#/editar");
-  const slides = page.locator("#edSlides > li");
-  await expect(slides).toHaveCount(11);
-  for (let removed = 0; removed < 7; removed++) {
-    await button(card(page, 4), "Remover slide 4").click();
-    await expect(slides).toHaveCount(10 - removed);
+  await back(page);
+  await selectSlide(page, 4);
+  for (let n = 10; n > 3; n--) {
+    await page.locator("#edDelete").click();
+    await expect(thumbs(page)).toHaveCount(n);
   }
-  await expect(slides).toHaveCount(4);
   await present(page);
   await expect(page.locator("#count")).toHaveText("3 / 3");
 
-  await go(page, "#/editar");
-  for (let k = 0; k < 3; k++) await button(card(page, 1), "Remover slide 1").click();
-  await expect(slides).toHaveCount(1);
+  await back(page);
+  await selectSlide(page, 1);
+  for (let n = 3; n > 0; n--) {
+    await page.locator("#edDelete").click();
+    await expect(thumbs(page)).toHaveCount(n);
+  }
+  await expect(page.locator("#edEmpty")).toHaveText("Este sermão ainda não tem slides.");
+  await expect(page.locator("#btnAddSlide")).toBeVisible();
+  await expect(page.locator("#edNotesEmpty")).toBeVisible();
   await present(page);
   await expect(page.locator("#btnStart")).toBeDisabled();
   await expect(page.locator("#noSlidesMsg")).toBeVisible();
@@ -591,128 +1164,561 @@ test("[N-9.6] deleting slides during a started session keeps the current slide i
   errors.assertNone();
 });
 
-test("[N-12.3] when the browser cannot save the working copy, an edit shows the warning until the next successful save", async ({ page }) => {
-  await openEditor(page, { sermon: richSermon() });
-  await page.evaluate(() => {
-    window.__setItem = Storage.prototype.setItem;
-    Storage.prototype.setItem = function (key, value) {
-      if (key === "pulpito-app:current") throw new DOMException("The quota has been exceeded.", "QuotaExceededError");
-      return window.__setItem.call(this, key, value);
-    };
-  });
-  await page.locator("#edTitle").fill("Não cabe");
-  await expect(page.locator("#editorStatus")).toHaveText(MSG_WORKING_SAVE_FAILED);
+// ---------------------------------------------------------------------------
+// Reorder
+// ---------------------------------------------------------------------------
 
-  await page.evaluate(() => {
-    Storage.prototype.setItem = window.__setItem;
-  });
-  await page.locator("#edTitle").fill("Agora cabe");
-  await expect(page.locator("#editorStatus")).not.toHaveText(MSG_WORKING_SAVE_FAILED);
-  expect((await workingCopy(page)).sermon.title).toBe("Agora cabe");
+test("[E-6.1][N-9.3] mouse drag: a 3 px move shows nothing; past the middle of slide 4 the indicator says 4; the drop reorders and announces", async ({ page }) => {
+  await openEditor(page, { sermon: numberedSermon(5) });
+  const start = await center(thumb(page, 2));
+  const target = await thumb(page, 4).boundingBox();
+  await page.mouse.move(start.x, start.y);
+  await page.mouse.down();
+  await page.mouse.move(start.x, start.y + 3);
+  await expect(page.locator("#edDropIndicator")).toBeHidden();
+  expect(await page.locator("#edRail").getAttribute("data-dragging")).not.toBe("true");
+
+  const y = target.y + target.height / 2 + 6;
+  for (let k = 1; k <= 10; k++) await page.mouse.move(start.x, start.y + 3 + ((y - start.y - 3) * k) / 10);
+  await expect(page.locator("#edRail")).toHaveAttribute("data-dragging", "true");
+  await expect(thumb(page, 2)).toHaveClass(/ed-dragging/);
+  await expect(page.locator("#edDropIndicator")).toBeVisible();
+  await expect(page.locator("#edDropIndicator")).toHaveAttribute("data-position", "4");
+  await page.mouse.up();
+
+  await expect.poll(() => storedTitles(page)).toEqual(["S1", "S3", "S4", "S2", "S5"]);
+  await expect.poll(() => thumbTitles(page)).toEqual(["Capa", "S1", "S3", "S4", "S2", "S5"]);
+  await expect(thumb(page, 4)).toHaveAttribute("aria-selected", "true");
+  await expect(thumb(page, 4)).toBeFocused();
+  await expect(live(page)).toHaveText("Slide movido para a posição 4.");
+  await expect(page.locator("#edDropIndicator")).toBeHidden();
+  expect(await page.locator("#edRail").getAttribute("data-dragging")).not.toBe("true");
+  expect(await thumbs(page).evaluateAll((els) => els.map((e) => e.dataset.index))).toEqual(["0", "1", "2", "3", "4", "5"]);
 });
 
-test("[N-9.3][N-2.4] the editor enforces the schema limits: 200 slides, 20 reminders and 50 blocks", async ({ page }) => {
-  await openEditor(page, { sermon: emptySlidesSermon(199) });
-  await expect(page.locator("#edSlides > li")).toHaveCount(200);
-  await expect(page.locator("#btnAddSlide")).toBeDisabled();
+test("[E-6.1] a press with a tiny move is a click; dropping in place and Esc change nothing; the cover never drags and nothing lands before it", async ({ page }) => {
+  await openEditor(page);
+  const before = await thumbTitles(page);
+  const s2 = await center(thumb(page, 2));
+  await page.mouse.move(s2.x, s2.y);
+  await page.mouse.down();
+  await page.mouse.move(s2.x + 2, s2.y + 1);
+  await page.mouse.up();
+  await expect(thumb(page, 2)).toHaveAttribute("aria-selected", "true");
+  expect(await thumbTitles(page)).toEqual(before);
+  expect(await notForked(page)).toBe(true);
 
-  const full = sermon({
-    id: "cheio",
-    slides: [
-      cover(),
-      item("Lotado", {
-        points: Array.from({ length: 20 }, (_, k) => `p${k + 1}`),
-        details: Array.from({ length: 50 }, (_, k) => ({ label: `b${k + 1}`, text: "t" })),
-      }),
-      item("Normal", { points: ["a"], details: [{ label: "x", text: "y" }] }),
-    ],
-  });
-  await openEditor(page, { sermon: full });
-  await expect(button(card(page, 1), "Adicionar lembrete")).toBeDisabled();
-  await expect(button(card(page, 1), "Adicionar bloco")).toBeDisabled();
-  await expect(button(card(page, 2), "Adicionar lembrete")).toBeEnabled();
-  await expect(button(card(page, 2), "Adicionar bloco")).toBeEnabled();
-  await expect(page.locator("#btnAddSlide")).toBeEnabled();
+  await page.mouse.move(s2.x, s2.y);
+  await page.mouse.down();
+  await page.mouse.move(s2.x, s2.y + 12, { steps: 4 });
+  await page.mouse.move(s2.x, s2.y, { steps: 4 });
+  await page.mouse.up();
+  expect(await thumbTitles(page)).toEqual(before);
+  expect(await notForked(page)).toBe(true);
+
+  const t5 = await thumb(page, 5).boundingBox();
+  await mouseDragThumb(page, 2, { x: s2.x, y: t5.y + t5.height / 2 + 6 }, { release: false });
+  await expect(page.locator("#edDropIndicator")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.locator("#edDropIndicator")).toBeHidden();
+  expect(await page.locator("#edRail").getAttribute("data-dragging")).not.toBe("true");
+  await page.mouse.up();
+  expect(await thumbTitles(page)).toEqual(before);
+  expect(await notForked(page)).toBe(true);
+  await expect(page.locator("#editorExampleNotice")).toBeVisible();
+
+  const t3 = await thumb(page, 3).boundingBox();
+  await mouseDragThumb(page, 0, { x: s2.x, y: t3.y + t3.height }, { release: false });
+  await expect(page.locator("#edDropIndicator")).toBeHidden();
+  await page.mouse.up();
+  expect(await thumbTitles(page)).toEqual(before);
+
+  const t0 = await center(thumb(page, 0));
+  const s3 = await center(thumb(page, 3));
+  await mouseDragThumb(page, 3, { x: s3.x, y: t0.y - 20 }, { release: false });
+  await expect(page.locator("#edDropIndicator")).toHaveAttribute("data-position", "1");
+  await page.mouse.up();
+  await expect.poll(async () => (await thumbTitles(page)).slice(0, 3)).toEqual(["Capa", before[3], before[1]]);
 });
 
-test("[N-9.2][N-2.4] text typed in the editor can never make the working copy invalid: it reloads", async ({ page }) => {
+test("[E-6.1] autoscroll: holding near the rail's bottom edge scrolls it; the drop lands past position 10", async ({ page }) => {
+  await openEditor(page, { sermon: numberedSermon(30) });
+  const rail = page.locator("#edRail");
+  const box = await rail.boundingBox();
+  expect(await rail.evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(true);
+  expect(await rail.evaluate((el) => el.scrollTop)).toBe(0);
+  const s2 = await center(thumb(page, 2));
+  await mouseDragThumb(page, 2, { x: s2.x, y: box.y + box.height - 10 }, { release: false });
+  await expect.poll(() => rail.evaluate((el) => el.scrollTop), { timeout: 5000 }).toBeGreaterThan(200);
+  await page.mouse.move(s2.x, box.y + box.height - 12);
+  await page.mouse.up();
+  await expect.poll(async () => (await storedTitles(page)).indexOf("S2") + 1).toBeGreaterThan(10);
+});
+
+test("[E-6.2][N-9.3] touch: a long-press drag on the phone strip reorders; a quick swipe scrolls the strip and reorders nothing", { tag: ["@mobile-only"] }, async ({ page }) => {
+  await openEditor(page, { sermon: numberedSermon(8) });
+  const strip = page.locator("#edRail");
+  await expect(page.locator("#edThumbs")).toHaveAttribute("aria-orientation", "horizontal");
+  const touch = await touchSession(page);
+
+  const a = await center(thumb(page, 1));
+  const t3 = await thumb(page, 3).boundingBox();
+  const endX = t3.x + t3.width / 2 + 6;
+  await touch.start(a.x, a.y);
+  await page.waitForTimeout(450);
+  for (let k = 1; k <= 12; k++) await touch.move(a.x + ((endX - a.x) * k) / 12, a.y);
+  await expect(page.locator("#edDropIndicator")).toHaveAttribute("data-position", "3");
+  await touch.end(endX, a.y);
+  await expect.poll(() => storedTitles(page)).toEqual(["S2", "S3", "S1", "S4", "S5", "S6", "S7", "S8"]);
+  await expect(menu(page)).toBeHidden();
+
+  const scrollBefore = await strip.evaluate((el) => el.scrollLeft);
+  const b = await center(thumb(page, 3));
+  await touch.start(b.x, b.y);
+  for (let k = 1; k <= 8; k++) await touch.move(b.x - 25 * k, b.y);
+  await touch.end(b.x - 200, b.y);
+  await expect.poll(() => strip.evaluate((el) => el.scrollLeft)).toBeGreaterThan(scrollBefore);
+  expect(await storedTitles(page)).toEqual(["S2", "S3", "S1", "S4", "S5", "S6", "S7", "S8"]);
+});
+
+test("[E-6.3][N-14.2] keyboard reorder: Alt+↓ moves and keeps focus, announced; no-ops at the ends; the menu moves too", async ({ page }) => {
+  await openEditor(page, { sermon: numberedSermon(4) });
+  await selectSlide(page, 2);
+  await page.keyboard.press("Alt+ArrowDown");
+  await expect.poll(() => storedTitles(page)).toEqual(["S1", "S3", "S2", "S4"]);
+  const focused = page.locator("li.ed-thumb:focus");
+  await expect(focused).toHaveAttribute("data-index", "3");
+  await expect(focused).toHaveAttribute("aria-selected", "true");
+  await expect(focused.locator(".ed-thumb-title")).toHaveText("S2");
+  await expect(focused).toHaveAttribute("aria-label", "Slide 3: S2");
+  await expect(live(page)).toHaveText("Slide movido para a posição 3.");
+  await page.keyboard.press("Alt+ArrowRight");
+  await expect.poll(() => storedTitles(page)).toEqual(["S1", "S3", "S4", "S2"]);
+  await page.keyboard.press("Alt+ArrowDown");
+  await page.waitForTimeout(100);
+  expect(await storedTitles(page)).toEqual(["S1", "S3", "S4", "S2"]);
+
+  await selectSlide(page, 1);
+  await page.keyboard.press("Alt+ArrowUp");
+  await page.waitForTimeout(100);
+  expect(await storedTitles(page)).toEqual(["S1", "S3", "S4", "S2"]);
+  await expect(thumb(page, 1)).toBeFocused();
+
+  await openThumbMenu(page, 4);
+  await menuItem(page, "up").click();
+  await expect.poll(() => storedTitles(page)).toEqual(["S1", "S3", "S2", "S4"]);
+  await openThumbMenu(page, 1);
+  await menuItem(page, "down").click();
+  await expect.poll(() => storedTitles(page)).toEqual(["S3", "S1", "S2", "S4"]);
+  await expect(thumb(page, 2)).toHaveAttribute("aria-selected", "true");
+});
+
+test.describe("reduced motion", () => {
+  test.use({ reducedMotion: "reduce" });
+
+  test("[E-6.4][14.15] with reduced motion, after a keyboard move, nothing in the editor transitions or animates over 0.01 ms", async ({ page }) => {
+    await openEditor(page, { sermon: numberedSermon(4) });
+    await selectSlide(page, 2);
+    await page.keyboard.press("Alt+ArrowDown");
+    await expect.poll(() => storedTitles(page)).toEqual(["S1", "S3", "S2", "S4"]);
+    const slow = await page.locator("#view-editor").evaluate((view) => {
+      const ms = (list) =>
+        Math.max(0, ...list.split(",").map((p) => {
+          const m = /^\s*([\d.]+(?:e-?\d+)?)(ms|s)\s*$/i.exec(p);
+          return m ? parseFloat(m[1]) * (m[2].toLowerCase() === "s" ? 1000 : 1) : 0;
+        }));
+      const out = [];
+      for (const el of [view, ...view.querySelectorAll("*")]) {
+        const cs = getComputedStyle(el);
+        const t = ms(cs.transitionDuration);
+        const a = cs.animationName !== "none" ? ms(cs.animationDuration) : 0;
+        if (t > 0.01 || a > 0.01) out.push(`${el.tagName}#${el.id}.${el.className} ${cs.transitionDuration} ${cs.animationDuration}`);
+      }
+      return out;
+    });
+    expect(slow).toEqual([]);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Undo / redo
+// ---------------------------------------------------------------------------
+
+test("[E-7.1] undo and redo: Ctrl/Cmd+Z, Ctrl/Cmd+Shift+Z, Ctrl+Y and the buttons; structure and selection come back", async ({ page }) => {
   await openEditor(page, { sermon: richSermon() });
-  await page.locator("#edVerses").fill(Array.from({ length: 5 }, (_, k) => `${k + 1} v${k + 1}`).join("\n"));
-  await field(card(page, 1), "Minutos previstos").fill("900");
-  await field(blocksOf(page, 1).nth(0), "Conteúdo").fill("\n\n   \n");
+  await selectSlide(page, 1);
+  await retype(page, page.locator("#edSlideTitle"), "Mudado");
+  await expect.poll(async () => (await storedSlide(page, 1)).title).toBe("Mudado");
+  await expect(page.locator("#btnUndo")).toBeEnabled();
+  await page.keyboard.press(UNDO);
+  await expect.poll(async () => (await storedSlide(page, 1)).title).toBe("Primeiro");
+  await expect(page.locator("#edSlideTitle")).toHaveText("Primeiro");
+  await expect(live(page)).toHaveText("Alteração desfeita.");
+  await expect(page.locator("#btnRedo")).toBeEnabled();
+  await page.keyboard.press(REDO);
+  await expect.poll(async () => (await storedSlide(page, 1)).title).toBe("Mudado");
+  await expect(live(page)).toHaveText("Alteração refeita.");
+  await page.keyboard.press(UNDO);
+  await expect.poll(async () => (await storedSlide(page, 1)).title).toBe("Primeiro");
+  await page.keyboard.press("Control+y");
+  await expect.poll(async () => (await storedSlide(page, 1)).title).toBe("Mudado");
+  await expect(page.locator("#btnRedo")).toBeDisabled();
+
+  await page.locator("#btnUndo").click();
+  await expect.poll(async () => (await storedSlide(page, 1)).title).toBe("Primeiro");
+  await page.locator("#btnRedo").click();
+  await expect.poll(async () => (await storedSlide(page, 1)).title).toBe("Mudado");
+
+  await selectSlide(page, 2);
+  await page.locator("#edDelete").click();
+  await expect.poll(() => storedTitles(page)).toEqual(["Mudado"]);
+  await expect(thumb(page, 1)).toHaveAttribute("aria-selected", "true");
+  await page.keyboard.press(UNDO);
+  await expect.poll(() => storedTitles(page)).toEqual(["Mudado", "Segundo"]);
+  await expect(thumb(page, 2)).toHaveAttribute("aria-selected", "true");
+  expect(await storedSlide(page, 2)).toEqual(richSermon().slides[2]);
+});
+
+test("[E-7.1] coalescing (fake clock): quick typing is one step; a pause over 800 ms starts another; two fields are two steps", async ({ page }) => {
+  await openEditor(page, { sermon: richSermon(), clock: true });
+  await selectSlide(page, 1);
+  const title = page.locator("#edSlideTitle");
+  const stored = async () => (await storedSlide(page, 1)).title;
+  await typeAtEnd(page, title, "abc");
+  await expect.poll(stored).toBe("Primeiroabc");
+  await page.keyboard.press(UNDO);
+  await expect.poll(stored).toBe("Primeiro");
+  await expect(page.locator("#btnUndo")).toBeDisabled();
+
+  await typeAtEnd(page, title, "ab");
+  await page.clock.runFor(1000);
+  await typeAtEnd(page, title, "cd");
+  await expect.poll(stored).toBe("Primeiroabcd");
+  await page.keyboard.press(UNDO);
+  await expect.poll(stored).toBe("Primeiroab");
+  await page.keyboard.press(UNDO);
+  await expect.poll(stored).toBe("Primeiro");
+
+  await typeAtEnd(page, title, "x");
+  await typeAtEnd(page, page.locator("#edLabel"), "y");
+  await expect.poll(async () => (await storedSlide(page, 1)).label).toBe("Parte umy");
+  await page.keyboard.press(UNDO);
+  await expect.poll(async () => (await storedSlide(page, 1)).label).toBe("Parte um");
+  expect(await stored()).toBe("Primeirox");
+  await page.keyboard.press(UNDO);
+  await expect.poll(stored).toBe("Primeiro");
+});
+
+test("[E-7.2][N-3.4] undo after the fork stays on the fork: original title back, the fork id kept, no example badge", async ({ page }) => {
+  await openEditor(page);
+  await page.locator("#edTitle").fill("Meu título");
+  await expect(page.locator("#editorStatus")).toHaveText(MSG.fork);
+  await expect(page.locator("#editorExampleNotice")).toBeHidden();
+  await expect.poll(async () => (await storedSermon(page)).id).toBe(FORK_ID);
+  await page.keyboard.press(UNDO);
+  await expect(page.locator("#edTitle")).toHaveValue("Sem área VIP na casa do Rei");
+  await expect.poll(async () => (await storedSermon(page)).title).toBe("Sem área VIP na casa do Rei");
+  expect((await storedSermon(page)).id).toBe(FORK_ID);
+  await expect(page.locator("#btnUndo")).toBeDisabled();
+  await expect(page.locator("#editorExampleNotice")).toBeHidden();
+  await expect(page.locator("#edCanvas p.exemplo")).toHaveCount(0);
+  await present(page);
+  await expect(page.locator("#exampleBadge")).toHaveCount(0);
+});
+
+test("[E-7.2] history resets when another sermon becomes the working copy; it survives Apresentar and back", async ({ page }) => {
+  const other = sermon({ id: "outro", title: "Outro sermão", slides: [cover(), item("O1")] });
+  await openEditor(page, {
+    sermon: richSermon(),
+    seed: { [KEYS.library]: { version: 1, entries: [{ id: "outro", name: "Outro sermão", savedAt: "2026-02-02T10:00:00.000Z", sermon: other }] } },
+  });
+  await selectSlide(page, 1);
+  await typeAtEnd(page, page.locator("#edSlideTitle"), " editado");
+  await expect(page.locator("#btnUndo")).toBeEnabled();
+  await present(page);
+  await back(page);
+  await expect(page.locator("#btnUndo")).toBeEnabled();
+  await expect(selectedThumb(page)).toHaveAttribute("data-index", "1");
+  await page.locator("#btnUndo").click();
+  await expect.poll(async () => (await storedSlide(page, 1)).title).toBe("Primeiro");
+
+  await typeAtEnd(page, page.locator("#edSlideTitle"), "!");
+  await go(page, "#/biblioteca");
+  page.once("dialog", (d) => d.accept());
+  await page.getByRole("button", { name: "Abrir Outro sermão", exact: true }).click();
+  await expect.poll(async () => (await storedSermon(page)).id).toBe("outro");
+  await back(page);
+  await expect(page.locator("#btnUndo")).toBeDisabled();
+  await expect(page.locator("#btnRedo")).toBeDisabled();
+  await expect(thumb(page, 0)).toHaveAttribute("aria-selected", "true");
+});
+
+// ---------------------------------------------------------------------------
+// Integration
+// ---------------------------------------------------------------------------
+
+test("[E-9.1][N-3.2][N-3.4] navigating, selecting and changing the theme never fork the example; the first text edit does, without old session data", async ({ page }) => {
+  const stale = sessionState({ i: 5, started: true });
+  await openEditor(page, { seed: { [`pulpito:${FORK_ID}`]: stale } });
+  for (const k of [1, 3, 2, 0]) await selectSlide(page, k);
+  await openDesign(page);
+  await page.locator("#themeGroup").getByText("Escuro", { exact: true }).click();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+  await page.keyboard.press("Escape");
+  await present(page);
+  await expect(page.locator("#exampleBadge")).toBeVisible();
+  await back(page);
+  expect(await notForked(page)).toBe(true);
+  await expect(page.locator("#editorExampleNotice")).toBeVisible();
+
+  await selectSlide(page, 1);
+  await typeAtEnd(page, page.locator("#edSlideTitle"), "!");
+  await expect(page.locator("#editorStatus")).toHaveText(MSG.fork);
+  await expect.poll(async () => (await storedSermon(page)).id).toBe(FORK_ID);
+  expect(await readKey(page, `pulpito:${FORK_ID}`)).not.toEqual(stale);
+});
+
+test("[E-9.1][N-12.3][14.5] a failed working-copy write shows the warning through add, move, delete and undo; the next good write clears it", async ({ page }) => {
+  await openEditor(page, { sermon: numberedSermon(3) });
+  await failWrites(page, KEYS.current);
+  await selectSlide(page, 1);
+  await typeAtEnd(page, page.locator("#edSlideTitle"), "!");
+  const status = page.locator("#editorStatus");
+  await expect(status).toHaveText(MSG.workingSaveFailed);
+  await page.locator("#btnAddSlide").click();
+  await expect(thumbs(page)).toHaveCount(5);
+  await expect(status).toHaveText(MSG.workingSaveFailed);
+  await thumb(page, 2).focus();
+  await page.keyboard.press("Alt+ArrowUp");
+  await expect(status).toHaveText(MSG.workingSaveFailed);
+  await page.keyboard.press("Delete");
+  await expect(thumbs(page)).toHaveCount(4);
+  await expect(status).toHaveText(MSG.workingSaveFailed);
+  await page.keyboard.press(UNDO);
+  await expect(thumbs(page)).toHaveCount(5);
+  await expect(status).toHaveText(MSG.workingSaveFailed);
+
+  await restoreWrites(page);
+  await selectSlide(page, 2);
+  await expect(page.locator("#edSlideTitle")).toHaveText("S1!");
+  await typeAtEnd(page, page.locator("#edSlideTitle"), "?");
+  await expect(status).not.toHaveText(MSG.workingSaveFailed);
+  await expect.poll(() => storedTitles(page)).toEqual(["", "S1!?", "S2", "S3"]);
+});
+
+test("[E-9.1][N-9.4][N-12.1] switching modes and reloading lose nothing: title, a point, minutes, a note and the accent", { tag: ["@mobile"] }, async ({ page }) => {
+  await openEditor(page, { sermon: richSermon() });
+  await page.locator("#edTitle").fill("Título novo");
+  await selectSlide(page, 1);
+  await retype(page, point(page, 0), "alfa novo");
+  await page.locator("#edMinutesInc").click();
+  if ((await page.locator("#edNotesToggle").getAttribute("aria-expanded")) === "false") await page.locator("#edNotesToggle").click();
+  await retype(page, note(page, 0).locator("h3.ed-note-label"), "Nota nova");
+  await openDesign(page);
+  await page.locator("#accentGroup").getByText("Verde", { exact: true }).click();
+  await page.locator("#btnDesignClose").click();
+  await expect.poll(async () => (await storedSermon(page)).appearance).toEqual({ accent: "#5cc08a" });
+
+  await present(page);
+  await expect(page.locator("#stage .capa .titulo")).toHaveText("Título novo");
+  await page.keyboard.press("ArrowRight");
+  await expect(page.locator("#stage .topicos li").first()).toHaveText("alfa novo");
+  expect(await textContent(page.locator("#stage .rotulo"))).toBe("Parte um · 30 s");
+  await page.keyboard.press("d");
+  await expect(page.locator("#panelBody h3").first()).toHaveText("Nota nova");
+  expect(await cssVar(page, "--accent")).toBe(await page.evaluate(() => PulpitCore.adjustAccent("#5cc08a", document.documentElement.dataset.theme)));
+  await page.keyboard.press("Escape");
+
+  await back(page);
+  await expect(selectedThumb(page)).toHaveAttribute("data-index", "1");
   await page.reload();
-  await go(page, "#/editar");
-  await expect(page.locator("#edSlides > li")).toHaveCount(3);
-  const slide = await slideOf(page, 1);
-  expect(slide.minutes).toBe(600);
-  expect((await workingCopy(page)).sermon.reading.verses).toHaveLength(5);
+  await expect(body(page)).toHaveAttribute("data-view", "editor");
+  await expect(page.locator("#edTitle")).toHaveValue("Título novo");
+  await selectSlide(page, 1);
+  await expect(point(page, 0)).toHaveText("alfa novo");
+  await expect(page.locator("#edMinutes")).toHaveValue("0,5");
+  const s = await storedSermon(page);
+  expect(s.slides[1].details[0].label).toBe("Nota nova");
+  expect(s.appearance).toEqual({ accent: "#5cc08a" });
+  expect(await cssVar(page, "--accent")).toBe(await page.evaluate(() => PulpitCore.adjustAccent("#5cc08a", document.documentElement.dataset.theme)));
 });
 
-test("[N-9.4] Salvar na biblioteca from the editor saves the working copy and clears the unsaved mark", async ({ page }) => {
+test("[E-9.1][N-10.1][A-1] Salvar JSON round trip with the appearance: canonical text, dirty cleared; reopening the file restores content, accent and font", async ({ page }) => {
+  await openEditor(page, { sermon: richSermon() });
+  await page.locator("#edTitle").fill("Com aparência");
+  await openDesign(page);
+  await page.locator("#accentGroup").getByText("Azul", { exact: true }).click();
+  await page.locator("#fontGroup").getByText("Georgia (serifada)", { exact: true }).click();
+  await page.keyboard.press("Escape");
+  await expect.poll(async () => (await storedSermon(page)).appearance).toEqual({ accent: "#6ea8fe", font: "georgia" });
+
+  const [download] = await Promise.all([page.waitForEvent("download"), page.locator("#btnEditorExport").click()]);
+  const text = fs.readFileSync(await download.path(), "utf8");
+  const parsed = JSON.parse(text);
+  expect(Object.keys(parsed)).toEqual(["schemaVersion", "id", "title", "passage", "reading", "appearance", "slides"]);
+  expect(parsed.appearance).toEqual({ accent: "#6ea8fe", font: "georgia" });
+  expect(text).toBe(await page.evaluate((s) => PulpitCore.serializeSermon(s), await storedSermon(page)));
+  await expect.poll(async () => (await workingCopy(page)).dirty).toBe(false);
+
+  page.on("dialog", (d) => d.accept());
+  await go(page, "#/biblioteca");
+  await page.locator("#btnLoadExample").click();
+  await expect.poll(async () => (await storedSermon(page).catch(() => ({ id: "sermao-exemplo" }))).id).toBe("sermao-exemplo");
+  await expect(page.locator("html")).toHaveAttribute("data-font", "padrao");
+  await page.locator("#fileInput").setInputFiles(await download.path());
+  await expect.poll(async () => (await storedSermon(page)).title).toBe("Com aparência");
+  await expect(page.locator("html")).toHaveAttribute("data-font", "georgia");
+  expect(await cssVar(page, "--accent")).toBe(await page.evaluate(() => PulpitCore.adjustAccent("#6ea8fe", document.documentElement.dataset.theme)));
+});
+
+test("[N-9.4][N-3.5] Salvar na biblioteca from the editor saves and clears the unsaved mark; the example is refused", async ({ page }) => {
   await openEditor(page, { sermon: richSermon(), dirty: true });
   await page.locator("#btnEditorSave").click();
   await expect(page.locator("#editorStatus")).toHaveText("Sermão salvo na biblioteca.");
   expect((await workingCopy(page)).dirty).toBe(false);
-  expect((await readKey(page, "pulpito-app:library")).entries.map((e) => e.id)).toEqual(["rico"]);
-});
+  expect((await readKey(page, KEYS.library)).entries.map((e) => e.id)).toEqual(["rico"]);
 
-test("[N-3.5] Salvar na biblioteca on the example is refused", async ({ page }) => {
-  await openEditor(page);
+  await page.evaluate(() => localStorage.clear());
+  await page.reload();
+  await expect(body(page)).toHaveAttribute("data-view", "editor");
   await page.locator("#btnEditorSave").click();
-  await expect(page.locator("#editorStatus")).toHaveText(
-    "O sermão de exemplo está sempre disponível e não precisa ser salvo. Edite-o para criar a sua cópia."
-  );
-  expect(await readKey(page, "pulpito-app:library")).toBeNull();
+  await expect(page.locator("#editorStatus")).toHaveText("O sermão de exemplo está sempre disponível e não precisa ser salvo. Edite-o para criar a sua cópia.");
+  expect(await readKey(page, KEYS.library)).toBeNull();
 });
 
-test("[N-9.1] the editor view has no console or page errors while editing the example end to end", async ({ page }) => {
+test("[E-8.1][R-6.1] no console or page errors through a full editing session", async ({ page }) => {
   const errors = trackErrors(page);
   await openEditor(page);
-  await field(card(page, 2), "Rótulo").fill("Abertura");
-  await button(card(page, 2), "Mover slide 2 para baixo").click();
-  await button(card(page, 3), "Mover slide 3 para cima").click();
+  for (const k of [0, 1, 2, 3, 10]) await selectSlide(page, k);
+  await selectSlide(page, 2);
+  await typeAtEnd(page, page.locator("#edSlideTitle"), " *novo*");
+  await paste(point(page, 0), { "text/plain": "colado", "text/html": "<i>colado</i>" });
   await page.locator("#btnAddSlide").click();
+  await page.keyboard.type("Slide novo");
+  await selectSlide(page, 3);
+  await page.keyboard.press("ControlOrMeta+d");
+  await selectSlide(page, 4);
+  await page.locator("#edDelete").click();
+  await toastUndo(page).click();
+  const t6 = await thumb(page, 6).boundingBox();
+  const s4 = await center(thumb(page, 4));
+  await mouseDragThumb(page, 4, { x: s4.x, y: t6.y + t6.height / 2 + 6 });
+  await selectSlide(page, 1);
+  await page.locator("#edLayout").click();
+  await menuItem(page, "layout-reading").click();
+  await selectSlide(page, 2);
+  await page.locator("#edAddNote").click();
+  await page.keyboard.type("Nota");
+  await openDesign(page);
+  await page.locator("#accentGroup").getByText("Coral", { exact: true }).click();
+  await page.locator("#fontGroup").getByText("Charter (serifada)", { exact: true }).click();
+  await page.locator("#btnDesignClose").click();
+  await page.keyboard.press(UNDO);
+  await page.keyboard.press(REDO);
   await present(page);
-  await toSlide(page, 1);
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("ArrowRight");
   errors.assertNone();
 });
 
 // ---------------------------------------------------------------------------
-// 14.10 Minutes accept a decimal comma whatever the browser's locale
+// Narrow screens
 // ---------------------------------------------------------------------------
 
-for (const locale of ["pt-BR", "en-US", "de-DE"]) {
-  test.describe(`minutes typed with a comma (${locale})`, () => {
-    test.use({ locale });
+test.describe("phone width", () => {
+  test.use({ viewport: { width: 393, height: 851 } });
 
-    test(`[14.10][N-9.2] typing 2,5 gives the label line "… · 2,5 min" and stores minutes 2.5 (${locale})`, async ({ page }) => {
-      await openEditor(page, { sermon: richSermon() });
-      const c1 = card(page, 1);
-      const minutes = field(c1, "Minutos previstos");
-      await expect(minutes).toHaveAttribute("type", "text");
-      await expect(minutes).toHaveAttribute("inputmode", "decimal");
-      await expect(minutes).toHaveAttribute("autocomplete", "off");
-      await minutes.fill("");
-      expect("minutes" in (await slideOf(page, 1))).toBe(false);
-      await minutes.pressSequentially("2,5");
-      await expect(minutes).toHaveValue("2,5");
-      expect((await slideOf(page, 1)).minutes).toBe(2.5);
-
-      await present(page);
-      await page.keyboard.press("ArrowRight");
-      await expect(page.locator("#stage .rotulo")).toHaveText("Parte um · 2,5 min");
-      await expect(page.locator("#slideTimerBox")).not.toHaveCSS("visibility", "hidden");
+  test("[E-1.2][N-15.6] the strip: horizontal thumbnails above the canvas, scrolling inside itself; full-width canvas; notes collapsed; add and edit work", { tag: ["@mobile"] }, async ({ page }) => {
+    await openEditor(page, { sermon: numberedSermon(10) });
+    await expect(page.locator("#edThumbs")).toHaveAttribute("aria-orientation", "horizontal");
+    const strip = await page.locator("#edRail").boundingBox();
+    const cv = await canvas(page).boundingBox();
+    expect(strip.y + strip.height, "the strip is above the canvas").toBeLessThanOrEqual(cv.y + 1);
+    const xs = await thumbs(page).evaluateAll((els) => els.map((e) => e.getBoundingClientRect().x));
+    for (let k = 1; k < xs.length; k++) expect(xs[k], `thumb ${k} is right of thumb ${k - 1}`).toBeGreaterThan(xs[k - 1]);
+    expect(await page.locator("#edRail").evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(true);
+    const fits = await page.locator("#view-editor").evaluate((v) => ({ view: v.scrollWidth <= v.clientWidth, doc: document.documentElement.scrollWidth <= document.documentElement.clientWidth }));
+    expect(fits).toEqual({ view: true, doc: true });
+    const width = await page.evaluate(() => document.documentElement.clientWidth);
+    expect(cv.width).toBeGreaterThanOrEqual(width - 2 * 16 - 2);
+    expect(cv.width).toBeLessThanOrEqual(width);
+    await expect(page.locator("#edNotesToggle")).toHaveAttribute("aria-expanded", "false");
+    await expect(page.locator("#edNotesBody")).toBeHidden();
+    await page.locator("#edNotesToggle").click();
+    await expect(page.locator("#edNotesBody")).toBeVisible();
+    const hide = await page.locator("#view-editor a.voltar span.ed-narrow-hide").evaluate((el) => {
+      const r = el.getBoundingClientRect();
+      return !el.checkVisibility() || r.width <= 1 || r.height <= 1;
     });
+    expect(hide, "only ← is visible in the back link").toBe(true);
+    expect(await textContent(page.locator("#view-editor a.voltar"))).toBe("← Voltar à apresentação");
+    const viewWidth = await thumb(page, 1).locator(".ed-thumb-view").evaluate((el) => el.getBoundingClientRect().width);
+    expect(Math.abs(viewWidth - 112), `thumbnail render ${viewWidth}px wide`).toBeLessThanOrEqual(1);
+
+    await selectSlide(page, 2);
+    await page.locator("#btnAddSlide").click();
+    await expect(page.locator("#edSlideTitle")).toBeFocused();
+    await page.keyboard.type("No celular");
+    await expect.poll(async () => (await storedSlide(page, 3)).title).toBe("No celular");
+    expect(parseFloat(await page.locator("#edSlideTitle").evaluate((el) => getComputedStyle(el).fontSize))).toBeGreaterThanOrEqual(16);
+  });
+});
+
+for (const theme of ["light", "dark"]) {
+  test(`[E-1.2][N-15.6] phone, ${theme}: every visible button and non-radio input in the editor is at least 44 px tall (Design open too)`, { tag: ["@mobile-only"] }, async ({ page }) => {
+    await page.emulateMedia({ colorScheme: theme });
+    await openEditor(page, { sermon: richSermon() });
+    await selectSlide(page, 1);
+    await page.locator("#edNotesToggle").click();
+    const check = async (where) => {
+      const hs = await page.locator("#view-editor :is(button, input:not([type=radio]))").evaluateAll(heights);
+      expect(hs.length, where).toBeGreaterThan(5);
+      expect(hs.filter((h) => h.height < 44), where).toEqual([]);
+    };
+    await check("editor");
+    await expect(page.locator("#view-editor button.ed-insert").first()).toBeHidden();
+    await expect(thumb(page, 1).locator("button.ed-thumb-menu")).toBeVisible();
+    await openDesign(page);
+    await check("Design open");
   });
 }
 
-test("[14.10][N-9.2] a decimal point still works, and a nonsense value removes the minutes", async ({ page }) => {
-  await openEditor(page, { sermon: richSermon() });
-  const minutes = field(card(page, 1), "Minutos previstos");
-  await minutes.fill("1.5");
-  expect((await slideOf(page, 1)).minutes).toBe(1.5);
-  await minutes.fill("abc");
-  expect("minutes" in (await slideOf(page, 1))).toBe(false);
-  await minutes.fill("1,333");
-  expect((await slideOf(page, 1)).minutes).toBe(1.33);
-});
+// ---------------------------------------------------------------------------
+// Themes with a custom accent
+// ---------------------------------------------------------------------------
+
+for (const [theme, shown] of [["light", "#000000"], ["dark", "#808080"]]) {
+  test.describe(`${theme} theme with a black sermon accent`, () => {
+    test.use({ colorScheme: theme });
+
+    test(`[E-2.3][A-2][N-14.4] ${theme}: --accent is ${shown}; the canvas, a thumbnail and the focus ring use it; all editor text meets the contrast rule`, async ({ page }) => {
+      const s = richSermon();
+      s.appearance = { accent: "#000000" };
+      await openEditor(page, { sermon: s });
+      expect(await cssVar(page, "--accent")).toBe(shown);
+      await selectSlide(page, 1);
+      await expect(page.locator("#edCanvas .rotulo")).toHaveCSS("color", toRgbString(shown));
+      await expect(thumb(page, 1).locator(".ed-thumb-view .rotulo")).toHaveCSS("color", toRgbString(shown));
+      await page.locator("#edSlideTitle").focus();
+      await expect(page.locator("#edSlideTitle")).toHaveCSS("outline-color", toRgbString(shown));
+      await page.keyboard.press("Escape");
+
+      const check = async (where) => {
+        const infos = await page.locator("#view-editor :is(p, h2, h3, a, li, button, span, div.titulo, div.rotulo, div.texto, legend, label)").evaluateAll(colorInfo);
+        let n = 0;
+        for (const info of infos) {
+          if (info.disabled || info.label.includes("ed-thumb-view")) continue;
+          const large = info.fontSize >= 24 || (info.fontWeight >= 700 && info.fontSize >= 18.66);
+          expect(contrast(info.color, info.background), `${where}: ${info.label} "${info.text}" ${info.color} on ${info.background}`).toBeGreaterThanOrEqual(large ? 3 : 4.5);
+          n += 1;
+        }
+        expect(n, where).toBeGreaterThan(10);
+      };
+      await check("editor");
+      await openDesign(page);
+      await check("Design open");
+      void EXPECTED;
+      void writeStorage;
+    });
+  });
+}

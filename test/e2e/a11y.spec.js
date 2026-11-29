@@ -9,8 +9,7 @@ const VIEWS = [
   ["#/editar", "editor", "editorHeading"],
   ["#/novo", "new", "newHeading"],
   ["#/biblioteca", "library", "libraryHeading"],
-  ["#/aparencia", "appearance", "appearanceHeading"],
-];
+]; // PLAN-editor 4.3: #/aparencia is gone
 const LIBRARY = {
   version: 1,
   entries: [
@@ -37,7 +36,7 @@ test("[N-14.1] every visible input, select, textarea and button in each view has
 test("[N-14.1] the presenter's own new controls are named too: the cover links and the paste area", async ({ page }) => {
   await openApp(page);
   const links = await page.locator("#coverNav a").evaluateAll((els) => els.map((e) => e.textContent.trim()));
-  expect(links).toHaveLength(5);
+  expect(links).toHaveLength(4);
   expect(links.every(Boolean)).toBe(true);
   await toSlide(page, 3);
   await page.locator("#btnEdit").click();
@@ -56,21 +55,23 @@ test("[N-14.1] groups of options are fieldsets with legends, and every view has 
       .evaluateAll((sets) => sets.filter((f) => !f.querySelector(":scope > legend")).map((f) => f.id || f.className));
     expect(missing, `${hash}: fieldsets without a legend`).toEqual([]);
   }
-  await go(page, "#/aparencia");
+  // PLAN-editor 5.5: the groups live in the editor's Design popover.
+  await go(page, "#/editar");
+  await page.locator("#btnDesign").click();
+  await expect(page.locator("#edDesign")).toBeVisible();
   for (const id of ["themeGroup", "accentGroup", "fontGroup"]) {
-    await expect(page.locator(`#${id}`)).toHaveJSProperty("tagName", "FIELDSET");
+    await expect(page.locator(`#edDesign #${id}`)).toHaveJSProperty("tagName", "FIELDSET");
     await expect(page.locator(`#${id} > legend`)).toHaveCount(1);
   }
-  await go(page, "#/editar");
-  await expect(page.locator("#edSermon > legend")).toHaveText("Sermão");
+  await expect(page.locator("#edSermon")).toHaveCount(0);
 });
 
 test("[N-14.3] live regions: status and polite regions, and alerts for errors", async ({ page }) => {
   await openApp(page);
   const polite = {
-    "#promptMinutesHint": "prompt", "#jsonResult": "prompt", "#libraryImportResult": "library", "#editorLive": "editor", "#accentNote": "appearance",
+    "#promptMinutesHint": "prompt", "#jsonResult": "prompt", "#libraryImportResult": "library", "#editorLive": "editor", "#accentNote": "editor",
   };
-  const status = { "#promptCopyStatus": "prompt", "#editorStatus": "editor", "#libraryStatus": "library" };
+  const status = { "#promptCopyStatus": "prompt", "#editorStatus": "editor", "#libraryStatus": "library", "#edToast": "editor" };
   const alerts = { "#newTitleError": "new", "#storageUnavailable": "library", "#editorStorageUnavailable": "editor" };
   const attr = (sel, name) => page.locator(sel).getAttribute(name);
 
@@ -111,21 +112,27 @@ test("[N-14.2][N-14.3] on entering a view the h1 gets focus; Tab reaches the fir
   }
 });
 
-test("[N-14.2] every control of the editor can be reached with the keyboard in DOM order, and none removes the focus ring", async ({ page }) => {
+test("[N-14.2][E-8.1] the editor's keyboard path: from the heading, Tab reaches the top bar, the selected thumbnail, Novo slide, then the canvas, all with a focus ring", async ({ page }) => {
   await openApp(page, { hash: "#/editar" });
   await expect(page.locator("#editorHeading")).toBeFocused();
-  const seen = new Set();
-  for (let k = 0; k < 40; k++) {
+  const seen = [];
+  for (let k = 0; k < 30; k++) {
     await page.keyboard.press("Tab");
     const info = await page.evaluate(() => {
       const el = document.activeElement;
       const cs = getComputedStyle(el);
-      return { id: el.id, label: el.getAttribute("aria-label") || el.textContent.trim().slice(0, 20), outline: cs.outlineStyle, w: parseFloat(cs.outlineWidth) };
+      const key = el.id || (el.classList.contains("ed-thumb") ? `thumb:${el.dataset.index}` : el.getAttribute("aria-label") || el.tagName);
+      return { key, inView: !!el.closest("#view-editor"), outline: cs.outlineStyle };
     });
-    expect(info.outline, `focus ring on ${info.id || info.label}`).not.toBe("none");
-    seen.add(info.id || info.label);
+    if (!info.inView || seen.includes(info.key)) break;
+    expect(info.outline, `focus ring on ${info.key}`).not.toBe("none");
+    seen.push(info.key);
   }
-  expect(seen.size).toBeGreaterThan(20);
+  // #btnUndo and #btnRedo are disabled at first, so Tab skips them (PLAN-editor 5.5).
+  expect(seen.slice(0, 7)).toEqual(["edTitle", "btnDesign", "btnEditorPresent", "btnEditorSave", "btnEditorExport", "thumb:0", "btnAddSlide"]);
+  for (const id of ["edPassage", "edCoverTitle"]) expect(seen, `${id} is reached`).toContain(id);
+  expect(seen.indexOf("edPassage")).toBeGreaterThan(seen.indexOf("btnAddSlide"));
+  expect(new Set(seen).size).toBeGreaterThanOrEqual(10);
 });
 
 test.describe("light theme contrast", () => {
@@ -166,6 +173,13 @@ test.describe("light theme contrast", () => {
       const n = await check(page, `#view-${view} :is(p, label, legend, h1, h2, h3, a, li, button, span.lib-meta, .hint)`, hash);
       expect(n, `${hash} has text`).toBeGreaterThan(3);
     }
+    // PLAN-editor 5.5: the editor's canvas and thumbnails are included above; then a pass with #edDesign open.
+    await go(page, "#/editar");
+    await page.locator('#edThumbs > li.ed-thumb[data-index="2"]').click();
+    expect(await check(page, "#edCanvas :is(.rotulo, .titulo, li), #edThumbs .ed-thumb-caption span, #edSlideBar :is(span, button), #edNotesBody :is(h3, p, li)", "editor canvas")).toBeGreaterThan(5);
+    await page.locator("#btnDesign").click();
+    await expect(page.locator("#edDesign")).toBeVisible();
+    expect(await check(page, "#edDesign :is(h2, p, label, legend, button, span)", "Design popover")).toBeGreaterThan(5);
   });
 
   test("[N-14.4] the import result and the status messages are readable in the light theme", async ({ page }) => {
@@ -241,8 +255,8 @@ test("[14.9][N-14.2] with the panel closed, repeated Tab from the top bar never 
 const LIVE_REGIONS = [
   ["prompt", ["#promptMinutesHint", "#promptCopyStatus", "#jsonResult"]],
   ["library", ["#libraryImportResult", "#libraryStatus"]],
-  ["editor", ["#editorStatus", "#editorLive"]],
-  ["appearance", ["#accentNote"]],
+  ["editor", ["#editorStatus", "#editorLive", "#edToast"]],
+  ["editor-design", ["#accentNote"]], // PLAN-editor 4.4: checked with #edDesign open
 ];
 
 test.describe("live regions are rendered (dark: the accent note is empty)", () => {
@@ -251,8 +265,12 @@ test.describe("live regions are rendered (dark: the accent note is empty)", () =
   test("[14.12][N-14.3] every listed region is rendered in its shown view, and an empty one takes no space", async ({ page }) => {
     await openApp(page);
     for (const [view, selectors] of LIVE_REGIONS) {
-      await go(page, `#/${{ prompt: "prompt", library: "biblioteca", editor: "editar", appearance: "aparencia" }[view]}`);
-      await expect(page.locator("body")).toHaveAttribute("data-view", view);
+      await go(page, `#/${{ prompt: "prompt", library: "biblioteca", editor: "editar", "editor-design": "editar" }[view]}`);
+      await expect(page.locator("body")).toHaveAttribute("data-view", view === "editor-design" ? "editor" : view);
+      if (view === "editor-design") {
+        await page.locator("#btnDesign").click();
+        await expect(page.locator("#edDesign")).toBeVisible();
+      }
       for (const selector of selectors) {
         const info = await page.locator(selector).evaluate((el) => {
           const cs = getComputedStyle(el);

@@ -3,7 +3,8 @@
 const assert = require("node:assert/strict");
 
 const ORDER = {
-  root: ["schemaVersion", "id", "title", "passage", "reading", "slides"],
+  root: ["schemaVersion", "id", "title", "passage", "reading", "appearance", "slides"],
+  appearance: ["accent", "font"],
   reading: ["reference", "version", "verses"],
   verse: ["n", "text"],
   cover: ["type", "details"],
@@ -23,6 +24,10 @@ function assertCanonicalSermon(s, where = "sermon") {
   assertKeyOrder(s, ORDER.root, where);
   assert.equal(s.schemaVersion, 1);
   assertKeyOrder(s.reading, ORDER.reading, `${where}.reading`);
+  if ("appearance" in s) {
+    assertKeyOrder(s.appearance, ORDER.appearance, `${where}.appearance`);
+    assert.ok(Object.keys(s.appearance).length > 0, `${where}.appearance only when non-empty`);
+  }
   s.reading.verses.forEach((v, k) => assertKeyOrder(v, ORDER.verse, `${where}.reading.verses[${k}]`));
   assert.ok(s.slides.length >= 1, "at least the cover");
   assert.equal(s.slides[0].type, "cover", "slides[0] is the cover");

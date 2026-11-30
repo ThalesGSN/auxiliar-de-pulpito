@@ -1,6 +1,7 @@
-// Timer options (timer-spec.md, changed by timer-spec-v2.md): the dedicated "Cronômetro" dialog in the editor
-// (#btnTimers / #edTimers), its persistence in the sermon (working copy and .srm file), its live effect on the
-// presenter, the presenter-bar preview on the cover, and the slide counter option in Design.
+// Timer options (timer-spec.md, changed by timer-spec-v2.md and timer-spec-v3.md): the dedicated "Cronômetro" dialog in
+// the editor (#btnTimers / #edTimers) with its per-timer warn / late colour toggles, its persistence in the sermon
+// (working copy and .srm file), its live effect on the presenter (count-up colours included), the presenter-bar preview
+// on the cover and in the dialogs, and the slide counter option in Design.
 const { test, expect } = require("@playwright/test");
 const fs = require("node:fs");
 const { openApp, go, workingCopy, readKey, trackErrors, KEYS } = require("./helpers/app");
@@ -9,10 +10,24 @@ const { sermon, cover, item } = require("./helpers/sermons");
 const { openEditor, openDesign, design, selectSlide, canvas, thumb } = require("./helpers/editor");
 const { contrast } = require("./helpers/style");
 
-const DEFAULTS = { enabled: true, showTotal: true, showItem: true, totalMode: "up", itemMode: "down", warnPercent: 20, colorMode: "abrupt" };
-const TIMER_KEYS = ["enabled", "showTotal", "showItem", "totalMode", "itemMode", "warnPercent", "colorMode"];
+// A control that does not exist yet should fail fast, not after the whole test timeout.
+test.use({ actionTimeout: 10_000 });
+
+const DEFAULTS = {
+  enabled: true, showTotal: true, showItem: true, totalMode: "up", itemMode: "down",
+  totalWarn: true, totalLate: true, itemWarn: true, itemLate: true, warnPercent: 20, colorMode: "abrupt",
+};
+const TIMER_KEYS = ["enabled", "showTotal", "showItem", "totalMode", "itemMode", "totalWarn", "totalLate", "itemWarn", "itemLate", "warnPercent", "colorMode"];
+/** The colour toggles: key, checkbox id, PT and EN accessible names. */
+const TOGGLES = [
+  { key: "totalWarn", id: "timerTotalWarn", pt: "Cor de aviso no cronômetro geral", en: "Warn colour on the general timer" },
+  { key: "totalLate", id: "timerTotalLate", pt: "Cor de atraso no cronômetro geral", en: "Late colour on the general timer" },
+  { key: "itemWarn", id: "timerItemWarn", pt: "Cor de aviso no cronômetro do item", en: "Warn colour on the item timer" },
+  { key: "itemLate", id: "timerItemLate", pt: "Cor de atraso no cronômetro do item", en: "Late colour on the item timer" },
+];
 const LABELS = {
   pt: {
+    lang: "pt",
     button: "Cronômetro",
     heading: "Cronômetro",
     close: "Fechar",
@@ -24,15 +39,19 @@ const LABELS = {
     totalMode: "Modo do cronômetro geral",
     itemMode: "Modo do cronômetro do item",
     modeOptions: ["Progressivo", "Regressivo"],
-    warnPercent: "Amarelo nos últimos (%)",
-    gradual: "Transição gradual para o amarelo",
-    warnNote: "No modo gradual, o limite de amarelo não se aplica.",
+    colorsLegend: "Cores",
+    colorRows: ["Cronômetro geral", "Cronômetro do item"],
+    colorCols: ["Aviso (amarelo)", "Atraso (vermelho)"],
+    warnPercent: "Aviso nos últimos (%)",
+    gradual: "Transição gradual para a cor de aviso",
+    warnNote: "No modo gradual, o limite do aviso não se aplica.",
     offNote: "Os cronômetros não aparecem na apresentação.",
-    colorNote: "As cores só valem para cronômetros regressivos.",
+    colorNote: "Nenhum cronômetro visível usa a cor de aviso.",
     counter: "Mostrar o contador de slides",
     preview: "Prévia da barra da apresentação",
   },
   en: {
+    lang: "en",
     button: "Timer",
     heading: "Timer",
     close: "Close",
@@ -44,11 +63,14 @@ const LABELS = {
     totalMode: "General timer mode",
     itemMode: "Item timer mode",
     modeOptions: ["Count up", "Countdown"],
-    warnPercent: "Yellow in the last (%)",
-    gradual: "Gradual fade to yellow",
-    warnNote: "In gradual mode the yellow threshold does not apply.",
+    colorsLegend: "Colours",
+    colorRows: ["General timer", "Item timer"],
+    colorCols: ["Warn (yellow)", "Late (red)"],
+    warnPercent: "Warn in the last (%)",
+    gradual: "Gradual fade to the warn colour",
+    warnNote: "In gradual mode the warn threshold does not apply.",
     offNote: "Timers do not appear in the presentation.",
-    colorNote: "Colours only apply to countdown timers.",
+    colorNote: "No visible timer uses the warn colour.",
     counter: "Show the slide counter",
     preview: "Presentation bar preview",
   },
@@ -66,6 +88,12 @@ const gradual = (page) => page.locator("#timerGradual");
 const warnNote = (page) => page.locator("#timerWarnNote");
 const offNote = (page) => page.locator("#timersOffNote");
 const colorNote = (page) => page.locator("#timerColorNote");
+const colorsGroup = (page) => page.locator("#timerColorsGroup");
+const totalWarn = (page) => page.locator("#timerTotalWarn");
+const totalLate = (page) => page.locator("#timerTotalLate");
+const itemWarn = (page) => page.locator("#timerItemWarn");
+const itemLate = (page) => page.locator("#timerItemLate");
+const toggle = (page, key) => page.locator(`#${TOGGLES.find((t) => t.key === key).id}`);
 const resetBtn = (page) => page.locator("#btnTimersReset");
 const closeBtn = (page) => page.locator("#btnTimersClose");
 const showCounter = (page) => page.locator("#showCounter");
@@ -77,7 +105,10 @@ const itemText = (page) => page.locator("#slideTimer");
 const count = (page) => page.locator("#count");
 
 /** Every control in the dialog except the master switch. */
-const dependents = (page) => [showTotal(page), showItem(page), totalMode(page), itemMode(page), warnPercent(page), gradual(page)];
+const dependents = (page) => [
+  showTotal(page), showItem(page), totalMode(page), itemMode(page),
+  totalWarn(page), totalLate(page), itemWarn(page), itemLate(page), warnPercent(page), gradual(page),
+];
 
 /** Two one-minute items: the total estimate is 2 minutes. */
 function timed(timers, id = "cronometro-e2e") {
@@ -159,6 +190,14 @@ async function expectDialogLabels(page, L) {
   await expect(d.getByLabel(L.gradual, { exact: true })).toHaveAttribute("id", "timerGradual");
   await expect(totalMode(page).locator("option")).toHaveText(L.modeOptions);
   await expect(itemMode(page).locator("option")).toHaveText(L.modeOptions);
+  await expect(d.locator("#timerColorsGroup > legend")).toHaveText(L.colorsLegend);
+  for (const text of [...L.colorRows, ...L.colorCols]) await expect(colorsGroup(page), `the colour grid shows "${text}"`).toContainText(text);
+  for (const t of TOGGLES) {
+    const name = t[L.lang];
+    await expect(page.locator(`#${t.id}`)).toHaveAttribute("aria-label", name);
+    await expect(d.getByRole("checkbox", { name, exact: true }), `the checkbox named "${name}"`).toHaveAttribute("id", t.id);
+    await expect(d.getByLabel(name, { exact: true })).toHaveAttribute("id", t.id);
+  }
 }
 
 async function expectControls(page, timers) {
@@ -170,6 +209,7 @@ async function expectControls(page, timers) {
   await expect(itemMode(page)).toHaveValue(timers.itemMode);
   await expect(warnPercent(page)).toHaveValue(String(timers.warnPercent));
   await checked(gradual(page), timers.colorMode === "gradual");
+  for (const t of TOGGLES) await checked(page.locator(`#${t.id}`), timers[t.key]);
 }
 
 // ---------------------------------------------------------------------------
@@ -207,7 +247,7 @@ test("[v2-dialog] #btnTimers sits right after the Design button in .ed-timers-wr
   await expect(btn).toHaveAttribute("aria-expanded", "true");
   await expect(closeBtn(page)).toBeVisible();
   const order = await page.evaluate(() =>
-    ["timersEnabled", "timerShowGroup", "timerTotalMode", "timerItemMode", "timerWarnPercent", "timerGradual"].map((id) => {
+    ["timersEnabled", "timerShowGroup", "timerTotalMode", "timerItemMode", "timerColorsGroup", "timerWarnPercent", "timerGradual"].map((id) => {
       const el = document.getElementById(id);
       return el ? [...document.querySelectorAll("#edTimers *")].indexOf(el) : -1;
     }),
@@ -226,6 +266,8 @@ test("[v2-dialog] #btnTimers sits right after the Design button in .ed-timers-wr
   await expect(warnPercent(page)).toHaveAttribute("max", "50");
   await expect(warnPercent(page)).toHaveAttribute("step", "1");
   await expect(gradual(page)).toHaveAttribute("type", "checkbox");
+  await expect(colorsGroup(page)).toHaveJSProperty("tagName", "FIELDSET");
+  for (const t of TOGGLES) await expect(colorsGroup(page).locator(`#${t.id}`)).toHaveAttribute("type", "checkbox");
   for (const note of [warnNote(page), offNote(page), colorNote(page)]) await expect(note).toBeAttached();
 
   await expectControls(page, DEFAULTS);
@@ -295,7 +337,8 @@ test("[v2-dialog] in English the dialog has the exact English labels and notes",
   await gradual(page).check();
   await expect(warnNote(page)).toHaveText(LABELS.en.warnNote);
   await gradual(page).uncheck();
-  await itemMode(page).selectOption("up");
+  await itemWarn(page).uncheck();
+  await totalWarn(page).uncheck();
   await expect(colorNote(page)).toHaveText(LABELS.en.colorNote);
   await enabled(page).uncheck();
   await expect(offNote(page)).toHaveText(LABELS.en.offNote);
@@ -311,7 +354,7 @@ test("[v2-dialog] switching the language translates the dialog in place", async 
   await expectDialogLabels(page, LABELS.en);
 });
 
-test("[v2-switch] the master switch disables every other control and shows the off note; values are kept when re-enabled", async ({ page }) => {
+test("[v2-switch][v3] the master switch disables every other control (the colour toggles too) and shows the off note; values are kept when re-enabled", async ({ page }) => {
   await openTimerDialog(page, { sermon: timed() });
   await totalMode(page).selectOption("down");
   await setWarnPercent(page, 35);
@@ -331,48 +374,50 @@ test("[v2-switch] the master switch disables every other control and shows the o
   await expect.poll(() => storedTimers(page)).toEqual(before);
   await expect.poll(() => isSilent(offNote(page))).toBe(true);
   await expectControls(page, before);
-  for (const c of [showTotal(page), showItem(page), totalMode(page), warnPercent(page), gradual(page)]) await expect(c).toBeEnabled();
+  for (const c of [showTotal(page), showItem(page), totalMode(page), totalWarn(page), totalLate(page), warnPercent(page), gradual(page)]) await expect(c).toBeEnabled();
   await expect(itemMode(page), "showItem is still off").toBeDisabled();
+  await expect(itemWarn(page), "showItem is still off").toBeDisabled();
+  await expect(itemLate(page), "showItem is still off").toBeDisabled();
 });
 
-test("[v2-show] the show checkboxes disable the matching mode select and are stored", async ({ page }) => {
+test("[v2-show][v3] a show checkbox off disables its mode select and its two colour checkboxes, which keep their values", async ({ page }) => {
   await openTimerDialog(page, { sermon: timed() });
+  await totalLate(page).uncheck();
+  await itemWarn(page).uncheck();
+  const start = { ...DEFAULTS, totalLate: false, itemWarn: false };
+  await expect.poll(() => storedTimers(page)).toEqual(start);
+
   await showTotal(page).uncheck();
-  await expect(totalMode(page)).toBeDisabled();
-  await expect(itemMode(page)).toBeEnabled();
-  await expect.poll(() => storedTimers(page)).toEqual({ ...DEFAULTS, showTotal: false });
+  for (const c of [totalMode(page), totalWarn(page), totalLate(page)]) await expect(c).toBeDisabled();
+  for (const c of [itemMode(page), itemWarn(page), itemLate(page)]) await expect(c).toBeEnabled();
+  await expect.poll(() => storedTimers(page)).toEqual({ ...start, showTotal: false });
+  await expect(totalWarn(page), "keeps its value").toBeChecked();
+  await expect(totalLate(page), "keeps its value").not.toBeChecked();
 
   await showItem(page).uncheck();
-  await expect(itemMode(page)).toBeDisabled();
-  await expect.poll(() => storedTimers(page)).toEqual({ ...DEFAULTS, showTotal: false, showItem: false });
+  for (const c of [itemMode(page), itemWarn(page), itemLate(page)]) await expect(c).toBeDisabled();
+  await expect.poll(() => storedTimers(page)).toEqual({ ...start, showTotal: false, showItem: false });
+  await expect(itemWarn(page), "keeps its value").not.toBeChecked();
+  await expect(itemLate(page), "keeps its value").toBeChecked();
 
   await showTotal(page).check();
-  await expect(totalMode(page)).toBeEnabled();
-  await expect(itemMode(page)).toBeDisabled();
+  for (const c of [totalMode(page), totalWarn(page), totalLate(page)]) await expect(c).toBeEnabled();
+  for (const c of [itemMode(page), itemWarn(page), itemLate(page)]) await expect(c).toBeDisabled();
   await showItem(page).check();
-  await expect(itemMode(page)).toBeEnabled();
-  await expect.poll(() => hasTimersKey(page), "back to every default: no timers key").toBe(false);
+  for (const c of [itemMode(page), itemWarn(page), itemLate(page)]) await expect(c).toBeEnabled();
+  await expect.poll(() => storedTimers(page)).toEqual(start);
+  await expectControls(page, start);
 });
 
-test("[v2-modes] both modes count-up disables the threshold and gradual and shows the colour note", async ({ page }) => {
+test("[v3-rules] both modes count-up no longer disables the threshold or gradual: colours apply to count-up too", async ({ page }) => {
   await openTimerDialog(page, { sermon: timed() });
-  await expect(totalMode(page)).toHaveValue("up");
-  await expect(itemMode(page)).toHaveValue("down");
-  await expect(warnPercent(page)).toBeEnabled();
-  await expect(gradual(page)).toBeEnabled();
-  expect(await isSilent(colorNote(page))).toBe(true);
-
   await itemMode(page).selectOption("up");
   await expect.poll(() => storedTimers(page)).toEqual({ ...DEFAULTS, itemMode: "up" });
-  await expect(warnPercent(page)).toBeDisabled();
-  await expect(gradual(page)).toBeDisabled();
-  await expect(colorNote(page)).toBeVisible();
-  await expect(colorNote(page)).toHaveText(LABELS.pt.colorNote);
-
-  await totalMode(page).selectOption("down");
+  await expect(totalMode(page)).toHaveValue("up");
   await expect(warnPercent(page)).toBeEnabled();
   await expect(gradual(page)).toBeEnabled();
-  await expect.poll(() => isSilent(colorNote(page))).toBe(true);
+  for (const t of TOGGLES) await expect(page.locator(`#${t.id}`)).toBeEnabled();
+  expect(await isSilent(colorNote(page))).toBe(true);
 });
 
 test("[T-4] the gradual checkbox disables the percentage and shows the note; unchecking restores both", async ({ page }) => {
@@ -406,7 +451,7 @@ test("[T-4] an out-of-range percentage is never stored: clamped to 5..50 or igno
 
 test("[v2-dialog][T-1] every control is stored in the working copy's sermon.timers and survives a reload", async ({ page }) => {
   await openTimerDialog(page, { sermon: timed() });
-  // the colour controls first: once no visible timer counts down they are disabled
+  // the colour controls first (once gradual is on, the percentage is disabled)
   await setWarnPercent(page, 35);
   await gradual(page).check();
   await totalMode(page).selectOption("down");
@@ -532,32 +577,99 @@ test("[v2-show] showTotal off keeps only the item timer; showItem off keeps only
   await expect(box(page)).toBeHidden();
 });
 
-test("[T-3] by default both timers show; the general one counts up and the item one counts down (data-mode)", async ({ page }) => {
+test("[T-3][v3] by default both timers show; the general one counts up and the item one counts down (data-mode)", async ({ page }) => {
   await startPresentation(page, timed());
   await page.clock.runFor(300);
   await expect(total(page)).toBeVisible();
   await expect(box(page)).toBeVisible();
   await expect(total(page)).toHaveAttribute("data-mode", "up");
   await expect(box(page)).toHaveAttribute("data-mode", "down");
-  await page.clock.runFor(100_000);
+  await page.clock.runFor(29_700);
   await hold(page);
-  await expect(total(page)).toHaveText("01:40");
-  await expect(total(page)).not.toHaveClass(/\bwarn\b|\bover\b/);
+  await expect(total(page)).toHaveText("00:30");
+  await expect(total(page), "30 s of a 2-minute estimate: no colour yet").not.toHaveClass(/\bwarn\b|\bover\b/);
 });
 
-test("[v2-item-up] item count-up shows the elapsed time and never turns yellow, red or gradual", async ({ page }) => {
-  await startPresentation(page, timed({ ...DEFAULTS, itemMode: "up", warnPercent: 50, colorMode: "gradual" }));
-  await page.clock.runFor(300);
+test("[v3-up] the general count-up takes its colours from the estimate: warn from 80%, late past it, no + in the text", async ({ page }) => {
+  // two one-minute items: the estimate is 2 minutes, so warn from 96 s and late after 120 s
+  await startPresentation(page, timed());
+  await page.clock.runFor(95_000);
+  await hold(page);
+  await expect(total(page)).toHaveAttribute("data-mode", "up");
+  await expect(total(page)).toHaveText("01:35");
+  await expect(total(page)).not.toHaveClass(/\bwarn\b|\bover\b/);
+  await release(page);
+
+  await page.clock.runFor(1_000);
+  await hold(page);
+  await expect(total(page)).toHaveText("01:36");
+  await expect(total(page)).toHaveClass(/\bwarn\b/);
+  await expect(total(page)).not.toHaveClass(/\bover\b/);
+  await release(page);
+
+  await page.clock.runFor(25_000);
+  await hold(page);
+  await expect(total(page)).toHaveText("02:01");
+  await expect(total(page)).toHaveClass(/\bover\b/);
+  await expect(total(page)).not.toHaveClass(/\bwarn\b/);
+  await expect(total(page)).toHaveAttribute("data-mode", "up");
+});
+
+test("[v3-up] item count-up on a 1-minute slide: warn at 48 s, late past 60 s with the plain elapsed text 01:01", async ({ page }) => {
+  await startPresentation(page, timed({ ...DEFAULTS, itemMode: "up" }));
+  await page.clock.runFor(47_000);
+  await hold(page);
   await expect(box(page)).toHaveAttribute("data-mode", "up");
-  for (const [advance, text] of [[29_700, "00:30"], [18_000, "00:48"], [13_000, "01:01"], [60_000, "02:01"]]) {
-    await page.clock.runFor(advance);
-    await hold(page);
-    await expect(itemText(page)).toHaveText(text);
-    await expect(box(page)).not.toHaveClass(/\bwarn\b|\bover\b|\bgradual\b/);
-    const mix = await warnMix(box(page));
-    expect(mix === "" || parseFloat(mix) === 0, `no --warn-mix at ${text} (got "${mix}")`).toBe(true);
-    await release(page);
-  }
+  await expect(itemText(page)).toHaveText("00:47");
+  await expect(box(page)).not.toHaveClass(/\bwarn\b|\bover\b|\bgradual\b/);
+  await release(page);
+
+  await page.clock.runFor(1_000);
+  await hold(page);
+  await expect(itemText(page)).toHaveText("00:48");
+  await expect(box(page)).toHaveClass(/\bwarn\b/);
+  await expect(box(page)).not.toHaveClass(/\bover\b/);
+  await release(page);
+
+  await page.clock.runFor(13_000);
+  await hold(page);
+  await expect(itemText(page)).toHaveText("01:01");
+  await expect(box(page)).toHaveClass(/\bover\b/);
+  await expect(box(page)).not.toHaveClass(/\bwarn\b/);
+  await expect(box(page)).toHaveAttribute("data-mode", "up");
+});
+
+test("[v3-up] item count-up, gradual: class gradual and --warn-mix follow elapsed / plan; no warn class; late past the plan", async ({ page }) => {
+  await startPresentation(page, timed({ ...DEFAULTS, itemMode: "up", colorMode: "gradual" }));
+  await page.clock.runFor(300);
+  await expect(box(page)).toHaveClass(/\bgradual\b/);
+  await page.clock.runFor(29_700); // 30 s of 60
+  await hold(page);
+  await expect(itemText(page)).toHaveText("00:30");
+  expect(parseFloat(await warnMix(box(page)))).toBeCloseTo(0.5, 2);
+  await expect(box(page)).not.toHaveClass(/\bwarn\b/);
+  await release(page);
+
+  await page.clock.runFor(18_000); // 48 s: 0.8
+  await hold(page);
+  expect(parseFloat(await warnMix(box(page)))).toBeCloseTo(0.8, 2);
+  await release(page);
+
+  await page.clock.runFor(13_000); // 61 s: late
+  await hold(page);
+  await expect(itemText(page)).toHaveText("01:01");
+  await expect(box(page)).toHaveClass(/\bover\b/);
+});
+
+test("[v3-up] the general count-up, gradual: --warn-mix follows elapsed / estimate", async ({ page }) => {
+  await startPresentation(page, timed({ ...DEFAULTS, colorMode: "gradual" }));
+  await page.clock.runFor(300);
+  await expect(total(page)).toHaveClass(/\bgradual\b/);
+  await page.clock.runFor(59_700); // 60 s of 120
+  await hold(page);
+  await expect(total(page)).toHaveText("01:00");
+  expect(parseFloat(await warnMix(total(page)))).toBeCloseTo(0.5, 2);
+  await expect(total(page)).not.toHaveClass(/\bwarn\b/);
 });
 
 test("[v2-item-up] item count-up shows on a slide without minutes", async ({ page }) => {
@@ -726,6 +838,11 @@ test("[T-1] Salvar arquivo with the default timers writes no timers key", async 
 });
 
 const file = (name, text) => ({ name, mimeType: "application/json", buffer: Buffer.from(text) });
+/** The main fixture's timers (test/fixtures/timer-options.json): eleven keys, some colour toggles off. */
+const FIXTURE_TIMERS = {
+  enabled: true, showTotal: false, showItem: true, totalMode: "down", itemMode: "up",
+  totalWarn: false, totalLate: true, itemWarn: true, itemLate: false, warnPercent: 30, colorMode: "gradual",
+};
 
 test("[v2-dialog][T-1] opening a file with timers shows them; opening an old file without timers shows the default controls", async ({ page }) => {
   page.on("dialog", (d) => d.accept());
@@ -738,7 +855,9 @@ test("[v2-dialog][T-1] opening a file with timers shows them; opening an old fil
   expect(await storedAppearance(page)).toEqual({ accent: "#5cc08a", hideCounter: true });
   await go(page, "#/editar");
   await openTimers(page);
-  await expectControls(page, { enabled: true, showTotal: false, showItem: true, totalMode: "down", itemMode: "up", warnPercent: 30, colorMode: "gradual" });
+  await expectControls(page, FIXTURE_TIMERS);
+  await expect(totalWarn(page), "the general timer is hidden").toBeDisabled();
+  await expect(itemLate(page)).not.toBeChecked();
   await expect(totalMode(page)).toBeDisabled();
   await expect(warnPercent(page)).toBeDisabled();
 
@@ -762,8 +881,8 @@ test("[v2-dialog][T-1] opening a file with invalid timers loads it, warns, and s
   await expect(page.locator("#libraryImportResult")).toHaveAttribute("data-state", "success");
   await expect.poll(async () => (await workingCopy(page))?.sermon.id).toBe("cronometro-invalido");
   expect(await hasTimersKey(page)).toBe(false);
-  // seven bad values plus the unknown keys "show" and "blink"
-  await expect(page.locator("#libraryImportResult ul.import-issues.warnings li")).toHaveCount(9);
+  // eleven bad values plus the unknown keys "show" and "blink"
+  await expect(page.locator("#libraryImportResult ul.import-issues.warnings li")).toHaveCount(13);
   await go(page, "#/editar");
   await openTimers(page);
   await expectControls(page, DEFAULTS);
@@ -1094,7 +1213,8 @@ for (const theme of ["light", "dark"]) {
       expect(b.height).toBeGreaterThan(0);
       const heading = dialog(page).locator("h2#edTimersHeading");
       const legend = page.locator("#timerShowGroup > legend");
-      for (const target of [heading, legend, enabled(page), showTotal(page), showItem(page), totalMode(page), itemMode(page), warnPercent(page), gradual(page)]) {
+      const colorsLegend = page.locator("#timerColorsGroup > legend");
+      for (const target of [heading, legend, colorsLegend, enabled(page), showTotal(page), showItem(page), totalMode(page), itemMode(page), warnPercent(page), gradual(page)]) {
         await target.scrollIntoViewIfNeeded();
         const info = await colours(target);
         expect(contrast(info.color, info.background), `${theme}: ${info.color} on ${info.background}`).toBeGreaterThanOrEqual(4.5);
@@ -1381,7 +1501,7 @@ test("[review2-t-key] enabled with both timers hidden, T still pauses and resume
   await expect(total(page)).not.toHaveClass(/\bpaused\b/);
 });
 
-test("[review2-colours] the colour controls follow the visible countdowns", async ({ page }) => {
+test("[v3-rules] the percentage and gradual follow the visible timers that use the warn colour", async ({ page }) => {
   const expectColours = async (on, why) => {
     if (on) {
       await expect(warnPercent(page), why).toBeEnabled();
@@ -1395,36 +1515,58 @@ test("[review2-colours] the colour controls follow the visible countdowns", asyn
     }
   };
   await openTimerDialog(page, { sermon: timed() });
-  await expectColours(true, "default: the item counts down and shows");
-  await showItem(page).uncheck();
-  await expectColours(false, "total up, item down but hidden");
-  await showItem(page).check();
-  await expectColours(true, "item down shown again");
-
-  await totalMode(page).selectOption("down");
-  await itemMode(page).selectOption("up");
-  await expectColours(true, "total down and shown");
+  await expectColours(true, "default: both timers shown with warn");
+  await itemWarn(page).uncheck();
+  await expectColours(true, "the general timer still uses warn");
+  await totalWarn(page).uncheck();
+  await expectColours(false, "no timer uses warn");
+  await totalLate(page).uncheck();
+  await itemLate(page).uncheck();
+  await expectColours(false, "the late toggles do not matter");
+  await totalLate(page).check();
+  await itemLate(page).check();
+  await totalWarn(page).check();
+  await expectColours(true, "the general timer uses warn again");
   await showTotal(page).uncheck();
-  await expectColours(false, "total down but hidden, item up");
+  await expectColours(false, "the general timer uses warn but is hidden; the item one is shown without warn");
+  await itemWarn(page).check();
+  await expectColours(true, "the item timer uses warn");
   await showItem(page).uncheck();
   await expectColours(false, "nothing shown");
-  await showTotal(page).check();
-  await expectColours(true, "total down shown again");
+  await showItem(page).check();
+  await itemMode(page).selectOption("up");
+  await expectColours(true, "an item count-up with warn counts too");
+  await expect.poll(() => storedTimers(page)).toEqual({ ...DEFAULTS, showTotal: false, itemMode: "up" });
 });
 
-test("[review2-colours] with the switch off only the off note is shown", async ({ page }) => {
+test("[v3-rules] gradual on disables the percentage and shows the gradual note, whatever the warn toggles", async ({ page }) => {
+  await openTimerDialog(page, { sermon: timed() });
+  await gradual(page).check();
+  await expect(warnPercent(page)).toBeDisabled();
+  await expect(warnNote(page)).toHaveText(LABELS.pt.warnNote);
+  await itemWarn(page).uncheck();
+  await expect(warnPercent(page)).toBeDisabled();
+  await expect(gradual(page)).toBeEnabled();
+});
+
+test("[v3-rules] with the switch off only the off note is shown, and every colour control is disabled", async ({ page }) => {
   await openTimerDialog(page, { sermon: timed() });
   await gradual(page).check();
   await expect(warnNote(page)).toBeVisible();
-  await itemMode(page).selectOption("up");
+  await itemWarn(page).uncheck();
+  await totalWarn(page).uncheck();
   await expect(colorNote(page)).toBeVisible();
   await enabled(page).uncheck();
   await expect(offNote(page)).toBeVisible();
+  await expect(offNote(page)).toHaveText(LABELS.pt.offNote);
   await expect.poll(() => isSilent(warnNote(page)), "the gradual note is hidden").toBe(true);
   await expect.poll(() => isSilent(colorNote(page)), "the colour note is hidden").toBe(true);
+  for (const c of dependents(page)) await expect(c).toBeDisabled();
+  await expectControls(page, { ...DEFAULTS, enabled: false, colorMode: "gradual", itemWarn: false, totalWarn: false });
   await enabled(page).check();
   await expect.poll(() => isSilent(offNote(page))).toBe(true);
   await expect(colorNote(page)).toBeVisible();
+  for (const t of TOGGLES) await expect(page.locator(`#${t.id}`)).toBeEnabled();
 });
 
 for (const [how, close] of [
@@ -1476,4 +1618,387 @@ test("[review2-restore] the cover thumbnail is scrolled into view while the dial
   await expect(thumb(page, 0)).toHaveAttribute("aria-selected", "true");
   await closeBtn(page).click();
   await expect(canvas(page)).toHaveAttribute("data-index", "30");
+});
+
+// ---------------------------------------------------------------------------
+// v3: the bar preview layout with the slide counter hidden (timer-spec-v3.md §1)
+// ---------------------------------------------------------------------------
+
+/** Right edge of a preview's content box, and the item and total boxes (null when hidden). */
+const previewGeometry = (root) =>
+  root.evaluate((el) => {
+    const cs = getComputedStyle(el);
+    const r = el.getBoundingClientRect();
+    const box = (name) => {
+      const c = el.querySelector(`[data-preview="${name}"]`);
+      if (!c || c.hidden) return null;
+      const b = c.getBoundingClientRect();
+      return { left: b.left, right: b.right, top: b.top, bottom: b.bottom };
+    };
+    return {
+      contentLeft: r.left + parseFloat(cs.borderLeftWidth) + parseFloat(cs.paddingLeft),
+      contentRight: r.right - parseFloat(cs.borderRightWidth) - parseFloat(cs.paddingRight),
+      item: box("item"),
+      total: box("total"),
+    };
+  });
+
+/** The three previews: the cover's #edBarPreview and the copies in the Timer and Design dialogs. */
+const PREVIEWS = [
+  ["the cover preview #edBarPreview", async (page) => preview(page)],
+  ["the Timer dialog copy", async (page) => (await openTimers(page), dialogPreview(page, "edTimers"))],
+  ["the Design dialog copy", async (page) => (await openDesign(page), dialogPreview(page, "edDesign"))],
+];
+
+const hiddenCounter = (timers, id) => {
+  const s = timed(timers, id);
+  s.appearance = { hideCounter: true };
+  return s;
+};
+
+for (const [where, open] of PREVIEWS) {
+  test(`[v3-layout] hideCounter on, both timers shown: in ${where} the total sits at the right edge, well apart from the item`, async ({ page }) => {
+    await openEditor(page, { sermon: hiddenCounter(undefined, "layout-both") });
+    const root = await open(page);
+    await expect(root).toBeVisible();
+    await expect(root.locator('[data-preview="count"]')).toBeHidden();
+    await expect(root.locator('[data-preview="item"]')).toBeVisible();
+    await expect(root.locator('[data-preview="total"]')).toBeVisible();
+    const g = await previewGeometry(root);
+    expect(Math.abs(g.total.right - g.contentRight), `total right ${g.total.right} vs preview right ${g.contentRight}`).toBeLessThanOrEqual(2);
+    expect(g.total.left - g.item.right, `gap between the item (right ${g.item.right}) and the total (left ${g.total.left})`).toBeGreaterThan(40);
+    expect(Math.abs(g.item.left - g.contentLeft), "the item stays at the left").toBeLessThanOrEqual(2);
+  });
+
+  test(`[v3-layout] hideCounter on, only the total shown: in ${where} it still sits at the right edge`, async ({ page }) => {
+    await openEditor(page, { sermon: hiddenCounter({ ...DEFAULTS, showItem: false }, "layout-total") });
+    const root = await open(page);
+    await expect(root.locator('[data-preview="item"]')).toBeHidden();
+    await expect(root.locator('[data-preview="count"]')).toBeHidden();
+    await expect(root.locator('[data-preview="total"]')).toBeVisible();
+    const g = await previewGeometry(root);
+    expect(Math.abs(g.total.right - g.contentRight), `total right ${g.total.right} vs preview right ${g.contentRight}`).toBeLessThanOrEqual(2);
+  });
+}
+
+test("[v3-layout] unchecking the counter in Design keeps the total at the right edge of every preview, live", async ({ page }) => {
+  await openCounterDesign(page, { sermon: timed() });
+  await showCounter(page).uncheck();
+  await expect.poll(() => storedAppearance(page)).toEqual({ hideCounter: true });
+  for (const root of [preview(page), dialogPreview(page, "edDesign")]) {
+    await expect(root.locator('[data-preview="count"]')).toBeHidden();
+    const g = await previewGeometry(root);
+    expect(Math.abs(g.total.right - g.contentRight)).toBeLessThanOrEqual(2);
+    expect(g.total.left - g.item.right).toBeGreaterThan(40);
+  }
+});
+
+test("[v3-layout] presenter regression: with hideCounter the item timer stays at the top left and #timer at the top right", { tag: ["@mobile"] }, async ({ page }) => {
+  await openApp(page, { sermon: hiddenCounter(undefined, "layout-presenter"), clock: true });
+  await page.keyboard.press("ArrowRight");
+  await page.clock.runFor(300);
+  await expect(count(page)).toBeHidden();
+  await expect(box(page)).toBeVisible();
+  await expect(total(page)).toBeVisible();
+  const vp = page.viewportSize();
+  const b = await box(page).boundingBox();
+  const t = await total(page).boundingBox();
+  expect(b.x, "item timer at the left").toBeLessThanOrEqual(48);
+  expect(t.x + t.width, "#timer at the right").toBeGreaterThanOrEqual(vp.width - 48);
+  expect(b.x + b.width, "the item ends before #timer starts").toBeLessThan(t.x);
+  expect(b.y, "item timer at the top").toBeLessThan(120);
+  expect(t.y, "#timer at the top").toBeLessThan(120);
+});
+
+// ---------------------------------------------------------------------------
+// v3: the warn / late colour toggles (timer-spec-v3.md §3 and §4)
+// ---------------------------------------------------------------------------
+
+test("[v3-colours] #timerColorsGroup sits after the mode selects and before the percentage; its checkboxes in row order, all checked by default", async ({ page }) => {
+  await openTimerDialog(page, { sermon: timed() });
+  await expect(colorsGroup(page)).toBeVisible();
+  const pos = await page.evaluate(() => {
+    const all = [...document.querySelectorAll("#edTimers *")];
+    const at = (id) => all.indexOf(document.getElementById(id));
+    return {
+      group: at("timerColorsGroup"), totalMode: at("timerTotalMode"), itemMode: at("timerItemMode"), warnPercent: at("timerWarnPercent"),
+      boxes: ["timerTotalWarn", "timerTotalLate", "timerItemWarn", "timerItemLate"].map(at),
+    };
+  });
+  expect(pos.group).toBeGreaterThan(pos.itemMode);
+  expect(pos.group).toBeGreaterThan(pos.totalMode);
+  expect(pos.group).toBeLessThan(pos.warnPercent);
+  expect(pos.boxes.every((i) => i > pos.group && i < pos.warnPercent), "the four checkboxes are inside the group").toBe(true);
+  expect([...pos.boxes].sort((a, b) => a - b), "general warn, general late, item warn, item late").toEqual(pos.boxes);
+  for (const t of TOGGLES) {
+    await expect(page.locator(`#${t.id}`)).toBeChecked();
+    await expect(page.locator(`#${t.id}`)).toBeEnabled();
+  }
+  expect(await hasTimersKey(page)).toBe(false);
+});
+
+for (const t of TOGGLES) {
+  test(`[v3-colours] #${t.id} is stored as ${t.key}, survives a reload and is written to the .srm download`, async ({ page }) => {
+    await openTimerDialog(page, { sermon: timed() });
+    await page.locator(`#${t.id}`).uncheck();
+    const expected = { ...DEFAULTS, [t.key]: false };
+    await expect.poll(() => storedTimers(page)).toEqual(expected);
+    expect(Object.keys((await readKey(page, KEYS.current)).sermon.timers)).toEqual(TIMER_KEYS);
+    await expect(resetBtn(page)).toBeVisible();
+
+    await page.reload();
+    await openTimers(page);
+    await expectControls(page, expected);
+
+    await page.keyboard.press("Escape");
+    const [download] = await Promise.all([page.waitForEvent("download"), page.locator("#btnEditorExport").click()]);
+    const body = fs.readFileSync(await download.path(), "utf8");
+    const parsed = JSON.parse(body);
+    expect(parsed.timers).toEqual(expected);
+    expect(Object.keys(parsed.timers)).toEqual(TIMER_KEYS);
+    expect(body).toBe(JSON.stringify(parsed, null, 2) + "\n");
+
+    await openTimers(page);
+    await page.locator(`#${t.id}`).check();
+    await expect.poll(() => hasTimersKey(page), "back to every default: no timers key").toBe(false);
+  });
+}
+
+test("[v3-colours] the English accessible names and labels", async ({ page }) => {
+  await openTimerDialog(page, { sermon: timed(), seed: { "pulpito-app:lang": "en" } });
+  for (const t of TOGGLES) await expect(page.getByRole("checkbox", { name: t.en, exact: true })).toHaveAttribute("id", t.id);
+  await expect(dialog(page).getByLabel(LABELS.en.warnPercent, { exact: true })).toHaveAttribute("id", "timerWarnPercent");
+  await expect(dialog(page).getByLabel(LABELS.en.gradual, { exact: true })).toHaveAttribute("id", "timerGradual");
+});
+
+test("[v3-colours] the old yellow-only wording and the countdown-only note are gone", async ({ page }) => {
+  await openTimerDialog(page, { sermon: timed() });
+  await itemWarn(page).uncheck();
+  await totalWarn(page).uncheck();
+  await gradual(page).check();
+  const text = await dialog(page).evaluate((el) => el.textContent);
+  for (const old of ["Amarelo nos últimos", "Transição gradual para o amarelo", "o limite de amarelo", "As cores só valem para cronômetros regressivos."]) {
+    expect(text, `"${old}" is gone`).not.toContain(old);
+  }
+});
+
+test("[v3-colours] undo and redo restore a colour toggle", async ({ page }) => {
+  await openTimerDialog(page, { sermon: timed() });
+  await itemLate(page).uncheck();
+  await expect.poll(() => storedTimers(page)).toEqual({ ...DEFAULTS, itemLate: false });
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("ControlOrMeta+z");
+  await expect.poll(() => hasTimersKey(page)).toBe(false);
+  await openTimers(page);
+  await expect(itemLate(page)).toBeChecked();
+
+  await closeBtn(page).focus();
+  await page.keyboard.press("ControlOrMeta+Shift+z");
+  await expect.poll(() => storedTimers(page)).toEqual({ ...DEFAULTS, itemLate: false });
+  await expect(itemLate(page), "the open dialog refreshes after redo").not.toBeChecked();
+  await page.keyboard.press("ControlOrMeta+z");
+  await expect(itemLate(page), "and after undo").toBeChecked();
+});
+
+test("[v3-colours] the reset icon resets the colour toggles too", async ({ page }) => {
+  await openTimerDialog(page, { sermon: timed() });
+  for (const t of TOGGLES) await page.locator(`#${t.id}`).uncheck();
+  await expect.poll(() => storedTimers(page)).toEqual({ ...DEFAULTS, totalWarn: false, totalLate: false, itemWarn: false, itemLate: false });
+  await expect(warnPercent(page)).toBeDisabled();
+  await resetBtn(page).click();
+  await expect.poll(() => hasTimersKey(page)).toBe(false);
+  await expectControls(page, DEFAULTS);
+  for (const c of dependents(page)) await expect(c).toBeEnabled();
+  expect(await isSilent(colorNote(page))).toBe(true);
+});
+
+test("[v3-colours] a toggle changed on the example forks it", async ({ page }) => {
+  await openTimerDialog(page);
+  expect((await workingCopy(page)).sermon.id).toBe("sermao-exemplo");
+  await totalWarn(page).uncheck();
+  await expect.poll(() => storedTimers(page)).toEqual({ ...DEFAULTS, totalWarn: false });
+  expect((await workingCopy(page)).sermon.id).not.toBe("sermao-exemplo");
+});
+
+test("[v3-compat] opening a v2 file (seven timers keys) shows its values with every colour toggle checked", async ({ page }) => {
+  page.on("dialog", (d) => d.accept());
+  await openApp(page, { sermon: timed(), hash: "#/biblioteca" });
+  await expect(page.locator("#libraryPanel")).toBeVisible();
+  await page.locator("#fileInput").setInputFiles(file("v2.srm", fixtureText("timer-options-v2.json")));
+  await expect(page.locator("#libraryImportResult")).toHaveAttribute("data-state", "success");
+  await expect.poll(async () => (await workingCopy(page))?.sermon.id).toBe("opcoes-cronometro-v2");
+  await expect(page.locator("#libraryImportResult ul.import-issues.warnings li")).toHaveCount(0);
+  const v2 = { ...DEFAULTS, totalMode: "down", itemMode: "up", warnPercent: 30 };
+  expect(await storedTimers(page)).toEqual(v2);
+  await go(page, "#/editar");
+  await openTimers(page);
+  await expectControls(page, v2);
+});
+
+// The presenter with colours turned off. Two one-minute items: the item warns from 48 s (20%) and is late after 60 s;
+// the 2-minute estimate warns from 96 s and is late after 120 s.
+
+test("[v3-presenter] itemWarn off: the item countdown never turns yellow but still turns red", async ({ page }) => {
+  await startPresentation(page, timed({ ...DEFAULTS, itemWarn: false }));
+  await page.clock.runFor(50_000);
+  await hold(page);
+  await expect(itemText(page)).toHaveText("00:10");
+  await expect(box(page)).not.toHaveClass(/\bwarn\b|\bover\b/);
+  await release(page);
+  await page.clock.runFor(11_000);
+  await hold(page);
+  await expect(itemText(page)).toHaveText("+00:01");
+  await expect(box(page)).toHaveClass(/\bover\b/);
+  await expect(box(page)).not.toHaveClass(/\bwarn\b/);
+});
+
+test("[v3-presenter] itemWarn off in gradual mode: no warn class and no gradual intensity", async ({ page }) => {
+  await startPresentation(page, timed({ ...DEFAULTS, itemWarn: false, colorMode: "gradual" }));
+  for (const [advance, text] of [[30_000, "00:30"], [18_000, "00:12"], [11_000, "00:01"]]) {
+    await page.clock.runFor(advance);
+    await hold(page);
+    await expect(itemText(page)).toHaveText(text);
+    await expect(box(page)).not.toHaveClass(/\bwarn\b|\bover\b|\bink-dark\b/);
+    const mix = await warnMix(box(page));
+    expect(mix === "" || parseFloat(mix) === 0, `no --warn-mix at ${text} (got "${mix}")`).toBe(true);
+    await release(page);
+  }
+});
+
+test("[v3-presenter] itemLate off: past the plan the countdown shows +00:01, stays yellow, and is not red", async ({ page }) => {
+  await startPresentation(page, timed({ ...DEFAULTS, itemLate: false }));
+  await page.clock.runFor(50_000);
+  await hold(page);
+  await expect(box(page)).toHaveClass(/\bwarn\b/);
+  await release(page);
+  await page.clock.runFor(11_000);
+  await hold(page);
+  await expect(itemText(page)).toHaveText("+00:01");
+  await expect(box(page)).not.toHaveClass(/\bover\b/);
+  await expect(box(page), "warn on, late off: stays yellow").toHaveClass(/\bwarn\b/);
+});
+
+test("[v3-presenter] itemLate off on an item count-up: past the plan it is not red", async ({ page }) => {
+  await startPresentation(page, timed({ ...DEFAULTS, itemMode: "up", itemLate: false }));
+  await page.clock.runFor(61_000);
+  await hold(page);
+  await expect(itemText(page)).toHaveText("01:01");
+  await expect(box(page)).not.toHaveClass(/\bover\b/);
+});
+
+test("[v3-presenter] both item toggles off: no colour at any point", async ({ page }) => {
+  await startPresentation(page, timed({ ...DEFAULTS, itemWarn: false, itemLate: false }));
+  for (const [advance, text] of [[50_000, "00:10"], [11_000, "+00:01"], [30_000, "+00:31"]]) {
+    await page.clock.runFor(advance);
+    await hold(page);
+    await expect(itemText(page)).toHaveText(text);
+    await expect(box(page)).not.toHaveClass(/\bwarn\b|\bover\b/);
+    await release(page);
+  }
+});
+
+test("[v3-presenter] totalWarn off: the general countdown never turns yellow but still turns red; the item keeps its colours", async ({ page }) => {
+  await startPresentation(page, timed({ ...DEFAULTS, totalMode: "down", totalWarn: false }));
+  await page.clock.runFor(50_000);
+  await hold(page);
+  await expect(box(page), "the item still warns").toHaveClass(/\bwarn\b/);
+  await release(page);
+  await page.clock.runFor(50_000); // 100 s: 20 s left of 120
+  await hold(page);
+  await expect(total(page)).toHaveText("00:20");
+  await expect(total(page)).not.toHaveClass(/\bwarn\b|\bover\b/);
+  await release(page);
+  await page.clock.runFor(21_000);
+  await hold(page);
+  await expect(total(page)).toHaveText("+00:01");
+  await expect(total(page)).toHaveClass(/\bover\b/);
+});
+
+test("[v3-presenter] totalLate off: the general countdown shows +00:01, stays yellow and is not red; the general count-up is not red either", async ({ page }) => {
+  await startPresentation(page, timed({ ...DEFAULTS, totalMode: "down", totalLate: false }));
+  await page.clock.runFor(121_000);
+  await hold(page);
+  await expect(total(page)).toHaveText("+00:01");
+  await expect(total(page)).not.toHaveClass(/\bover\b/);
+  await expect(total(page)).toHaveClass(/\bwarn\b/);
+  await expect(box(page), "the item keeps its late colour").toHaveClass(/\bover\b/);
+
+  await startPresentation(page, timed({ ...DEFAULTS, totalLate: false }, "total-up-late-off"));
+  await page.clock.runFor(121_000);
+  await hold(page);
+  await expect(total(page)).toHaveText("02:01");
+  await expect(total(page)).toHaveAttribute("data-mode", "up");
+  await expect(total(page)).not.toHaveClass(/\bover\b/);
+});
+
+test("[v3-presenter] totalWarn off on the general count-up in gradual mode: no gradual intensity", async ({ page }) => {
+  await startPresentation(page, timed({ ...DEFAULTS, totalWarn: false, colorMode: "gradual" }));
+  await page.clock.runFor(90_000);
+  await hold(page);
+  await expect(total(page)).toHaveText("01:30");
+  await expect(total(page)).not.toHaveClass(/\bwarn\b|\bover\b/);
+  const mix = await warnMix(total(page));
+  expect(mix === "" || parseFloat(mix) === 0, `no --warn-mix (got "${mix}")`).toBe(true);
+});
+
+test("[v3-presenter] a toggle changed in the Timer dialog applies to the presentation without a reload", async ({ page }) => {
+  await startPresentation(page, timed());
+  await page.clock.runFor(50_000);
+  await hold(page);
+  await expect(box(page)).toHaveClass(/\bwarn\b/);
+  await release(page);
+  await go(page, "#/editar");
+  await openTimers(page);
+  await itemWarn(page).uncheck();
+  await expect.poll(async () => (await storedTimers(page))?.itemWarn).toBe(false);
+  await go(page, "#/");
+  await page.clock.runFor(300);
+  await expect(box(page)).not.toHaveClass(/\bwarn\b/);
+});
+
+test.describe("dark theme, gradual count-up", () => {
+  test.use({ colorScheme: "dark" });
+
+  test("[v3-up] dark: gradual count-up timers stay readable (>= 4:1) at every step of the fade", async ({ page }) => {
+    await startPresentation(page, timed({ ...DEFAULTS, itemMode: "up", colorMode: "gradual" }));
+    await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+    await page.addStyleTag({ content: "*, *::before, *::after { transition: none !important; }" });
+    for (let s = 0; s <= 60; s += 3) {
+      await hold(page);
+      for (const [name, target] of [["item digits", itemText(page)], ["item label", box(page).locator("span")], ["total", total(page)]]) {
+        const c = await paintedColours(target);
+        const mix = await warnMix(name === "total" ? total(page) : box(page));
+        expect(contrast(c.color, c.background), `dark ${name} at ${s}s (mix ${mix}): ${c.color} on ${c.background}`).toBeGreaterThanOrEqual(4);
+      }
+      await release(page);
+      await page.clock.runFor(3000);
+    }
+    await hold(page);
+    expect(parseFloat(await warnMix(box(page))), "the item fade reached the end").toBeGreaterThan(0.9);
+  });
+});
+
+test("[v3-colours] on a phone the Timer dialog with the colour grid fits the viewport, and a colour checkbox can be tapped", { tag: ["@mobile-only"] }, async ({ page }) => {
+  await openTimerDialog(page, { sermon: timed() });
+  const vp = page.viewportSize();
+  const b = await dialog(page).boundingBox();
+  expect(b.x).toBeGreaterThanOrEqual(0);
+  expect(b.y).toBeGreaterThanOrEqual(0);
+  expect(b.x + b.width).toBeLessThanOrEqual(vp.width + 1);
+  expect(b.y + b.height).toBeLessThanOrEqual(vp.height + 1);
+  const g = await colorsGroup(page).boundingBox();
+  expect(g.x + g.width, "the grid does not overflow the dialog").toBeLessThanOrEqual(b.x + b.width + 1);
+
+  for (const t of TOGGLES) {
+    const box44 = await page.locator(`#${t.id}`).boundingBox();
+    expect(box44.width, `${t.id} tap target width`).toBeGreaterThanOrEqual(43.5);
+    expect(box44.height, `${t.id} tap target height`).toBeGreaterThanOrEqual(43.5);
+  }
+  await itemLate(page).scrollIntoViewIfNeeded();
+  await itemLate(page).tap();
+  await expect(itemLate(page)).not.toBeChecked();
+  await expect.poll(() => storedTimers(page)).toEqual({ ...DEFAULTS, itemLate: false });
+  await totalWarn(page).scrollIntoViewIfNeeded();
+  await totalWarn(page).tap();
+  await expect.poll(() => storedTimers(page)).toEqual({ ...DEFAULTS, itemLate: false, totalWarn: false });
 });

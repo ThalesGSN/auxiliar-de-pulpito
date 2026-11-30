@@ -23,6 +23,10 @@
     "showItem": true,
     "totalMode": "down",
     "itemMode": "up",
+    "totalWarn": false,
+    "totalLate": true,
+    "itemWarn": true,
+    "itemLate": false,
     "warnPercent": 30,
     "colorMode": "gradual"
   },

@@ -2306,7 +2306,9 @@ globalThis.PulpitBoot = Object.freeze({ applyAppearance });
     --ed-tap: 36px; --ed-rail-w: 220px; --ed-thumb-w: 160px; --ed-thumb-scale: .125; --ed-pad: 24px;
   }
   #view-editor [data-field] { cursor: text; border-radius: 4px; caret-color: var(--accent); -webkit-user-select: text; user-select: text; }
-  #view-editor [data-field]:hover:not(:focus) { outline: 1px dashed var(--muted); outline-offset: 4px; }
+  @media (hover: hover) {
+    #view-editor [data-field]:hover:not(:focus) { outline: 1px dashed var(--muted); outline-offset: 4px; }
+  }
   #view-editor [data-field]:focus { outline: 2px solid var(--accent); outline-offset: 4px; }
   #view-editor [data-placeholder]:empty::before {
     content: attr(data-placeholder); color: var(--muted); font-weight: 400; pointer-events: none;
@@ -2330,8 +2332,10 @@ globalThis.PulpitBoot = Object.freeze({ applyAppearance });
   .ed-total { color: var(--muted); font-size: 14px; white-space: nowrap; font-variant-numeric: tabular-nums; }
   .ed-history { display: flex; gap: 2px; }
   #view-editor .ed-top button { min-height: var(--ed-tap); padding: .3em 1em; font-size: 15px; white-space: nowrap; }
-  #view-editor .ed-history button { width: 38px; padding: 0; border-color: transparent; font-size: 20px; color: var(--muted); }
-  #view-editor .ed-history button:hover:not(:disabled) { color: var(--fg); border-color: var(--faint); }
+  #view-editor .ed-history button { width: 38px; padding: 0; border-color: transparent; color: var(--fg); }
+  #view-editor .ed-history button:disabled { opacity: .3; }
+  #view-editor .ed-history button:hover:not(:disabled) { background: var(--panel); border-color: var(--faint); }
+  .ed-history svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
   #view-editor #btnDesign[aria-expanded="true"] { border-color: var(--accent); }
 
   /* Design (popover) */
@@ -2374,7 +2378,7 @@ globalThis.PulpitBoot = Object.freeze({ applyAppearance });
   }
   .ed-thumb:hover { background: var(--panel); }
   .ed-thumb.ed-selected { background: var(--panel); }
-  .ed-thumb.ed-dragging { z-index: 5; cursor: grabbing; background: var(--panel); box-shadow: 0 10px 30px rgba(0, 0, 0, .4); }
+  .ed-thumb.ed-dragging { z-index: 8; cursor: grabbing; background: var(--panel); box-shadow: 0 10px 30px rgba(0, 0, 0, .4); }
   .ed-thumb-num { grid-column: 1; padding-top: 3px; text-align: right; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
   .ed-thumb-view {
     grid-column: 2; position: relative; width: var(--ed-thumb-w); aspect-ratio: 16 / 10; overflow: hidden; border-radius: 8px;
@@ -2532,10 +2536,13 @@ globalThis.PulpitBoot = Object.freeze({ applyAppearance });
       padding: 10px max(8px, env(safe-area-inset-left)) 12px; -webkit-overflow-scrolling: touch;
     }
     #edThumbs { flex-direction: row; gap: 6px; }
-    .ed-thumb { display: block; flex: none; width: calc(var(--ed-thumb-w) + 12px); padding: 5px 6px; }
-    .ed-thumb-num { position: absolute; top: 9px; left: 11px; z-index: 2; padding: 0 5px; border-radius: 6px; background: var(--panel); text-align: center; }
-    .ed-thumb-caption { margin-top: 4px; }
-    #view-editor .ed-thumb-menu { opacity: 1; top: 5px; right: 6px; }
+    .ed-thumb { display: grid; grid-template-columns: minmax(0, 1fr) 44px; flex: none; width: calc(var(--ed-thumb-w) + 12px); padding: 5px 6px; column-gap: 0; }
+    .ed-thumb-view { grid-column: 1 / -1; }
+    .ed-thumb-num {
+      position: absolute; top: 9px; left: 10px; z-index: 2; padding: 0 4px; border-radius: 5px; background: var(--panel); font-size: 11px; line-height: 16px; text-align: center;
+    }
+    .ed-thumb-caption { grid-column: 1; flex-direction: column; justify-content: center; align-self: stretch; gap: 0; margin-top: 0; min-width: 0; }
+    #view-editor .ed-thumb-menu { position: static; grid-column: 2; grid-row: 2; opacity: 1; background: transparent; border-radius: 10px; }
     #view-editor .ed-insert { display: none; }
     .ed-empty { align-self: center; margin: 0 6px; }
     #view-editor #btnAddSlide { flex: none; width: 96px; margin: 5px 0 0; min-height: 70px; align-self: flex-start; }
@@ -2646,8 +2653,8 @@ globalThis.PulpitBoot = Object.freeze({ applyAppearance });
     <input id="edTitle" class="ed-doc-title" type="text" maxlength="300" autocomplete="off" aria-label="Título do sermão" placeholder="Sermão sem título">
     <span id="edTotal" class="ed-total"></span>
     <div class="ed-history">
-      <button id="btnUndo" type="button" aria-label="Desfazer" disabled>↶</button>
-      <button id="btnRedo" type="button" aria-label="Refazer" disabled>↷</button>
+      <button id="btnUndo" type="button" aria-label="Desfazer" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg><span class="sr-only" aria-hidden="true">↶</span></button>
+      <button id="btnRedo" type="button" aria-label="Refazer" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 14 5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/></svg><span class="sr-only" aria-hidden="true">↷</span></button>
     </div>
     <div class="ed-design-wrap">
       <button id="btnDesign" type="button" aria-haspopup="dialog" aria-expanded="false" aria-controls="edDesign">Design</button>
@@ -3640,6 +3647,7 @@ function forkExample() {
   history = core.createHistory({ sermon: fork, selected }, core.EDITOR_HISTORY.limit);
   $("editorExampleNotice").hidden = true;
   $("editorStatus").textContent = MSG.fork;
+  document.querySelectorAll("#view-editor p.exemplo").forEach((badge) => badge.remove());
 }
 
 /** Brings the parts of the editor that depend on the model up to date, without touching the field being typed in. */
@@ -4746,7 +4754,7 @@ function onFieldFocusIn(node) {
 }
 
 function onFieldFocusOut(node) {
-  if (quiet || !node.isConnected) return;
+  if (quiet || !node.isConnected || !document.hasFocus()) return; // the window lost focus (another app or tab): the field stays as it is
   const def = defOf(node);
   const c = ctxOf(node);
   if (def.inline || def.verses) paintField(node, def.get(c));
@@ -4766,7 +4774,14 @@ function onFieldMouseDown(node, e) {
 
 function bindFields() {
   const view = $("view-editor");
-  const fieldOf = (e) => (e.target instanceof Element ? e.target.closest("[data-field]") : null);
+  const fieldOf = (e) => {
+    const target = e.target instanceof Element ? e.target : e.target && e.target.parentElement;
+    return target ? target.closest("[data-field]") : null;
+  };
+  // Text never leaves a field by dragging (the drop would copy it); only plain text dropped from outside is inserted.
+  on(view, "dragstart", (e) => {
+    if (fieldOf(e)) e.preventDefault();
+  });
   on(view, "input", (e) => {
     const node = fieldOf(e);
     if (node) onFieldInput(node, e);
@@ -4951,6 +4966,17 @@ function openThumbMenu(anchor, li) {
 
 /* 14.13 Undo and redo */
 
+/** A selector that finds the same editable again after the editor is rebuilt (undo and redo). */
+function fieldKeyOf(node) {
+  if (!node || !(node.closest("#edCanvas") || node.closest("#edNotes"))) return null;
+  if (node.id) return `#${node.id}`;
+  const block = node.closest("[data-block]");
+  const article = block ? `#edNotesBody article[data-block="${block.dataset.block}"] ` : "";
+  if (node.dataset.point !== undefined) return `#edPoints > [data-point="${node.dataset.point}"]`;
+  if (node.dataset.entry !== undefined) return `${article}[data-entry="${node.dataset.entry}"]`;
+  return block ? `${article}[data-field="${node.dataset.field}"]` : null;
+}
+
 function applyHistory(direction) {
   hideToast();
   closeMenu();
@@ -4958,6 +4984,7 @@ function applyHistory(direction) {
   const active = document.activeElement;
   const inside = (id) => $(id).contains(active);
   const keepFocus = active && active !== document.body && !inside("edCanvas") && !inside("edNotes") && !inside("edThumbs");
+  const fieldKey = active && active.closest ? fieldKeyOf(active.closest("[data-field]")) : null;
   history = direction < 0 ? core.historyUndo(history) : core.historyRedo(history);
   customAccent = false;
   working.sermon = JSON.parse(JSON.stringify(history.present.sermon));
@@ -4968,7 +4995,9 @@ function applyHistory(direction) {
   clampSelected();
   applyLook();
   renderEditor();
-  if (!keepFocus || !active.isConnected) focusSelectedThumb();
+  const again = fieldKey ? document.querySelector(fieldKey) : null;
+  if (again) focusField(again, "end");
+  else if (!keepFocus || !active.isConnected) focusSelectedThumb();
   announce(direction < 0 ? MSG.undone : MSG.redone);
 }
 
@@ -4983,6 +5012,7 @@ const railAxis = () => (wide() ? "y" : "x");
 
 function startPending(e) {
   lastPointer = e.pointerType;
+  swallowClick = false;
   const li = e.target.closest("li.ed-thumb");
   if (!li || drag || e.target.closest("button") || (e.pointerType === "mouse" && e.button !== 0)) return;
   swallowClick = false;
@@ -5103,6 +5133,9 @@ function endDrag(commit) {
 function bindDrag() {
   const list = thumbList();
   on(list, "pointerdown", startPending);
+  on(document, "pointerdown", () => {
+    if (!drag) swallowClick = false; // a click is only swallowed right after a drag; a stale flag must not eat a later one
+  }, true);
   on(document, "pointermove", (e) => {
     if (!drag || e.pointerId !== drag.id) return;
     drag.x = e.clientX;

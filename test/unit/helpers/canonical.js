@@ -5,7 +5,7 @@ const assert = require("node:assert/strict");
 const ORDER = {
   root: ["schemaVersion", "id", "title", "passage", "reading", "appearance", "timers", "slides"],
   appearance: ["accent", "font", "hideCounter"],
-  timers: ["enabled", "showTotal", "showItem", "totalMode", "itemMode", "warnPercent", "colorMode"],
+  timers: ["enabled", "showTotal", "showItem", "totalMode", "itemMode", "totalWarn", "totalLate", "itemWarn", "itemLate", "warnPercent", "colorMode"],
   reading: ["reference", "version", "verses"],
   verse: ["n", "text"],
   cover: ["type", "details"],
@@ -32,7 +32,7 @@ function assertCanonicalSermon(s, where = "sermon") {
   }
   if ("timers" in s) {
     assertKeyOrder(s.timers, ORDER.timers, `${where}.timers`);
-    assert.equal(Object.keys(s.timers).length, 7, `${where}.timers holds all seven keys`);
+    assert.equal(Object.keys(s.timers).length, 11, `${where}.timers holds all eleven keys`);
   }
   s.reading.verses.forEach((v, k) => assertKeyOrder(v, ORDER.verse, `${where}.reading.verses[${k}]`));
   assert.ok(s.slides.length >= 1, "at least the cover");

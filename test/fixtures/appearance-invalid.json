@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "id": "aparencia-invalida",
+  "title": "Aparência inválida",
+  "passage": "Sl 1",
+  "reading": {
+    "reference": "Sl 1",
+    "version": "TST",
+    "verses": []
+  },
+  "appearance": {
+    "accent": "vermelho",
+    "font": "comic"
+  },
+  "slides": [
+    {
+      "type": "cover"
+    },
+    {
+      "type": "item",
+      "label": "",
+      "title": "Único",
+      "points": []
+    }
+  ]
+}

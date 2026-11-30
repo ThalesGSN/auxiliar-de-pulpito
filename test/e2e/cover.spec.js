@@ -10,8 +10,7 @@ const NAV = [
   ["linkNew", "Novo sermão", "#/novo"],
   ["linkPrompt", "Gerar com IA", "#/prompt"],
   ["linkLibrary", "Sermões salvos", "#/biblioteca"],
-  ["linkAppearance", "Aparência", "#/aparencia"],
-];
+]; // PLAN-editor 4.4: the Aparência link is gone
 
 test(
   "[R-4.1.1][R-4.1.3][R-4.1.5][R-4.1.6] cover: label line, title, Start, hint line; top bar, progress bar and zones are hidden",
@@ -68,7 +67,7 @@ test("[R-4.1.3][R-4.1.4][R-8.5] Start, Continuar, Reiniciar do zero; Reset keeps
   expect(await readKey(page, EMPTY_READING_KEY)).toEqual(pasted);
 });
 
-test("[N-15.1][N-15.4] #coverNav has the five links in order; Enter on a focused link navigates and does not start", { tag: ["@mobile"] }, async ({ page }) => {
+test("[N-15.1][N-15.4] #coverNav has the four links in order; Enter on a focused link navigates and does not start", { tag: ["@mobile"] }, async ({ page }) => {
   await openApp(page);
   const nav = page.getByRole("navigation", { name: "Mais opções" });
   await expect(nav).toHaveAttribute("id", "coverNav");
@@ -79,16 +78,17 @@ test("[N-15.1][N-15.4] #coverNav has the five links in order; Enter on a focused
     await expect(links.nth(k)).toHaveAttribute("href", NAV[k][2]);
   }
 
-  await page.locator("#linkAppearance").focus();
+  await expect(page.locator("#linkAppearance")).toHaveCount(0);
+  await page.locator("#linkEdit").focus();
   await page.keyboard.press("Enter");
-  await expect(page.locator("body")).toHaveAttribute("data-view", "appearance");
-  await expect(page.locator("#appearanceHeading")).toBeVisible();
+  await expect(page.locator("body")).toHaveAttribute("data-view", "editor");
+  await expect(page.locator("#editorHeading")).toBeFocused();
   const session = await readKey(page, "pulpito:sermao-exemplo");
   expect(session === null || session.started === false).toBe(true);
 });
 
 test("[N-15.4] every cover link reaches its view", async ({ page }) => {
-  const views = ["editor", "new", "prompt", "library", "appearance"];
+  const views = ["editor", "new", "prompt", "library"];
   await openApp(page);
   for (let k = 0; k < NAV.length; k++) {
     await page.locator(`#${NAV[k][0]}`).click();

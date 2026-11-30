@@ -7,8 +7,8 @@ const ROUTES = [
   { hash: "#/editar", view: "editor", section: "view-editor", h1: "editorHeading", text: "Editar sermão" },
   { hash: "#/novo", view: "new", section: "view-new", h1: "newHeading", text: "Novo sermão" },
   { hash: "#/biblioteca", view: "library", section: "view-library", h1: "libraryHeading", text: "Sermões salvos" },
-  { hash: "#/aparencia", view: "appearance", section: "view-appearance", h1: "appearanceHeading", text: "Aparência" },
 ];
+// PLAN-editor 4.3: #/aparencia is gone and is treated like any unknown hash.
 const SECTIONS = ROUTES.map((r) => r.section);
 
 test("[N-1.5] each route shows its view, data-view, title and a focused h1; presenter elements are hidden; Back returns", { tag: ["@mobile"] }, async ({ page }) => {
@@ -60,14 +60,14 @@ test("[N-1.5] the browser Back button returns to the previous view", async ({ pa
 });
 
 test("[N-1.5] a link back to the presentation returns to it", async ({ page }) => {
-  await openApp(page, { hash: "#/aparencia" });
-  await page.locator("#view-appearance a.voltar").click();
+  await openApp(page, { hash: "#/editar" });
+  await page.locator("#view-editor a.voltar").click();
   await expect(page.locator("body")).toHaveAttribute("data-view", "presenter");
   await expect(page.locator("#stage .capa")).toBeVisible();
 });
 
 test("[N-1.5] an unknown, empty or bare hash shows the presenter", async ({ page }) => {
-  for (const hash of ["#/nao-existe", "#", "#/", "#/prompt/extra"]) {
+  for (const hash of ["#/nao-existe", "#", "#/", "#/prompt/extra", "#/aparencia"]) {
     await page.goto(`/index.html${hash}`);
     await expect(page.locator("body")).toHaveAttribute("data-view", "presenter");
     await expect(page).toHaveTitle(APP);

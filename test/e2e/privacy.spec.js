@@ -26,9 +26,9 @@ test(
     await expect(page.locator("#texto")).toBeVisible();
     await page.keyboard.press("Home");
 
-    for (const hash of ["#/prompt", "#/editar", "#/novo", "#/biblioteca", "#/aparencia"]) {
+    for (const hash of ["#/prompt", "#/editar", "#/novo", "#/biblioteca"]) {
       await go(page, hash);
-      await expect(page.locator("#view-" + { "#/prompt": "prompt", "#/editar": "editor", "#/novo": "new", "#/biblioteca": "library", "#/aparencia": "appearance" }[hash])).toBeVisible();
+      await expect(page.locator("#view-" + { "#/prompt": "prompt", "#/editar": "editor", "#/novo": "new", "#/biblioteca": "library" }[hash])).toBeVisible();
     }
 
     await importText(page, promptExampleText());
@@ -39,7 +39,9 @@ test(
     await page.locator("#btnLibSave").click();
     await expect(page.locator("#libraryStatus")).toHaveText("Sermão salvo na biblioteca.");
 
-    await go(page, "#/aparencia");
+    // PLAN-editor 5.5: the appearance controls live in the editor's Design popover.
+    await go(page, "#/editar");
+    await page.locator("#btnDesign").click();
     await page.locator("#themeGroup").getByText("Escuro", { exact: true }).click();
     await page.locator("#accentGroup").getByText("Azul", { exact: true }).click();
     await page.locator("#fontGroup").getByText("Georgia (serifada)", { exact: true }).click();

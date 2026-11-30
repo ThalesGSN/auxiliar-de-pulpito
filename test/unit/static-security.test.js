@@ -30,8 +30,18 @@ test("[N-13.2] none of the forbidden tokens appears anywhere in index.html, comm
     "javascript:", "fetch(", "XMLHttpRequest", "sendBeacon", "WebSocket", "EventSource", "import(",
     "http://", "https://", "url(", "@import", "<iframe", "<object", "<embed", '<link rel="stylesheet"', "src=",
   ];
-  const found = forbidden.filter((t) => html.includes(t));
+  // Link previews need absolute URLs: only the og:url and og:image metas of the Pages site may use https://.
+  const og = /<meta property="og:(?:url|image)" content="https:\/\/thalesgsn\.github\.io\/auxiliar-de-pulpito\/[^"<>]*">/g;
+  const scanned = html.replace(og, "");
+  assert.equal(html.length - scanned.length > 0, true, "the Open Graph metas are present");
+  const found = forbidden.filter((t) => scanned.includes(t));
   assert.deepEqual(found, []);
+});
+
+test("[E-2.6][N-13.2] the paste path never parses HTML: insertHTML, text/html, DOMParser and createContextualFragment are absent (PLAN-editor 4.4)", () => {
+  assert.ok(html.length > 0, "index.html is readable");
+  const forbidden = ["insertHTML", "text/html", "DOMParser", "createContextualFragment"];
+  assert.deepEqual(forbidden.filter((t) => html.includes(t)), []);
 });
 
 test("[N-13.2] there are no inline event-handler attributes", () => {

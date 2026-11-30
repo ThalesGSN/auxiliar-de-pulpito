@@ -32,7 +32,9 @@ test("[N-9.7][N-9.8] Novo sermão: an empty title shows the error; a title opens
   await page.locator("#btnCreateSermon").click();
   await expect(body(page)).toHaveAttribute("data-view", "editor");
   await expect(page.locator("#edTitle")).toHaveValue("Meu sermão");
-  await expect(page.locator("#edSlides > li")).toHaveCount(1);
+  await expect(page.locator("#edThumbs > li.ed-thumb")).toHaveCount(1);
+  await expect(page.locator("#edEmpty")).toBeVisible();
+  await expect(page.locator("#edEmpty")).toHaveText("Este sermão ainda não tem slides.");
   await expect(page.locator("#btnAddSlide")).toBeVisible();
   const wc = await workingCopy(page);
   expect(wc.sermon).toMatchObject({ id: "meu-sermao", title: "Meu sermão", passage: "" });

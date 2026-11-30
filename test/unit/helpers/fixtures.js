@@ -27,6 +27,7 @@ const VALID_FIXTURE_TEXTS = () => [
   ["malicious.json", fixtureText("malicious.json")],
   ["warnings.json", fixtureText("warnings.json")],
   ["prompt-example.json", fixtureText("prompt-example.json")],
+  ["appearance.json", fixtureText("appearance.json")], // PLAN-editor 3.6
   ["examples/sermao-exemplo.json", exampleText()],
 ];
 

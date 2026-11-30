@@ -158,18 +158,18 @@
           <div class="pm">
             <div class="pm__bar"><small>ITEM</small><span class="pm__time">01:25</span><span class="pm__count">6 / 10</span><span class="pm__time pm__total">10:52</span></div>
             <div class="pm__slide">
-              <p class="pm__label">I · vv. 1-7 · 3 min</p>
-              <p class="pm__title">Deus honra quem o mundo despreza</p>
-              <ul class="pm__points"><li>A Glória é Cristo · a cena</li><li>Cristo se fez pobre</li></ul>
+              <p class="pm__label" data-i18n="mockLabel">I · vv. 1-7 · 3 min</p>
+              <p class="pm__title" data-i18n="mockTitle">Deus honra quem o mundo despreza</p>
+              <ul class="pm__points"><li data-i18n="mockP1">A Glória é Cristo · a cena</li><li data-i18n="mockP2">Cristo se fez pobre</li></ul>
             </div>
             <div class="pm__progress"><i></i></div>
           </div>
         </div>
         <div class="ly-piece ly-piece--note" aria-hidden="true">
           <div class="pm-note">
-            <h5>Deus honra quem o mundo despreza</h5>
-            <p class="pm-note__label">Explicação</p>
-            <ol type="a"><li><em>A fé tem um centro</em> (v. 1): o Senhor da glória.</li><li><em>A cena</em> (vv. 2-4): o rico ganha um lugar de honra.</li></ol>
+            <h5 data-i18n="mockTitle">Deus honra quem o mundo despreza</h5>
+            <p class="pm-note__label" data-i18n="mockNoteLabel">Explicação</p>
+            <ol type="a"><li><em data-i18n="mockN1">A fé tem um centro</em> <span data-i18n="mockN1b">(v. 1): o Senhor da glória.</span></li><li><em data-i18n="mockN2">A cena</em> <span data-i18n="mockN2b">(vv. 2-4): o rico ganha um lugar de honra.</span></li></ol>
           </div>
         </div>
       </div>
@@ -203,7 +203,7 @@
                     <span class="ui-agent ui-msg__av" aria-hidden="true"></span>
                     <span class="ui-msg__col">
                       <span class="ui-chat__typing" aria-hidden="true"><i></i><i></i><i></i></span>
-                      <span class="ui-chat__answer"><b>{ "title": "Sem área VIP na casa do Rei",</b> "passage": "Tiago 2.1-13", … }</span>
+                      <span class="ui-chat__answer"><b data-i18n="chatA">{ "title": "Sem área VIP na casa do Rei",</b> <span data-i18n="chatA2">"passage": "Tiago 2.1-13", … }</span></span>
                     </span>
                   </div>
                 </div>
@@ -320,20 +320,24 @@
       </div>
       <div class="footer__legal">
         <span>&copy; 2026 Lighthouse app</span>
-        <a class="credits" href="https://creativecommons.org/licenses/by-sa/4.0/" data-i18n="credits">Texto bíblico do exemplo: Bíblia Livre Para Todos, CC BY-SA 4.0</a>
+        <a class="credits" href="https://creativecommons.org/licenses/by-sa/4.0/" id="credits" data-i18n="credits">Texto bíblico do exemplo: Bíblia Livre Para Todos, CC BY-SA 4.0</a>
       </div>
     </div>
   </div>
 </footer>
 
 <!-- The page is written in Portuguese; English is applied here, before the kit's scripts run, so the moments and
-     fragments read the chosen words. The switch saves the choice and reloads. Text only: textContent, never HTML. -->
+     fragments read the chosen words. The language: ?lang=pt|en in the address (then saved and removed from it), else the
+     saved choice, else the browser's languages (Portuguese for pt*, English otherwise). The choice is saved under the
+     app's own key, so the app opens in the same language; in English, the links into the app also carry ?lang=en.
+     The switch saves the other language and reloads. Text only: textContent, never HTML. -->
 <script>
 (function () {
-  var KEY = "lighthouse-landing:lang";
+  var KEY = "pulpito-app:lang"; // shared with the app (core LOCALE_KEY)
   var EN = {
     title: "Lighthouse app: a sermon presenter for preachers",
     description: "Shows the sermon one part at a time in very large type, with the time for each part and your notes beside it. Free, no account, right in the browser.",
+    ogDescription: "One part of the sermon at a time, with the time for each part and your notes beside it.",
     skip: "Skip to content", navLabel: "Main",
     navHow: "How it works", navFeatures: "Features", navPrivacy: "Privacy",
     ctaOpen: "Open the app", ctaExample: "See the example sermon", ctaLoad: "Load a sermon", ctaPrompt: "Generate slides with AI",
@@ -342,11 +346,16 @@
     lead: "Shows one part of the sermon at a time in very large type, counts down the time for each part and keeps your notes one tap away, on iPad, iPhone, Android, Mac or Windows.",
     proof: "Free, no account. Already have a .srm file?",
     heroArt: "The Lighthouse app presenting a point of the sermon, with the part's timer, the total time and the pinned notes",
+    mockLabel: "I · vv. 1-7 · 3 min", mockTitle: "God honours those the world despises",
+    mockP1: "The Glory is Christ · the scene", mockP2: "Christ became poor", mockNoteLabel: "Explanation",
+    mockN1: "Faith has a centre", mockN1b: "(v. 1): the Lord of glory.",
+    mockN2: "The scene", mockN2b: "(vv. 2-4): the rich man is given a good place.",
     howH: "Slides in 3 steps.", howH2: "With the chatbot you already use.",
-    step1: "Copy the prompt", step1p: "In Novo sermão, tap Gerar slides do sermão com IA, set how many minutes the sermon should last and copy the ready-made text.",
-    step1alt: "The Gerar slides com IA screen, with a 30-minute length and the Copiar prompt button",
+    step1: "Copy the prompt", step1p: "In New sermon, tap Generate sermon slides with AI, say how many minutes the sermon should last and copy the ready-made text.",
+    step1alt: "The Generate slides with AI screen, with a 30-minute length and the Copy prompt button",
     step2: "Paste it into a chatbot", step2p: "Paste the prompt and your sermon text into ChatGPT, Claude or Gemini. It replies with a block of JSON.",
     chatTitle: "Your chatbot", chatDay: "Saturday, 9:40 pm", chatQ: "The Lighthouse prompt and my sermon on James 2:1-13", chatPh: "Write a message",
+    chatA: "{ \"title\": \"No VIP section in the King’s house\",", chatA2: "\"passage\": \"James 2:1-13\", … }",
     step3: "Paste the reply into the app", step3p: "The app checks every field, names any error by slide number and builds the presentation.",
     step3alt: "The cover of the example sermon, ready to present",
     momentH: "One part at a time", momentKeys: "On a keyboard, → or Space moves on, ← goes back, D opens the notes and T pauses the timer. On a phone, swipe.",
@@ -364,17 +373,36 @@
     privP: "The app is a single HTML file. There is no server, no account and no tracking: what you write stays on the device.",
     r1: "Save a .srm file", r1p: "Keep the sermon on your computer and open it on another device.",
     r2: "Or use Google Drive", r2p: "The app only sees the files it created itself.",
-    privAlt: "The Sermões salvos screen, with the storage notice and the buttons to save and open files",
+    privAlt: "The Saved sermons screen, with the storage notice and the buttons to save and open files",
     closeH: "Open the app and preach on Sunday",
     closeP: "Free and no account. Start with the example sermon or load your own .srm file.",
     lede: "A sermon presenter that runs in the browser.",
     colApp: "App", colPage: "On this page", colProject: "Project", colHelp: "Help", linkGuide: "User guide", linkIssue: "Report a problem",
     linkCode: "Code on GitHub", linkLicense: "MIT license",
-    credits: "Bible text in the example: Bíblia Livre Para Todos, CC BY-SA 4.0"
+    credits: "Bible text in the example: World English Bible, public domain"
   };
-  var saved = null;
-  try { saved = localStorage.getItem(KEY); } catch (e) { /* storage blocked: follow the browser */ }
-  var lang = saved === "en" || saved === "pt" ? saved : (/^pt\b/i.test(navigator.language || "pt") ? "pt" : "en");
+  var CREDITS_EN = "https://ebible.org/eng-web/copyright.htm";
+  var pick = function (tag) {
+    var base = String(tag || "").trim().toLowerCase().split(/[-_]/)[0];
+    return base === "pt" || base === "en" ? base : null;
+  };
+  var asked = null, saved = null;
+  try { asked = pick(new URLSearchParams(location.search).get("lang")); } catch (e) { asked = null; }
+  try {
+    if (asked) {
+      localStorage.setItem(KEY, asked);
+      var url = new URL(location.href);
+      url.searchParams.delete("lang");
+      history.replaceState(history.state, "", url.href);
+    }
+    saved = pick(localStorage.getItem(KEY));
+  } catch (e) { /* storage blocked: the address or the browser decides */ }
+  var lang = asked || saved;
+  if (!lang) {
+    var langs = navigator.languages && navigator.languages.length ? navigator.languages : [navigator.language];
+    for (var i = 0; i < langs.length && !lang; i++) lang = pick(langs[i]);
+  }
+  lang = lang || "en";
   var sw = document.getElementById("langSwitch");
   if (lang === "en") {
     document.documentElement.lang = "en";
@@ -383,15 +411,27 @@
     set("[data-i18n]", function (el) { var v = EN[el.getAttribute("data-i18n")]; if (v) el.textContent = v; });
     set("[data-i18n-alt]", function (el) { var v = EN[el.getAttribute("data-i18n-alt")]; if (v) el.alt = v; });
     set("[data-i18n-aria]", function (el) { var v = EN[el.getAttribute("data-i18n-aria")]; if (v) el.setAttribute("aria-label", v); });
-    set('meta[name="description"], meta[property="og:description"]', function (m) { m.content = EN.description; });
+    set('meta[name="description"]', function (m) { m.content = EN.description; });
+    set('meta[property="og:description"]', function (m) { m.content = EN.ogDescription; });
     set('meta[property="og:title"]', function (m) { m.content = EN.title; });
+    // links into the app open it in English: app/#/exemplo becomes app/?lang=en#/exemplo
+    set('a[href^="app/"]', function (a) {
+      var href = a.getAttribute("href"), hash = href.indexOf("#");
+      var path = hash < 0 ? href : href.slice(0, hash), rest = hash < 0 ? "" : href.slice(hash);
+      a.setAttribute("href", path + (path.indexOf("?") < 0 ? "?" : "&") + "lang=en" + rest);
+    });
+    document.getElementById("credits").href = CREDITS_EN;
     sw.textContent = "PT";
     sw.lang = "pt-BR";
     sw.setAttribute("aria-label", "Ler esta página em português");
   }
   sw.addEventListener("click", function () {
-    try { localStorage.setItem(KEY, lang === "en" ? "pt" : "en"); } catch (e) { return; }
-    location.reload();
+    var next = lang === "en" ? "pt" : "en";
+    var url = new URL(location.href);
+    url.searchParams.delete("lang");
+    try { localStorage.setItem(KEY, next); } catch (e) { url.searchParams.set("lang", next); } // storage blocked: say it in the address
+    if (url.href === location.href) location.reload(); // replace() to the same address with a #hash would only scroll
+    else location.replace(url.href);
   });
 })();
 </script>

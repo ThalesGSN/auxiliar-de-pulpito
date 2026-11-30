@@ -5,13 +5,19 @@ const buildPrompt = (page, opts) => page.evaluate((o) => PulpitCore.buildPrompt(
 const text = (page) => page.locator("#promptText");
 const hint = (page) => page.locator("#promptMinutesHint");
 
-const INTRO =
-  "Use qualquer chatbot de IA para transformar o seu sermão em slides: copie o prompt abaixo, cole no chatbot e, logo depois, cole o texto do seu sermão (ou anexe o arquivo, se o chatbot permitir). Depois, cole aqui a resposta do chatbot.";
+const INTRO = "Use qualquer chatbot de IA para transformar o seu sermão em slides. É só seguir estes passos:";
+const STEPS = [
+  "Copie o prompt abaixo.",
+  "Cole o prompt no seu chatbot preferido.",
+  "Anexe o PDF do seu sermão, ou cole o texto dele logo depois do prompt, e envie.",
+  "Copie o JSON que o chatbot gerar.",
+  "Cole aqui embaixo a resposta do chatbot e toque em “Gerar slides”.",
+];
 const PRIVACY =
   "Este app não envia o seu sermão para lugar nenhum. O texto só vai para o chatbot que você escolher, quando você mesmo colar lá.";
 const HINT_EMPTY = "Deixe em branco para o chatbot estimar o tempo de cada slide.";
 const HINT_INVALID = "Use um número inteiro de 1 a 240, ou deixe em branco.";
-const COPIED = "Prompt copiado. Cole no chatbot e, logo depois, o texto do seu sermão (ou anexe o arquivo).";
+const COPIED = "Prompt copiado. Agora cole no seu chatbot preferido e anexe o PDF do sermão (ou cole o texto dele logo depois).";
 const COPY_FAILED = "Não foi possível copiar automaticamente. O prompt foi selecionado: copie-o manualmente.";
 
 test("[N-4.1][N-4.2][N-1.6] the prompt page: texts, fields and the live prompt", { tag: ["@mobile"] }, async ({ page }) => {
@@ -19,7 +25,9 @@ test("[N-4.1][N-4.2][N-1.6] the prompt page: texts, fields and the live prompt",
   await expect(page.locator("#promptHeading")).toHaveText("Gerar slides com IA");
   await expect(page.locator("#promptIntro")).toHaveText(INTRO);
   await expect(page.locator("#promptPrivacy")).toHaveText(PRIVACY);
-  await expect(page.locator("#view-prompt h2")).toHaveText(["1. Copie o prompt", "2. Cole a resposta do chatbot"]);
+  await expect(page.locator("#promptSteps li")).toHaveText(STEPS);
+  await expect(page.locator("#promptChatbotSteps li")).toHaveText(STEPS.slice(1, 4));
+  await expect(page.locator("#view-prompt h2")).toHaveText(["Passo 1 · Copie o prompt", "Passo 5 · Cole a resposta do chatbot aqui"]);
 
   const minutes = page.getByLabel("Duração total desejada, em minutos (opcional)");
   await expect(minutes).toHaveAttribute("id", "promptMinutes");

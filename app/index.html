@@ -2610,7 +2610,7 @@ const EN = deepFreeze({
   "“{name}” foi excluído da biblioteca.": "“{name}” was deleted from the library.",
   "Uma cópia do exemplo foi criada para você editar. O exemplo original continua disponível em “Sermões salvos”.": "A copy of the example was created for you to edit. The original example is still available in “Saved sermons”.",
   "Este sermão ainda não tem slides. Use “Editar” para adicioná-los.": "This sermon has no slides yet. Use “Edit” to add them.",
-  "Prompt copiado. Cole no chatbot e, logo depois, o texto do seu sermão (ou anexe o arquivo).": "Prompt copied. Paste it into the chatbot and, right after it, the text of your sermon (or attach the file).",
+  "Prompt copiado. Agora cole no seu chatbot preferido e anexe o PDF do sermão (ou cole o texto dele logo depois).": "Prompt copied. Now paste it into your preferred chatbot and attach your sermon PDF (or paste its text right after).",
   "Não foi possível copiar automaticamente. O prompt foi selecionado: copie-o manualmente.": "Could not copy automatically. The prompt is selected: copy it yourself.",
   "Deixe em branco para o chatbot estimar o tempo de cada slide.": "Leave it blank for the chatbot to estimate the time of each slide.",
   "Use um número inteiro de 1 a 240, ou deixe em branco.": "Use a whole number from 1 to 240, or leave it blank.",
@@ -2764,12 +2764,18 @@ const EN = deepFreeze({
   "Fechar (Esc)": "Close (Esc)",
   "← Voltar à apresentação": "← Back to the presentation",
   "Voltar à apresentação": "Back to the presentation",
-  "Use qualquer chatbot de IA para transformar o seu sermão em slides: copie o prompt abaixo, cole no chatbot e, logo depois, cole o texto do seu sermão (ou anexe o arquivo, se o chatbot permitir). Depois, cole aqui a resposta do chatbot.": "Use any AI chatbot to turn your sermon into slides: copy the prompt below, paste it into the chatbot and, right after it, paste the text of your sermon (or attach the file, if the chatbot allows it). Then paste the chatbot's reply here.",
+  "Use qualquer chatbot de IA para transformar o seu sermão em slides. É só seguir estes passos:": "Use any AI chatbot to turn your sermon into slides. Just follow these steps:",
+  "Copie o prompt abaixo.": "Copy the prompt below.",
+  "Cole o prompt no seu chatbot preferido.": "Paste the prompt into your preferred chatbot.",
+  "Anexe o PDF do seu sermão, ou cole o texto dele logo depois do prompt, e envie.": "Attach your sermon PDF, or paste its text right after the prompt, and send it.",
+  "Copie o JSON que o chatbot gerar.": "Copy the JSON the chatbot generates.",
+  "Cole aqui embaixo a resposta do chatbot e toque em “Gerar slides”.": "Paste the chatbot's reply below and tap “Generate slides”.",
+  "Passos 2 a 4 · No chatbot": "Steps 2 to 4 · In the chatbot",
   "Este app não envia o seu sermão para lugar nenhum. O texto só vai para o chatbot que você escolher, quando você mesmo colar lá.": "This app does not send your sermon anywhere. The text only goes to the chatbot you choose, when you paste it there yourself.",
-  "1. Copie o prompt": "1. Copy the prompt",
+  "Passo 1 · Copie o prompt": "Step 1 · Copy the prompt",
   "Duração total desejada, em minutos (opcional)": "Desired total length, in minutes (optional)",
   "Copiar prompt": "Copy prompt",
-  "2. Cole a resposta do chatbot": "2. Paste the chatbot's reply",
+  "Passo 5 · Cole a resposta do chatbot aqui": "Step 5 · Paste the chatbot's reply here",
   "Resposta do chatbot (JSON)": "Chatbot reply (JSON)",
   "Gerar slides": "Generate slides",
   "Também é possível abrir um arquivo .srm salvo no computador em": "You can also open a .srm file saved on your computer in",
@@ -3209,6 +3215,16 @@ globalThis.PulpitBoot = Object.freeze({ applyAppearance });
   .view button:disabled { opacity: .4; cursor: default; }
   .view .toolbar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin: 16px 0; }
   .view ul, .view ol { margin: 0; padding: 0; list-style: none; }
+  .view ol.steps { counter-reset: step; margin: 4px 0 16px; display: grid; gap: 10px; }
+  .view ol.steps[start="2"] { counter-reset: step 1; }
+  .view ol.steps > li { counter-increment: step; display: flex; gap: 12px; align-items: baseline; color: var(--fg); }
+  .view ol.steps > li::before {
+    content: counter(step); flex: none; width: 1.75em; height: 1.75em; border-radius: 50%; display: inline-grid; place-items: center;
+    background: var(--fg); color: var(--bg); font-weight: 700; font-size: 14px; transform: translateY(-1px);
+  }
+  #promptChatbotSteps { margin: 24px 0 0; }
+  #promptChatbotSteps .steps-title { font-weight: 600; color: var(--fg); margin: 0 0 10px; }
+  #promptChatbotSteps ol.steps { margin: 0; }
   .sr-only {
     position: absolute !important; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden;
     clip: rect(0 0 0 0); white-space: nowrap; border: 0;
@@ -3594,10 +3610,17 @@ globalThis.PulpitBoot = Object.freeze({ applyAppearance });
 <section class="view" id="view-prompt" aria-labelledby="promptHeading" hidden>
   <a class="voltar" href="#/">← Voltar à apresentação</a>
   <h1 id="promptHeading" tabindex="-1">Gerar slides com IA</h1>
-  <p id="promptIntro">Use qualquer chatbot de IA para transformar o seu sermão em slides: copie o prompt abaixo, cole no chatbot e, logo depois, cole o texto do seu sermão (ou anexe o arquivo, se o chatbot permitir). Depois, cole aqui a resposta do chatbot.</p>
+  <p id="promptIntro">Use qualquer chatbot de IA para transformar o seu sermão em slides. É só seguir estes passos:</p>
+  <ol id="promptSteps" class="steps">
+    <li>Copie o prompt abaixo.</li>
+    <li>Cole o prompt no seu chatbot preferido.</li>
+    <li>Anexe o PDF do seu sermão, ou cole o texto dele logo depois do prompt, e envie.</li>
+    <li>Copie o JSON que o chatbot gerar.</li>
+    <li>Cole aqui embaixo a resposta do chatbot e toque em “Gerar slides”.</li>
+  </ol>
   <p id="promptPrivacy">Este app não envia o seu sermão para lugar nenhum. O texto só vai para o chatbot que você escolher, quando você mesmo colar lá.</p>
 
-  <h2>1. Copie o prompt</h2>
+  <h2>Passo 1 · Copie o prompt</h2>
   <label for="promptMinutes">Duração total desejada, em minutos (opcional)</label>
   <input id="promptMinutes" type="number" min="1" max="240" step="1" inputmode="numeric">
   <p id="promptMinutesHint" class="hint" aria-live="polite"></p>
@@ -3608,7 +3631,16 @@ globalThis.PulpitBoot = Object.freeze({ applyAppearance });
   </div>
   <p id="promptCopyStatus" role="status"></p>
 
-  <h2>2. Cole a resposta do chatbot</h2>
+  <div class="notice" id="promptChatbotSteps">
+    <p class="steps-title">Passos 2 a 4 · No chatbot</p>
+    <ol class="steps" start="2">
+      <li>Cole o prompt no seu chatbot preferido.</li>
+      <li>Anexe o PDF do seu sermão, ou cole o texto dele logo depois do prompt, e envie.</li>
+      <li>Copie o JSON que o chatbot gerar.</li>
+    </ol>
+  </div>
+
+  <h2>Passo 5 · Cole a resposta do chatbot aqui</h2>
   <label for="jsonInput">Resposta do chatbot (JSON)</label>
   <textarea id="jsonInput" rows="10" spellcheck="false" autocapitalize="off" autocomplete="off"></textarea>
   <div class="toolbar">
@@ -3807,7 +3839,7 @@ const MSG = {
   deleted: (name) => t("“{name}” foi excluído da biblioteca.", { name }),
   fork: t("Uma cópia do exemplo foi criada para você editar. O exemplo original continua disponível em “Sermões salvos”."),
   noSlides: t("Este sermão ainda não tem slides. Use “Editar” para adicioná-los."),
-  copied: t("Prompt copiado. Cole no chatbot e, logo depois, o texto do seu sermão (ou anexe o arquivo)."),
+  copied: t("Prompt copiado. Agora cole no seu chatbot preferido e anexe o PDF do sermão (ou cole o texto dele logo depois)."),
   copyFailed: t("Não foi possível copiar automaticamente. O prompt foi selecionado: copie-o manualmente."),
   durationEmpty: t("Deixe em branco para o chatbot estimar o tempo de cada slide."),
   durationInvalid: t("Use um número inteiro de 1 a 240, ou deixe em branco."),

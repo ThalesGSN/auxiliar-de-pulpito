@@ -123,7 +123,7 @@ test("[R-8.6][N-12.3] with a localStorage getter that throws, the app loads, the
       },
     });
   });
-  await page.goto("/index.html");
+  await page.goto("/app/index.html");
   await expect(page.locator("#stage .capa h1.titulo")).toHaveText("Sem área VIP na casa do Rei");
   await page.locator("#btnStart").click();
   await expect(count(page)).toHaveText("1 / 10");
@@ -131,7 +131,7 @@ test("[R-8.6][N-12.3] with a localStorage getter that throws, the app loads, the
   await expect(count(page)).toHaveText("2 / 10");
 
   const message =
-    "O armazenamento deste navegador está indisponível (por exemplo, em uma janela privada). Nada será guardado depois que a página for fechada: use “Salvar JSON” para não perder o trabalho.";
+    "O armazenamento deste navegador está indisponível (por exemplo, em uma janela privada). Nada será guardado depois que a página for fechada: use “Salvar arquivo” para não perder o trabalho.";
   await go(page, "#/biblioteca");
   await expect(page.locator("#storageUnavailable")).toBeVisible();
   await expect(page.locator("#storageUnavailable")).toHaveText(message);

@@ -4,7 +4,7 @@ const { sermon, cover, item, sessionState } = require("./helpers/sermons");
 const { fixtureText } = require("./helpers/fixtures");
 
 const NOTICE =
-  "Atenção: os sermões salvos aqui ficam guardados apenas neste navegador, neste aparelho. Eles não são permanentes: limpar os dados de navegação, usar uma janela privada (anônima) ou trocar de navegador ou de aparelho pode apagá-los. Para não perder nada, use “Salvar JSON no computador” e guarde os arquivos em uma pasta fácil de encontrar.";
+  "Atenção: os sermões salvos aqui ficam guardados apenas neste navegador, neste aparelho. Eles não são permanentes: limpar os dados de navegação, usar uma janela privada (anônima) ou trocar de navegador ou de aparelho pode apagá-los. Para não perder nada, use “Salvar arquivo no computador” e guarde os arquivos em uma pasta fácil de encontrar.";
 const MSG_UNSAVED = (title) =>
   `O sermão atual (“${title}”) tem alterações que não foram salvas na biblioteca nem exportadas. Se continuar, elas serão perdidas. Continuar?`;
 
@@ -41,14 +41,14 @@ test("[N-11.2] the notice stays visible with saved sermons too", async ({ page }
 test("[N-11.1][N-3.2] the page for the example: headings, current sermon, labels, buttons and the empty list", async ({ page }) => {
   await openLibrary(page);
   await expect(page.locator("#libraryHeading")).toHaveText("Sermões salvos");
-  await expect(page.locator("#view-library h2")).toHaveText(["Sermão atual", "Biblioteca"]);
+  await expect(page.locator("#view-library h2")).toHaveText(["Sermão atual", "Google Drive", "Biblioteca"]);
   await expect(page.locator("#libCurrentTitle")).toHaveText("Sem área VIP na casa do Rei");
   await expect(page.locator("#libCurrentExample")).toHaveText("Sermão de exemplo");
   await expect(page.locator("#libCurrentExample")).toBeVisible();
   await expect(page.locator("#libCurrentDirty")).toBeHidden();
   await expect(page.locator("#btnLibSave")).toHaveText("Salvar na biblioteca");
-  await expect(page.locator("#btnLibExport")).toHaveText("Salvar JSON no computador");
-  await expect(page.locator("#btnLibOpen")).toHaveText("Abrir arquivo JSON");
+  await expect(page.locator("#btnLibExport")).toHaveText("Salvar arquivo no computador");
+  await expect(page.locator("#btnLibOpen")).toHaveText("Abrir arquivo");
   await expect(page.locator("#btnLoadExample")).toHaveText("Carregar sermão de exemplo");
   await expect(page.locator("#libNew")).toHaveText("Novo sermão");
   await expect(page.locator("#libNew")).toHaveAttribute("href", "#/novo");
@@ -244,7 +244,7 @@ test("[N-12.3] when the browser refuses the library write, saving shows the mess
   });
   await page.locator("#btnLibSave").click();
   await expect(status(page)).toHaveText(
-    "Não foi possível salvar na biblioteca: o armazenamento do navegador está cheio ou indisponível. Use “Salvar JSON” para guardar um arquivo."
+    "Não foi possível salvar na biblioteca: o armazenamento do navegador está cheio ou indisponível. Use “Salvar arquivo” para guardar um arquivo."
   );
   await expect(page.locator("#libCurrentDirty")).toBeVisible();
   await expect(page.locator("#libraryList li")).toHaveCount(0);

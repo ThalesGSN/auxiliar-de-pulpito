@@ -13,13 +13,13 @@ async function openLibrary(page, options = {}) {
   await expect(page.locator("body")).toHaveAttribute("data-view", "library");
 }
 
-test("[N-10.2] the Abrir arquivo JSON button opens the hidden file input", async ({ page }) => {
+test("[N-10.2] the Abrir arquivo button opens the hidden file input", async ({ page }) => {
   await openLibrary(page);
   const input = page.locator("#fileInput");
   await expect(input).toHaveAttribute("type", "file");
-  await expect(input).toHaveAttribute("accept", ".json,application/json");
+  await expect(input).toHaveAttribute("accept", ".srm,.json,application/json");
   await expect(input).toBeHidden();
-  await expect(page.locator("#btnLibOpen")).toHaveText("Abrir arquivo JSON");
+  await expect(page.locator("#btnLibOpen")).toHaveText("Abrir arquivo");
   const [chooser] = await Promise.all([page.waitForEvent("filechooser"), page.locator("#btnLibOpen").click()]);
   expect(chooser.isMultiple()).toBe(false);
 });
@@ -70,13 +70,13 @@ test("[N-10.2] the same file can be opened twice in a row", async ({ page }) => 
   await expect(result(page).locator("p.import-summary")).toHaveText("Sermão “Sermão A” carregado com 1 slide.");
 });
 
-test("[N-10.1][N-2.7][N-3.1] Salvar JSON on the example downloads the exact example file; opening it brings the example back", async ({ page }) => {
+test("[N-10.1][N-2.7][N-3.1] Salvar arquivo on the example downloads the exact example file; opening it brings the example back", async ({ page }) => {
   await openLibrary(page);
   const [download] = await Promise.all([page.waitForEvent("download"), page.locator("#btnLibExport").click()]);
-  expect(download.suggestedFilename()).toBe("sem-area-vip-na-casa-do-rei.json");
+  expect(download.suggestedFilename()).toBe("sem-area-vip-na-casa-do-rei.srm");
   const downloaded = fs.readFileSync(await download.path(), "utf8");
   expect(downloaded).toBe(exampleText());
-  await expect(page.locator("#libraryStatus")).toHaveText("Arquivo “sem-area-vip-na-casa-do-rei.json” gerado para download.");
+  await expect(page.locator("#libraryStatus")).toHaveText("Arquivo “sem-area-vip-na-casa-do-rei.srm” gerado para download.");
 
   await page.locator("#fileInput").setInputFiles(file("outro.json", fixtureText("collision-a.json")));
   await expect(result(page)).toHaveAttribute("data-state", "success");
@@ -91,19 +91,19 @@ test("[N-10.1][N-2.7][N-3.1] Salvar JSON on the example downloads the exact exam
   expect((await workingCopy(page)).sermon.id).toBe("sermao-exemplo");
 });
 
-test("[N-10.1] Salvar JSON from the editor downloads the working copy in canonical form and clears the unsaved mark", async ({ page }) => {
+test("[N-10.1] Salvar arquivo from the editor downloads the working copy in canonical form and clears the unsaved mark", async ({ page }) => {
   await openApp(page, { hash: "#/editar" });
   await page.locator("#edTitle").fill("Meu sermão baixado");
   expect((await workingCopy(page)).dirty).toBe(true);
   const [download] = await Promise.all([page.waitForEvent("download"), page.locator("#btnEditorExport").click()]);
-  expect(download.suggestedFilename()).toBe("meu-sermao-baixado.json");
+  expect(download.suggestedFilename()).toBe("meu-sermao-baixado.srm");
   const body = fs.readFileSync(await download.path(), "utf8");
   const parsed = JSON.parse(body);
   expect(parsed.title).toBe("Meu sermão baixado");
   expect(parsed.schemaVersion).toBe(1);
   expect(Object.keys(parsed)).toEqual(["schemaVersion", "id", "title", "passage", "reading", "slides"]);
   expect(body).toBe(JSON.stringify(parsed, null, 2) + "\n");
-  await expect(page.locator("#editorStatus")).toHaveText("Arquivo “meu-sermao-baixado.json” gerado para download.");
+  await expect(page.locator("#editorStatus")).toHaveText("Arquivo “meu-sermao-baixado.srm” gerado para download.");
   expect((await workingCopy(page)).dirty).toBe(false);
   await go(page, "#/biblioteca");
   await expect(page.locator("#libCurrentDirty")).toBeHidden();
@@ -114,7 +114,7 @@ test("[N-10.1] Salvar JSON from the editor downloads the working copy in canonic
 // ---------------------------------------------------------------------------
 
 const MSG_WORKING_SAVE_FAILED =
-  "Atenção: não foi possível guardar as alterações neste navegador. Use “Salvar JSON” para não perder o trabalho.";
+  "Atenção: não foi possível guardar as alterações neste navegador. Use “Salvar arquivo” para não perder o trabalho.";
 
 test("[14.5][N-10.2][N-12.3] opening a file whose working-copy write fails shows the warning after the success line in #libraryImportResult", async ({ page }) => {
   await openLibrary(page);

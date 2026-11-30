@@ -58,7 +58,7 @@ async function presenterStyleTable(page) {
 async function openPresenter(page, colorScheme) {
   await page.emulateMedia({ colorScheme, reducedMotion: "reduce" });
   await page.clock.install({ time: T0 });
-  await page.goto("/index.html");
+  await page.goto("/app/index.html");
   await page.clock.pauseAt(T0 + 10_000);
   await expect(page.locator("#stage .capa")).toBeVisible();
 }
@@ -134,7 +134,7 @@ test("[N-15.1][A-4] the cover nav has exactly Editar, Novo sermão, Gerar com IA
 });
 
 test("[A-4][N-1.5] #/aparencia is an unknown route: opened directly or by a hash change it shows the presenter", async ({ page }) => {
-  await page.goto("/index.html#/aparencia");
+  await page.goto("/app/index.html#/aparencia");
   await expect(page.locator("body")).toHaveAttribute("data-view", "presenter");
   await expect(page).toHaveTitle("Lighthouse app");
   await expect(page.locator("#stage .capa")).toBeVisible();

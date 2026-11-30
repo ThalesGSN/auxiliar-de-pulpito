@@ -9,7 +9,7 @@ const C = loadCore();
 // PLAN.md 4.13: the complete export list.
 const CONSTANT_NAMES = [
   "SCHEMA_VERSION", "EXAMPLE_ID", "LIMITS", "STORAGE_KEYS", "DEFAULT_SETTINGS", "THEME_COLORS",
-  "MIN_CONTRAST", "ACCENT_PRESETS", "FONTS", "PROMPT_EXAMPLE", "EDITOR_HISTORY",
+  "MIN_CONTRAST", "ACCENT_PRESETS", "FONTS", "PROMPT_EXAMPLE", "EDITOR_HISTORY", "SERMON_FILE_EXT", "DRIVE",
 ];
 const FUNCTION_NAMES = [
   "parseJson", "extractJson", "readSermonText", "validateSermon", "serializeSermon", "exportFilename",
@@ -31,6 +31,8 @@ const FUNCTION_NAMES = [
   "insertSlideAfter", "duplicateSlide", "deleteSlide", "splitEntry", "joinEntry", "stepMinutes",
   "changeBlockKind", "createHistory", "historyRecord", "historyUndo", "historyRedo", "canUndo", "canRedo",
   "resolveAppearance", "changeAppearance",
+  // Google Drive
+  "buildOAuthUrl", "parseOAuthRedirect", "driveFolderQuery", "driveFilesQuery", "buildMultipartBody",
 ];
 
 function isDeepFrozen(value) {

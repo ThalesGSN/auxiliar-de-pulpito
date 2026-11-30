@@ -37,7 +37,7 @@ module.exports = defineConfig({
   },
   webServer: {
     command: "node scripts/serve.mjs",
-    url: "http://127.0.0.1:4173/index.html",
+    url: "http://127.0.0.1:4173/app/index.html",
     reuseExistingServer: !process.env.CI,
     env: { PORT: "4173" },
   },

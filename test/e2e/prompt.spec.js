@@ -15,7 +15,7 @@ const COPIED = "Prompt copiado. Cole no chatbot e, logo depois, o texto do seu s
 const COPY_FAILED = "Não foi possível copiar automaticamente. O prompt foi selecionado: copie-o manualmente.";
 
 test("[N-4.1][N-4.2][N-1.6] the prompt page: texts, fields and the live prompt", { tag: ["@mobile"] }, async ({ page }) => {
-  await page.goto("/index.html#/prompt");
+  await page.goto("/app/index.html#/prompt");
   await expect(page.locator("#promptHeading")).toHaveText("Gerar slides com IA");
   await expect(page.locator("#promptIntro")).toHaveText(INTRO);
   await expect(page.locator("#promptPrivacy")).toHaveText(PRIVACY);
@@ -42,14 +42,14 @@ test("[N-4.1][N-4.2][N-1.6] the prompt page: texts, fields and the live prompt",
     await expect(page.locator("#jsonInput")).toHaveAttribute(attr, value);
   }
   await expect(page.locator("#btnLoadJson")).toHaveText("Gerar slides");
-  await expect(page.locator("#promptFileHint")).toHaveText("Também é possível abrir um arquivo .json salvo no computador em Sermões salvos.");
+  await expect(page.locator("#promptFileHint")).toHaveText("Também é possível abrir um arquivo .srm salvo no computador em Sermões salvos.");
   const link = page.locator("#promptFileHint a");
   await expect(link).toHaveText("Sermões salvos");
   await expect(link).toHaveAttribute("href", "#/biblioteca");
 });
 
 test("[N-4.3] a valid total updates the prompt and the hint; an invalid one falls back to estimating", { tag: ["@mobile"] }, async ({ page }) => {
-  await page.goto("/index.html#/prompt");
+  await page.goto("/app/index.html#/prompt");
   const minutes = page.locator("#promptMinutes");
 
   await minutes.fill("30");
@@ -76,7 +76,7 @@ test("[N-4.3] a valid total updates the prompt and the hint; an invalid one fall
 
 test("[N-4.4] with clipboard permission the prompt is copied and the status says so", async ({ page, context }) => {
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
-  await page.goto("/index.html#/prompt");
+  await page.goto("/app/index.html#/prompt");
   await page.locator("#promptMinutes").fill("20");
   await expect(hint(page)).toHaveText("O chatbot vai distribuir 20 minutos entre os slides.");
   await page.locator("#btnCopyPrompt").click();
@@ -96,7 +96,7 @@ test("[N-4.4] when the Clipboard API rejects, the fallback selects the prompt an
       return true;
     };
   });
-  await page.goto("/index.html#/prompt");
+  await page.goto("/app/index.html#/prompt");
   await page.locator("#btnCopyPrompt").click();
   await expect(page.locator("#promptCopyStatus")).toHaveText(COPIED);
   const calls = await page.evaluate(() => window.__copies);
@@ -116,7 +116,7 @@ test("[N-4.4] when the Clipboard API is absent the fallback is used as well", as
       return true;
     };
   });
-  await page.goto("/index.html#/prompt");
+  await page.goto("/app/index.html#/prompt");
   await page.locator("#btnCopyPrompt").click();
   await expect(page.locator("#promptCopyStatus")).toHaveText(COPIED);
   expect(await page.evaluate(() => window.__copies)).toBe(1);
@@ -127,7 +127,7 @@ test("[N-4.4][N-14.3] when copying fails the status says so and the whole prompt
     Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText: () => Promise.reject(new Error("blocked")) } });
     document.execCommand = () => false;
   });
-  await page.goto("/index.html#/prompt");
+  await page.goto("/app/index.html#/prompt");
   await page.locator("#btnCopyPrompt").click();
   await expect(page.locator("#promptCopyStatus")).toHaveText(COPY_FAILED);
   await expect(text(page)).toBeFocused();

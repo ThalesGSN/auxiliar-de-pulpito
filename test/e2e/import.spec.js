@@ -249,7 +249,7 @@ test("[N-5.1][N-12.1] an imported sermon is the working copy and survives a relo
 // ---------------------------------------------------------------------------
 
 const MSG_WORKING_SAVE_FAILED =
-  "Atenção: não foi possível guardar as alterações neste navegador. Use “Salvar JSON” para não perder o trabalho.";
+  "Atenção: não foi possível guardar as alterações neste navegador. Use “Salvar arquivo” para não perder o trabalho.";
 
 for (const [label, errorName] of [["quota", "QuotaExceededError"], ["unavailable", "SecurityError"]]) {
   test(`[14.5][N-12.3] an import whose working-copy write fails (${label}) still loads, and the warning follows the success line in #jsonResult`, async ({ page }) => {

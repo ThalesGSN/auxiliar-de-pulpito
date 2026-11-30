@@ -1,0 +1,70 @@
+const { test, expect } = require("@playwright/test");
+const { trackErrors, seedWorkingCopy } = require("./helpers/app");
+const { sermon, cover, item } = require("./helpers/sermons");
+
+const LANG_KEY = "lighthouse-landing:lang";
+
+test("[landing] the three actions point at the app, its example and its saved sermons", { tag: ["@mobile"] }, async ({ page }) => {
+  const errors = trackErrors(page);
+  await page.goto("/");
+  await expect(page.locator("#heroOpen")).toHaveAttribute("href", "app/");
+  await expect(page.locator("#heroExample")).toHaveAttribute("href", "app/#/exemplo");
+  await expect(page.locator("#heroLoad")).toHaveAttribute("href", "app/#/biblioteca");
+  await expect(page.locator("#footExample")).toHaveAttribute("href", "app/#/exemplo");
+  await expect(page.locator("#footLoad")).toHaveAttribute("href", "app/#/biblioteca");
+  errors.assertNone();
+});
+
+test("[landing] Portuguese by default; the switch turns the page to English and the choice survives a reload", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.locator("html")).toHaveAttribute("lang", "pt-BR");
+  await expect(page.locator("h1")).toHaveText("Apresentador de sermões para quem prega");
+  await page.locator("#langSwitch").click();
+  await expect(page.locator("html")).toHaveAttribute("lang", "en");
+  await expect(page.locator("h1")).toHaveText("Sermon presenter for preachers");
+  await expect(page.locator("#heroExample")).toHaveText("See the example sermon");
+  await expect(page.locator("#langSwitch")).toHaveText("PT");
+  expect(await page.evaluate((k) => localStorage.getItem(k), LANG_KEY)).toBe("en");
+  await page.reload();
+  await expect(page.locator("h1")).toHaveText("Sermon presenter for preachers");
+  await page.locator("#langSwitch").click();
+  await expect(page.locator("html")).toHaveAttribute("lang", "pt-BR");
+  await expect(page.locator("h1")).toHaveText("Apresentador de sermões para quem prega");
+});
+
+test("[landing] an English browser gets the English page", async ({ browser }) => {
+  const context = await browser.newContext({ locale: "en-US" });
+  const page = await context.newPage();
+  await page.goto(test.info().project.use.baseURL + "/");
+  await expect(page.locator("html")).toHaveAttribute("lang", "en");
+  await context.close();
+});
+
+test("[landing] 'Ver o sermão de exemplo' opens the app on the example's cover", async ({ page }) => {
+  await seedWorkingCopy(page, sermon({ id: "estudo-a", title: "Estudo A", slides: [cover(), item("A1")] }));
+  await page.goto("/");
+  await page.locator("#heroExample").click();
+  await expect(page).toHaveURL(/\/app\/#\/$/);
+  await expect(page.locator("body")).toHaveAttribute("data-view", "presenter");
+  await expect(page.locator("#exampleBadge")).toBeVisible();
+});
+
+test("[landing] 'Carregar um sermão' opens Sermões salvos, where a file can be opened", async ({ page }) => {
+  await page.goto("/");
+  await page.locator("#heroLoad").click();
+  await expect(page.locator("body")).toHaveAttribute("data-view", "library");
+  await expect(page.locator("#btnLibOpen")).toBeVisible();
+});
+
+test("[landing] the page loads nothing from another origin", async ({ page }) => {
+  const origin = new URL(test.info().project.use.baseURL).origin;
+  const foreign = [];
+  page.on("request", (r) => {
+    if (new URL(r.url()).origin !== origin && !r.url().startsWith("data:")) foreign.push(r.url());
+  });
+  await page.goto("/");
+  await page.waitForLoadState("networkidle");
+  await page.mouse.wheel(0, 20000);
+  await page.waitForLoadState("networkidle");
+  expect(foreign).toEqual([]);
+});

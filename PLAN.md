@@ -824,7 +824,7 @@ The `padrao` strings are exactly the current CSS stacks, so the default is pixel
 ### 5.2 Working copy (single source of truth for the presented and edited sermon)
 
 - The presenter, the editor and the export all read the working copy. Every editor input updates it in memory and immediately writes `pulpito-app:current`. Switching views therefore never loses data, and a reload restores it (N-12.1).
-- `dirty` is `true` after any editor change and after a fork. It becomes `false` after "Salvar na biblioteca", after "Salvar JSON" and on activation of another sermon. A reading paste does **not** set `dirty`, because its text is also kept under `pulpito:<id>:leitura`.
+- `dirty` is `true` after any editor change and after a fork. It becomes `false` after "Salvar na biblioteca", after "Salvar arquivo" and on activation of another sermon. A reading paste does **not** set `dirty`, because its text is also kept under `pulpito:<id>:leitura`.
 - **Boot sequence:**
   1. Storage is `localStorage` if a `getItem` probe does not throw. Otherwise it is `createMemoryStorage()`, and `storageAvailable` is set to `false`.
   2. The example is `validateSermon(JSON.parse(#example-sermon.textContent)).sermon`.
@@ -938,9 +938,9 @@ The `padrao` strings are exactly the current CSS stacks, so the default is pixel
 - Toolbar:
   - `button#btnEditorPresent` `Apresentar` goes to `#/`.
   - `button#btnEditorSave` `Salvar na biblioteca`.
-  - `button#btnEditorExport` `Salvar JSON`.
+  - `button#btnEditorExport` `Salvar arquivo`.
 - `p#editorStatus` (`role="status"`).
-- `p#editorStorageNotice`: `Os dados ficam apenas neste navegador. Use “Salvar JSON” para guardar uma cópia segura no seu computador.`
+- `p#editorStorageNotice`: `Os dados ficam apenas neste navegador. Use “Salvar arquivo” para guardar uma cópia segura no seu computador.`
 - `p#editorStorageUnavailable` (`role="alert"`, hidden unless storage is unavailable): `MSG_STORAGE_UNAVAILABLE`.
 - `fieldset#edSermon`, legend `Sermão`:
   - `input#edTitle`, label `Título do sermão`;
@@ -977,7 +977,7 @@ The `padrao` strings are exactly the current CSS stacks, so the default is pixel
   - `a` `Cancelar` (`#/`).
 
 **`#view-library`**
-- `div#storageNotice` (`role="note"`), always visible: `Atenção: os sermões salvos aqui ficam guardados apenas neste navegador, neste aparelho. Eles não são permanentes: limpar os dados de navegação, usar uma janela privada (anônima) ou trocar de navegador ou de aparelho pode apagá-los. Para não perder nada, use “Salvar JSON no computador” e guarde os arquivos em uma pasta fácil de encontrar.`
+- `div#storageNotice` (`role="note"`), always visible: `Atenção: os sermões salvos aqui ficam guardados apenas neste navegador, neste aparelho. Eles não são permanentes: limpar os dados de navegação, usar uma janela privada (anônima) ou trocar de navegador ou de aparelho pode apagá-los. Para não perder nada, use “Salvar arquivo no computador” e guarde os arquivos em uma pasta fácil de encontrar.`
 - `p#storageUnavailable` (`role="alert"`, hidden unless storage is unavailable): `MSG_STORAGE_UNAVAILABLE`.
 - `h2` `Sermão atual`, then `p#libCurrent`, which contains:
   - `span#libCurrentTitle` with the title;
@@ -985,8 +985,8 @@ The `padrao` strings are exactly the current CSS stacks, so the default is pixel
   - `span#libCurrentDirty` `Alterações não salvas`, hidden unless `dirty`.
 - Buttons and links:
   - `button#btnLibSave` `Salvar na biblioteca`;
-  - `button#btnLibExport` `Salvar JSON no computador`;
-  - `button#btnLibOpen` `Abrir arquivo JSON`, which clicks `input#fileInput` (`type="file" accept=".json,application/json"`, `hidden`);
+  - `button#btnLibExport` `Salvar arquivo no computador`;
+  - `button#btnLibOpen` `Abrir arquivo`, which clicks `input#fileInput` (`type="file" accept=".srm,.json,application/json"`, `hidden`);
   - `button#btnLoadExample` `Carregar sermão de exemplo`;
   - `a#libNew` `Novo sermão` (`#/novo`).
 - `div#libraryStatus` (`role="status"`) and `div#libraryImportResult` (6.7, for opened files).
@@ -1052,9 +1052,9 @@ Native `confirm()` and `prompt()` are used because they are accessible, need no 
 | `MSG_REMOVE_SLIDE` | `confirm`, only if `slideHasContent` | `Remover o slide <k> (“<title>”)? O conteúdo dele será perdido.`, or `Remover o slide <k>? O conteúdo dele será perdido.` when the title is empty |
 | `MSG_REMOVE_BLOCK` | `confirm`, only if `blockHasContent` | `Remover o bloco “<label>”?`, or `Remover este bloco?` when the label is empty |
 | `MSG_TYPE_TO_READING` | `confirm`, when switching to reading with any non-empty point | `Mudar para leitura bíblica remove os lembretes deste slide. Continuar?` |
-| `MSG_STORAGE_UNAVAILABLE` | 5.5 | `O armazenamento deste navegador está indisponível (por exemplo, em uma janela privada). Nada será guardado depois que a página for fechada: use “Salvar JSON” para não perder o trabalho.` |
-| `MSG_LIBRARY_SAVE_FAILED` | status | `Não foi possível salvar na biblioteca: o armazenamento do navegador está cheio ou indisponível. Use “Salvar JSON” para guardar um arquivo.` |
-| `MSG_WORKING_SAVE_FAILED` | `#editorStatus` | `Atenção: não foi possível guardar as alterações neste navegador. Use “Salvar JSON” para não perder o trabalho.` |
+| `MSG_STORAGE_UNAVAILABLE` | 5.5 | `O armazenamento deste navegador está indisponível (por exemplo, em uma janela privada). Nada será guardado depois que a página for fechada: use “Salvar arquivo” para não perder o trabalho.` |
+| `MSG_LIBRARY_SAVE_FAILED` | status | `Não foi possível salvar na biblioteca: o armazenamento do navegador está cheio ou indisponível. Use “Salvar arquivo” para guardar um arquivo.` |
+| `MSG_WORKING_SAVE_FAILED` | `#editorStatus` | `Atenção: não foi possível guardar as alterações neste navegador. Use “Salvar arquivo” para não perder o trabalho.` |
 | saved | status | `Sermão salvo na biblioteca.` |
 | example not saved | status | `O sermão de exemplo está sempre disponível e não precisa ser salvo. Edite-o para criar a sua cópia.` |
 | exported | status | `Arquivo “<filename>” gerado para download.` |
@@ -1246,7 +1246,7 @@ Tests compare these after loading the example. Font lists are compared after spl
   2. Create `URL.createObjectURL(blob)`.
   3. Create a temporary `<a download="<exportFilename>">`, click it, remove it, and revoke the URL after 1 s.
   4. Set `dirty = false` and show the exported message.
-- **Open:** `#fileInput` (`accept=".json,application/json"`), with the 1 MiB limit and the same pipeline as paste (8.3).
+- **Open:** `#fileInput` (`accept=".srm,.json,application/json"`), with the 1 MiB limit and the same pipeline as paste (8.3).
 
 ### 8.9 Accent color and font
 
@@ -1265,7 +1265,7 @@ Tests compare these after loading the example. Font lists are compared after spl
 
 ### 9.1 Content Security Policy (exact `content`)
 
-`<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">`
+`<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src https://www.googleapis.com; base-uri 'none'; form-action 'none'">`
 
 All scripts are inline, so `'unsafe-inline'` is required. There is no `'unsafe-eval'`, so `eval` and `new Function` are blocked at runtime. `default-src 'none'` blocks every fetch, XHR, font, frame and media request.
 
@@ -1561,7 +1561,7 @@ Helpers live in `test/e2e/helpers/`:
 | `import` › collisions: save `collision-a` to the library, import `collision-b`; the id becomes `mesmo-id-2` and the `id-renamed` message appears; importing `collision-a` again keeps `mesmo-id` | N-5.3 | |
 | `import` › with `dirty` seeded: dismissing the confirm (exact `MSG_UNSAVED`) gives `cancelled` and nothing changes; accepting replaces the working copy | N-5.4, N-11.3 | |
 | `files` › opening a valid file loads it; an invalid file shows errors; a 1,048,577-byte buffer shows `O arquivo é grande demais (máximo 1 MB).`; the same file can be opened twice | N-10.2 | |
-| `files` › `Salvar JSON` on the example downloads `sem-area-vip-na-casa-do-rei.json`, byte-identical to `examples/sermao-exemplo.json`; opening the downloaded file shows the example again (badge, unchanged) | N-10.1, N-2.7, N-3.1 | |
+| `files` › `Salvar arquivo` on the example downloads `sem-area-vip-na-casa-do-rei.json`, byte-identical to `examples/sermao-exemplo.json`; opening the downloaded file shows the example again (badge, unchanged) | N-10.1, N-2.7, N-3.1 | |
 | `editor` › the fields show the working copy and carry the 8.5 `maxlength` values; `#editorExampleNotice` is shown for the example; opening and leaving the editor does not fork | N-9.1, N-3.2, N-3.4 | |
 | `editor` › the first edit on the example forks it: the fork status text, the notice and badge are gone, the export filename follows the new title, and `Carregar sermão de exemplo` brings back the labeled example | N-3.4, N-3.3 | |
 | `editor` › editing the title, passage and a slide title changes the presenter; switching views and reloading keep everything | N-9.4, N-12.1 | @mobile |
@@ -1812,7 +1812,7 @@ The reviewer's findings on the first implementation, as settled contract. **Wher
 
 ### 14.6 The library view refreshes after opening a file [files.spec.js]
 
-After a successful import from **Abrir arquivo JSON** in `#/biblioteca`, the view re-renders at once:
+After a successful import from **Abrir arquivo** in `#/biblioteca`, the view re-renders at once:
 - "Sermão atual" shows the new title.
 - The example flag and the `(atual)` tag follow the new working copy.
 

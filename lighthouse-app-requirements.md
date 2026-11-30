@@ -1,6 +1,6 @@
 # Pulpit Assistant — Requirements
 
-This document describes what the Pulpit Assistant (`index.html`) must do. It is based on the current implementation.
+This document describes what the Pulpit Assistant (`app/index.html`) must do. It is based on the current implementation.
 
 ## 1. Purpose
 
@@ -167,7 +167,7 @@ The sections below add the features of version 2. Each `N-x` id is stable and is
 
 ## 10. (N-1) Distribution, privacy and navigation
 
-- **N-1.1** The app is published as `index.html` at the root of the repository `ThalesGSN/lighthouse-app` and served by GitHub Pages (https://thalesgsn.github.io/lighthouse-app/). It also works offline and when opened from disk (`file://`).
+- **N-1.1** The app is published as `app/index.html` in the repository `ThalesGSN/lighthouse-app` and served by GitHub Pages (https://thalesgsn.github.io/lighthouse-app/app/). The root `index.html` is a landing page that links to the app, to the example sermon (`app/#/exemplo`) and to **Sermões salvos** (`app/#/biblioteca`). It also works offline and when opened from disk (`file://`).
 - **N-1.2** `index.html` stays a single self-contained file. It has four inline script blocks:
   - the example sermon (JSON);
   - a pure-logic core (`PulpitCore`, no DOM access);
@@ -183,7 +183,8 @@ The sections below add the features of version 2. Each `N-x` id is stable and is
   - `#/editar` (editor);
   - `#/novo` (new sermon);
   - `#/biblioteca` (saved sermons and files);
-  - `#/aparencia` (appearance).
+  - `#/aparencia` (appearance);
+  - `#/exemplo` (a deep link, used by the landing page: makes the example sermon current, asking first when there are unsaved changes, then replaces itself with `#/`).
 
   The browser back button works and routes can be deep-linked. An unknown route shows the presentation. Each page has its own document title.
 - **N-1.6** All new UI strings are in Brazilian Portuguese. JSON and settings field names are in English.
@@ -292,8 +293,9 @@ The sections below add the features of version 2. Each `N-x` id is stable and is
 
 ## 19. (N-10) Files
 
-- **N-10.1** "Salvar JSON" downloads the current sermon as a `.json` file, in schema v1 canonical form, named after the title.
-- **N-10.2** "Abrir arquivo JSON" opens a `.json` file from the computer (up to 1 MB). It uses exactly the same validation and messages as pasted JSON.
+- **N-10.1** "Salvar arquivo" downloads the current sermon as a `.srm` file (JSON content), in schema v1 canonical form, named after the title.
+- **N-10.2** "Abrir arquivo" opens a `.srm` file, or an older `.json` file, from the computer (up to 1 MB). It uses exactly the same validation and messages as pasted JSON.
+- **N-10.3** Google Drive (opt-in, hidden until `DRIVE.clientId` is set): "Salvar no Google Drive" saves the current sermon as `<slug>.srm` in the app's Drive folder, replacing a file of the same name. "Abrir do Google Drive" lists the app's `.srm` files there and opens one with the same limits and validation as a local file. Sign-in is Google's OAuth token flow by page redirect, with the `drive.file` scope only and a `state` nonce that is checked. The token is kept in `sessionStorage` only and removed from the address bar. No request reaches Google until a Drive button is clicked, and `connect-src` allows only `https://www.googleapis.com`.
 
 ## 20. (N-11) Saved sermons (library)
 
@@ -306,7 +308,7 @@ The sections below add the features of version 2. Each `N-x` id is stable and is
 
 - **N-12.1** The current sermon (the working copy) is stored in the browser and restored on reload. The session keys `pulpito:<id>` and `pulpito:<id>:leitura` keep their previous shapes.
 - **N-12.2** New app keys use the `pulpito-app:` prefix, so they can never collide with session keys. Before an id is used in any key, it is reduced to a lowercase slug: letters, digits and hyphens, up to 64 characters. A newly created id never inherits old session data.
-- **N-12.3** If storage is unavailable or full, the app keeps working. Explicit actions, such as saving to the library or saving edits, report the problem and suggest "Salvar JSON". When storage is unavailable altogether, the library and editor pages show a warning.
+- **N-12.3** If storage is unavailable or full, the app keeps working. Explicit actions, such as saving to the library or saving edits, report the problem and suggest "Salvar arquivo". When storage is unavailable altogether, the library and editor pages show a warning.
 - **N-12.4** Pasted reading text is written into the current sermon and is also kept under `pulpito:<id>:leitura`. When the verses are edited, that key is updated or removed, so an old paste never hides newer text. Loading a sermon whose verses are empty restores the text pasted for that id.
 
 ## 22. (N-13) Security

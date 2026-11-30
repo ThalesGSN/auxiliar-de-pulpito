@@ -11,3 +11,6 @@ private/
 # OS / editor
 .DS_Store
 *.swp
+
+# Taste Skill working files (checker output, history, Chrome profiles)
+.taste-skill/

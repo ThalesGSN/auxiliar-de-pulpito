@@ -729,6 +729,19 @@ const STORAGE_KEYS = deepFreeze({
 });
 
 const DEFAULT_SETTINGS = deepFreeze({ theme: "system", accent: "#e3b35b", font: "padrao" });
+/** The optional per-sermon timer options (see `timers` in the file format). */
+const DEFAULT_TIMERS = deepFreeze({ show: "both", totalMode: "up", warnPercent: 20, colorMode: "abrupt" });
+const TIMER_LIMITS = deepFreeze({ warnPercentMin: 5, warnPercentMax: 50 });
+const TIMER_SHOW = ["both", "total", "item", "none"];
+const TIMER_TOTAL_MODES = ["up", "down"];
+const TIMER_COLOR_MODES = ["abrupt", "gradual"];
+const isWarnPercent = (n) => Number.isInteger(n) && n >= TIMER_LIMITS.warnPercentMin && n <= TIMER_LIMITS.warnPercentMax;
+const TIMER_CHECKS = {
+  show: (v) => TIMER_SHOW.includes(v),
+  totalMode: (v) => TIMER_TOTAL_MODES.includes(v),
+  warnPercent: isWarnPercent,
+  colorMode: (v) => TIMER_COLOR_MODES.includes(v),
+};
 const THEMES = ["system", "light", "dark"];
 
 const THEME_COLORS = deepFreeze({
@@ -1162,12 +1175,47 @@ function uniqueId(base, taken) {
   }
 }
 
+/* ---------- 4b. Timer options ---------- */
+
+const timersAreDefault = (timers) => Object.keys(DEFAULT_TIMERS).every((key) => timers[key] === DEFAULT_TIMERS[key]);
+
+/** The sermon's timer options with every key set; missing or invalid values fall back to the defaults. Never throws. */
+function resolveTimers(sermon) {
+  const own = isObject(sermon) && isObject(sermon.timers) ? sermon.timers : {};
+  const out = {};
+  for (const key of Object.keys(DEFAULT_TIMERS)) out[key] = hasOwn(own, key) && TIMER_CHECKS[key](own[key]) ? own[key] : DEFAULT_TIMERS[key];
+  return out;
+}
+
+/** A copy of the sermon with the valid keys of the patch applied (null resets). Back to every default removes the field. */
+function changeTimers(sermon, patch) {
+  const copy = clone(sermon);
+  const next = resolveTimers(copy);
+  if (isObject(patch)) {
+    for (const key of Object.keys(DEFAULT_TIMERS)) {
+      if (hasOwn(patch, key) && TIMER_CHECKS[key](patch[key])) next[key] = patch[key];
+    }
+  } else if (patch === null) {
+    Object.assign(next, DEFAULT_TIMERS);
+  }
+  // Rebuilt so that `timers` sits between `appearance` and `slides`.
+  const { timers: ignored, slides, ...rest } = copy;
+  return timersAreDefault(next) ? { ...rest, slides } : { ...rest, timers: next, slides };
+}
+
+/** Which of the two presenter timers `show` turns on; an unknown value shows both. */
+function timerVisibility(show) {
+  const value = TIMER_SHOW.includes(show) ? show : DEFAULT_TIMERS.show;
+  return { total: value === "both" || value === "total", item: value === "both" || value === "item" };
+}
+
 /* ---------- 5. Validation: any input to the canonical sermon ---------- */
 
 const KNOWN_KEYS = {
-  root: ["schemaVersion", "id", "title", "passage", "reading", "appearance", "slides"],
+  root: ["schemaVersion", "id", "title", "passage", "reading", "appearance", "timers", "slides"],
   reading: ["reference", "version", "verses"],
   appearance: ["accent", "font"],
+  timers: ["show", "totalMode", "warnPercent", "colorMode"],
   verse: ["n", "text", "t"],
   slide: ["type", "label", "title", "minutes", "points", "details"],
   block: ["label", "items", "text", "paragraphs"],
@@ -1339,6 +1387,34 @@ function readAppearance(raw, v) {
   return Object.keys(out).length > 0 ? out : undefined;
 }
 
+const TIMER_WARNINGS = {
+  show: ["invalid-timers-show", 'deve ser "both", "total", "item" ou "none"; foi ignorado.'],
+  totalMode: ["invalid-timers-total-mode", 'deve ser "up" ou "down"; foi ignorado.'],
+  warnPercent: ["invalid-timers-warn-percent", "deve ser um número inteiro de {min} a {max}; foi ignorado."],
+  colorMode: ["invalid-timers-color-mode", 'deve ser "abrupt" ou "gradual"; foi ignorado.'],
+};
+
+/** Optional per-sermon timer options. Never an error: bad values are warned about and replaced by the defaults; undefined when nothing differs from them. */
+function readTimers(raw, v) {
+  if (isAbsent(raw)) return undefined;
+  if (!isObject(raw)) {
+    v.warn("invalid-timers", "timers", "deve ser um objeto; foi ignorado.");
+    return undefined;
+  }
+  const out = { ...DEFAULT_TIMERS };
+  for (const key of Object.keys(DEFAULT_TIMERS)) {
+    const value = ownValue(raw, key);
+    if (isAbsent(value)) continue;
+    if (TIMER_CHECKS[key](value)) out[key] = value;
+    else {
+      const [code, text] = TIMER_WARNINGS[key];
+      v.warn(code, "timers." + key, t(text, { min: TIMER_LIMITS.warnPercentMin, max: TIMER_LIMITS.warnPercentMax }));
+    }
+  }
+  v.warnUnknownKeys(raw, KNOWN_KEYS.timers, "timers");
+  return timersAreDefault(out) ? undefined : out;
+}
+
 /** `minutes`: a number or numeric text, 0 to 600, rounded to 2 decimals; 0 means absent. */
 function readMinutes(raw, path, v) {
   if (isAbsent(raw)) return undefined;
@@ -1476,13 +1552,14 @@ function validateSermon(input) {
   const passage = v.optionalString(ownValue(input, "passage"), "passage", LIMITS.len.passage) ?? (isString(rawReference) ? rawReference : "");
   const reading = readReading(rawReading, passage, v);
   const appearance = readAppearance(ownValue(input, "appearance"), v);
+  const timers = readTimers(ownValue(input, "timers"), v);
   const slides = readSlides(ownValue(input, "slides"), reading.reference, v);
   if (reading.reference === "" && slides && slides.some((s) => s.type === "reading")) {
     v.warn("reading-missing", "reading.reference", "está vazio, mas há um slide de leitura.");
   }
   v.warnUnknownKeys(input, KNOWN_KEYS.root, "");
   if (!v.isOk()) return fail();
-  const sermon = { schemaVersion: SCHEMA_VERSION, id, title, passage, reading, ...(appearance ? { appearance } : {}), slides };
+  const sermon = { schemaVersion: SCHEMA_VERSION, id, title, passage, reading, ...(appearance ? { appearance } : {}), ...(timers ? { timers } : {}), slides };
   return { ok: true, sermon, errors: [], warnings: v.issues.warning };
 }
 
@@ -1530,9 +1607,16 @@ function canonicalAppearance(appearance) {
   return Object.keys(out).length > 0 ? out : undefined;
 }
 
+/** The timers as all four keys in canonical order; undefined when they equal the defaults. */
+function canonicalTimers(sermon) {
+  const timers = resolveTimers(sermon);
+  return timersAreDefault(timers) ? undefined : timers;
+}
+
 function canonicalSermon(sermon) {
   const reading = sermon.reading;
   const appearance = canonicalAppearance(sermon.appearance);
+  const timers = canonicalTimers(sermon);
   return {
     schemaVersion: SCHEMA_VERSION,
     id: sermon.id,
@@ -1544,6 +1628,7 @@ function canonicalSermon(sermon) {
       verses: reading.verses.map((verse) => ({ n: verse.n, text: verse.text })),
     },
     ...(appearance ? { appearance } : {}),
+    ...(timers ? { timers } : {}),
     slides: sermon.slides.map(canonicalSlide),
   };
 }
@@ -1691,17 +1776,35 @@ function coverLabelLine(sermon) {
   return sermon.passage === "" ? estimate : sermon.passage + " · " + estimate;
 }
 
-/** The item countdown: rounded up while time is left, "+" overrun afterwards; yellow in the last 20%. */
-function itemTimerState(planMs, elapsedMs) {
-  if (!(planMs > 0)) return { visible: false, text: "", warn: false, over: false };
+/**
+ * The item countdown: rounded up while time is left, "+" overrun afterwards. Yellow in the last `warnPercent` (default 20%),
+ * all at once ("abrupt") or fading in with the elapsed share of the plan ("gradual"). Without `opts` the result keeps its
+ * original shape; with `opts` it also carries `intensity` (0..1), how much of the warning colour to show.
+ */
+function itemTimerState(planMs, elapsedMs, opts) {
+  const withOpts = opts !== undefined && opts !== null;
+  const extra = (intensity) => (withOpts ? { intensity } : {});
+  if (!(planMs > 0)) return { visible: false, text: "", warn: false, over: false, ...extra(0) };
   const left = planMs - elapsedMs;
   const over = left < 0;
-  return {
-    visible: true,
-    text: over ? "+" + formatClock(-left) : formatClock(left + 999),
-    warn: !over && left <= planMs * 0.2,
-    over,
-  };
+  const text = over ? "+" + formatClock(-left) : formatClock(left + 999);
+  const options = isObject(opts) ? opts : {};
+  if (options.colorMode === "gradual") {
+    const intensity = over ? 1 : clamp(elapsedMs / planMs, 0, 1);
+    return { visible: true, text, warn: !over && intensity > 0, over, ...extra(intensity) };
+  }
+  const percent = isWarnPercent(options.warnPercent) ? options.warnPercent : DEFAULT_TIMERS.warnPercent;
+  const warn = !over && left <= (planMs * percent) / 100;
+  return { visible: true, text, warn, over, ...extra(warn ? 1 : 0) };
+}
+
+/** The total timer: counts up (the elapsed clock) or, with a plan, down like the item timer; `mode` says which. */
+function totalTimerState(planMs, elapsedMs, opts) {
+  const options = isObject(opts) ? opts : {};
+  if (options.totalMode !== "down" || !(planMs > 0)) {
+    return { visible: true, text: formatClock(elapsedMs), warn: false, over: false, intensity: 0, mode: "up" };
+  }
+  return { ...itemTimerState(planMs, elapsedMs, options), visible: true, mode: "down" };
 }
 
 /** The editor minutes field: "2,5" is 2.5; empty, invalid or not positive means no minutes. */
@@ -2582,6 +2685,22 @@ const EN = deepFreeze({
   "está vazio.": "is empty.",
   "deve estar entre 1 e {max} (recebido: {value}).": "must be between 1 and {max} (got: {value}).",
   "deve ser um objeto; foi ignorado.": "must be an object; it was ignored.",
+  "deve ser \"both\", \"total\", \"item\" ou \"none\"; foi ignorado.": "must be \"both\", \"total\", \"item\" or \"none\"; it was ignored.",
+  "deve ser \"up\" ou \"down\"; foi ignorado.": "must be \"up\" or \"down\"; it was ignored.",
+  "deve ser um número inteiro de {min} a {max}; foi ignorado.": "must be a whole number from {min} to {max}; it was ignored.",
+  "deve ser \"abrupt\" ou \"gradual\"; foi ignorado.": "must be \"abrupt\" or \"gradual\"; it was ignored.",
+  "Cronômetro": "Timer",
+  "Mostrar": "Show",
+  "Geral e do item": "General and item",
+  "Só o geral": "General only",
+  "Só o do item": "Item only",
+  "Nenhum": "None",
+  "Cronômetro geral": "General timer",
+  "Progressivo": "Count up",
+  "Regressivo": "Countdown",
+  "Amarelo nos últimos (%)": "Yellow in the last (%)",
+  "Transição gradual para o amarelo": "Gradual fade to yellow",
+  "No modo gradual, o limite de amarelo não se aplica.": "In gradual mode the yellow threshold does not apply.",
   "não é uma cor válida (use o formato #rrggbb); foi ignorado.": "is not a valid color (use the #rrggbb format); it was ignored.",
   "não é uma fonte conhecida; foi ignorado.": "is not a known font; it was ignored.",
   "o texto \"{text}\" foi convertido para o número {value}.": "the text \"{text}\" was converted to the number {value}.",
@@ -2845,7 +2964,7 @@ globalThis.PulpitCore = Object.freeze({
   parseJson, extractJson, readSermonText, validateSermon, serializeSermon, exportFilename, sermonsEqual, isExampleSermon,
   slugify, uniqueId, resolveIdCollision, createEmptySermon, forkSermon,
   tokenizeInline, parseVerses, normalizeStoredVerses, parseVerseLines, formatVerseLines,
-  formatClock, formatMinutes, estimatedMinutes, slideLabelLine, coverLabelLine, itemTimerState,
+  formatClock, formatMinutes, estimatedMinutes, slideLabelLine, coverLabelLine, itemTimerState, totalTimerState,
   parseMinutesInput, parseDurationInput, formatDateTimeBR,
   createSession, normalizeSession, sessionStart, sessionGo, sessionTogglePause, sessionReset, sessionElapsed, sessionSlideElapsed,
   presentationLength, fitSession, createMemoryStorage, sessionKey, readingKey, readSession, writeSession, readReadingOverride, hasReadingOverride,
@@ -2856,6 +2975,7 @@ globalThis.PulpitCore = Object.freeze({
   buildPrompt, moveItem, moveSlide, createEmptySlide, changeSlideType, blockToEditor, editorToBlock, slideHasContent, blockHasContent,
   insertSlideAfter, duplicateSlide, deleteSlide, splitEntry, joinEntry, stepMinutes, changeBlockKind,
   createHistory, historyRecord, historyUndo, historyRedo, canUndo, canRedo, resolveAppearance, changeAppearance,
+  DEFAULT_TIMERS, TIMER_LIMITS, resolveTimers, changeTimers, timerVisibility,
   buildOAuthUrl, parseOAuthRedirect, driveFolderQuery, driveFilesQuery, buildMultipartBody, driveErrorKind,
   driveAppProperties, driveFileSummary,
   LOCALES, LOCALE_KEY, PROMPT_EXAMPLE_EN, localeFromTag, chooseLocale, setLocale, getLocale, t, readLocale, writeLocale, formatDecimal,
@@ -3010,6 +3130,13 @@ globalThis.PulpitBoot = Object.freeze({ applyAppearance });
     transition: opacity .2s;
   }
   .timer.paused { opacity: .45; }
+  .timer.warn { background: var(--warn-bg); color: var(--warn-fg); }
+  .timer.over { background: var(--over-bg); color: var(--over-fg); }
+  /* gradual: the share of the warning colour follows --warn-mix (0..1); `over` still wins */
+  .timer.gradual:not(.over), .slide-timer.gradual:not(.over) { background: color-mix(in srgb, var(--warn-bg) calc(var(--warn-mix, 0) * 100%), transparent); }
+  .timer.gradual:not(.over) { color: color-mix(in srgb, var(--warn-fg) calc(var(--warn-mix, 0) * 100%), var(--fg)); }
+  .slide-timer.gradual:not(.over) b, .slide-timer.gradual:not(.over) span { color: color-mix(in srgb, var(--warn-fg) calc(var(--warn-mix, 0) * 100%), var(--fg)); }
+  .slide-timer.gradual:not(.over) span { color: color-mix(in srgb, var(--warn-fg) calc(var(--warn-mix, 0) * 100%), var(--muted)); }
   .top-left { display: flex; align-items: center; gap: 16px; }
   .slide-timer {
     display: flex; align-items: center; gap: 10px;
@@ -3023,6 +3150,7 @@ globalThis.PulpitBoot = Object.freeze({ applyAppearance });
   .slide-timer.warn b, .slide-timer.warn span { color: var(--warn-fg); }
   .slide-timer.over b, .slide-timer.over span { color: var(--over-fg); }
   .slide-timer.paused { opacity: .45; }
+  .timer[hidden], .slide-timer[hidden] { display: none; }
   .timer.paused::after { content: " ❚❚"; font-size: .55em; vertical-align: middle; }
   .btn-det {
     font-size: 15px; color: var(--muted); padding: 8px 14px; border-radius: 999px;
@@ -3463,6 +3591,11 @@ globalThis.PulpitBoot = Object.freeze({ applyAppearance });
     pointer-events: none; opacity: 0; transition: opacity .12s var(--ease); z-index: 1;
   }
   .ed-design-reset:hover::after, .ed-design-reset:focus-visible::after { opacity: 1; }
+  .ed-design .timer-row { display: grid; grid-template-columns: minmax(0, 1fr) 150px; align-items: center; gap: 4px 12px; margin: 6px 0; }
+  .ed-design .timer-row label { margin: 0; font-weight: 400; }
+  .ed-design .timer-row input:disabled { opacity: .45; }
+  .view .ed-design .timer-row :is(select, input) { width: 100%; min-height: 36px; padding: 6px 10px; }
+  .ed-design input[type=checkbox] { accent-color: var(--accent); width: 20px; height: 20px; margin: 0; flex: none; }
   #view-editor .ed-design input[type=color] { display: block; width: 52px; height: 34px; margin-top: 6px; border-radius: 8px; }
 
   /* avisos e corpo */
@@ -3685,6 +3818,7 @@ globalThis.PulpitBoot = Object.freeze({ applyAppearance });
   @media (max-width: 767px) {
     :is(.view, .lib-panel) :is(button, select, textarea, input:not([type=radio]):not([type=checkbox]):not([type=file])) { min-height: 44px; }
     .view label.choice { min-height: 44px; }
+    .ed-design input[type=checkbox] { width: 44px; height: 44px; margin: 0 -12px; }
     #view-editor { --ed-tap: 44px; }
     #view-editor .ed-history button { min-width: 44px; }
     #view-editor .ed-thumb-menu { width: 44px; height: 44px; }
@@ -3855,6 +3989,17 @@ globalThis.PulpitBoot = Object.freeze({ applyAppearance });
         </fieldset>
         <fieldset id="fontGroup">
           <legend>Fonte do sermão</legend>
+        </fieldset>
+        <fieldset id="timerGroup">
+          <legend>Cronômetro</legend>
+          <div class="timer-row"><label for="timerShow">Mostrar</label>
+            <select id="timerShow"><option value="both">Geral e do item</option><option value="total">Só o geral</option><option value="item">Só o do item</option><option value="none">Nenhum</option></select></div>
+          <div class="timer-row"><label for="timerTotalMode">Cronômetro geral</label>
+            <select id="timerTotalMode"><option value="up">Progressivo</option><option value="down">Regressivo</option></select></div>
+          <div class="timer-row"><label for="timerWarnPercent">Amarelo nos últimos (%)</label>
+            <input id="timerWarnPercent" type="number" min="5" max="50" step="1" inputmode="numeric"></div>
+          <label class="choice" for="timerGradual"><input id="timerGradual" type="checkbox"><span>Transição gradual para o amarelo</span></label>
+          <p id="timerWarnNote" class="hint" aria-live="polite" hidden></p>
         </fieldset>
       </div>
     </div>
@@ -4238,16 +4383,32 @@ function enterFullscreen() {
 function tick() {
   const now = Date.now();
   const paused = session.started && !session.runSince;
+  const options = core.resolveTimers(working.sermon);
+  const shown = core.timerVisibility(options.show);
+  const gradual = options.colorMode === "gradual";
   const timer = $("timer");
-  timer.textContent = core.formatClock(core.sessionElapsed(session, now));
+  timer.hidden = !shown.total;
+  const total = core.totalTimerState(core.estimatedMinutes(working.sermon) * 60000, core.sessionElapsed(session, now), options);
+  timer.textContent = total.text;
+  timer.dataset.mode = total.mode;
   timer.classList.toggle("paused", paused);
-  const state = core.itemTimerState((currentSlide().minutes || 0) * 60000, core.sessionSlideElapsed(session, now));
+  paintTimer(timer, total, gradual);
+  const state = core.itemTimerState((currentSlide().minutes || 0) * 60000, core.sessionSlideElapsed(session, now), options);
   const box = $("slideTimerBox");
+  box.hidden = !shown.item;
   box.style.visibility = state.visible ? "" : "hidden";
   if (state.visible) $("slideTimer").textContent = state.text;
-  box.classList.toggle("over", state.over);
-  box.classList.toggle("warn", state.warn);
   box.classList.toggle("paused", paused);
+  paintTimer(box, state, gradual);
+}
+
+/** The warning colours of a timer: classes `warn` / `over` (abrupt), or `gradual` with the share of colour in --warn-mix. */
+function paintTimer(node, state, gradual) {
+  node.classList.toggle("over", state.over);
+  node.classList.toggle("warn", state.warn && !gradual);
+  node.classList.toggle("gradual", gradual);
+  if (gradual) node.style.setProperty("--warn-mix", String(Math.round(state.intensity * 1000) / 1000));
+  else node.style.removeProperty("--warn-mix");
 }
 
 /* ---------- 5. Presenter: rendering ---------- */
@@ -5178,6 +5339,7 @@ function refreshDesign() {
   checkRadio("font", look.font);
   $("accentCustom").value = look.accent;
   $("btnAppearanceReset").hidden = !working.sermon.appearance;
+  refreshTimerControls();
   const theme = document.documentElement.dataset.theme;
   const shown = core.effectiveAccent(look, theme);
   $("accentNote").textContent = shown === look.accent ? "" : MSG.accentAdjusted(theme, shown);
@@ -5197,6 +5359,25 @@ function setDesign(open, { focus = false } = {}) {
   } else if (focus) {
     $("btnDesign").focus();
   }
+}
+
+/** The Cronômetro controls show the sermon's timer options (the percentage is off in gradual mode, with a note why). */
+function refreshTimerControls() {
+  const timers = core.resolveTimers(working.sermon);
+  const gradual = timers.colorMode === "gradual";
+  $("timerShow").value = timers.show;
+  $("timerTotalMode").value = timers.totalMode;
+  $("timerWarnPercent").value = String(timers.warnPercent);
+  $("timerWarnPercent").disabled = gradual;
+  $("timerGradual").checked = gradual;
+  $("timerWarnNote").textContent = gradual ? t("No modo gradual, o limite de amarelo não se aplica.") : "";
+  $("timerWarnNote").hidden = !gradual;
+}
+
+/** Sets this sermon's timer options (an edit: forks the example, can be undone). */
+function changeTimerOptions(patch, options = {}) {
+  edit((sermon) => core.changeTimers(sermon, patch), options);
+  refreshTimerControls();
 }
 
 /** Sets this sermon's accent or font (an edit: forks the example, can be undone). */
@@ -5223,6 +5404,15 @@ function bindDesign() {
   on($("accentCustom"), "input", (e) => {
     customAccent = true;
     changeLook({ accent: e.target.value }, { key: "appearance:accent" });
+  });
+  on($("timerShow"), "change", (e) => changeTimerOptions({ show: e.target.value }));
+  on($("timerTotalMode"), "change", (e) => changeTimerOptions({ totalMode: e.target.value }));
+  on($("timerGradual"), "change", (e) => changeTimerOptions({ colorMode: e.target.checked ? "gradual" : "abrupt" }));
+  on($("timerWarnPercent"), "change", (e) => {
+    const typed = Number(e.target.value);
+    if (e.target.value.trim() === "" || !Number.isFinite(typed)) return refreshTimerControls();
+    const { warnPercentMin, warnPercentMax } = core.TIMER_LIMITS;
+    changeTimerOptions({ warnPercent: Math.min(Math.max(Math.round(typed), warnPercentMin), warnPercentMax) }, { key: "timers:warn-percent" });
   });
   on($("btnAppearanceReset"), "click", () => {
     customAccent = false;

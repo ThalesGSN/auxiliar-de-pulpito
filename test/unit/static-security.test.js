@@ -6,7 +6,7 @@ const { readIndexHtml } = require("./helpers/load-core");
 const html = readIndexHtml();
 
 const CSP =
-  `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src https://www.googleapis.com; base-uri 'none'; form-action 'none'">`;
+  `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: 'self'; connect-src https://www.googleapis.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">`;
 
 const SCRIPT_OPEN_TAGS = [
   '<script type="application/json" id="example-sermon">',
@@ -114,4 +114,26 @@ test("[R-2.4][N-1.6] <html lang=pt-BR>, the exact <title>, the charset and the d
 
 test("[R-2.1] the body starts as the cover in the presenter view", () => {
   assert.match(html, /<body class="on-capa" data-view="presenter">/);
+});
+
+test("[N-1.7] the app links its manifest; the manifest makes it installable with its own icons", () => {
+  const fs = require("node:fs");
+  const path = require("node:path");
+  const app = path.resolve(__dirname, "../../app");
+  assert.ok(html.includes('<link rel="manifest" href="manifest.webmanifest">'));
+  const manifest = JSON.parse(fs.readFileSync(path.join(app, "manifest.webmanifest"), "utf8"));
+  assert.equal(manifest.name, "Lighthouse app");
+  assert.equal(manifest.start_url, "./");
+  assert.equal(manifest.scope, "./");
+  assert.equal(manifest.display, "standalone");
+  const sizes = manifest.icons.map((i) => `${i.sizes}:${i.purpose}`);
+  for (const want of ["192x192:any", "512x512:any", "512x512:maskable"]) assert.ok(sizes.includes(want), want);
+  for (const icon of [...manifest.icons, ...manifest.screenshots]) {
+    const file = path.resolve(app, icon.src);
+    const png = fs.readFileSync(file);
+    const [w, h] = icon.sizes.split("x").map(Number);
+    assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [w, h], `${icon.src} is ${icon.sizes}`);
+  }
+  assert.match(html, /function registerServiceWorker\(\) \{[^]*?navigator\.serviceWorker\.register\("sw\.js"\)/);
+  assert.ok(fs.existsSync(path.join(app, "sw.js")));
 });

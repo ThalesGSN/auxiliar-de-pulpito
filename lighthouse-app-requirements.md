@@ -11,6 +11,7 @@ The Pulpit Assistant is a full-screen presenter view that a preacher uses while 
 - **R-2.1** The app is a single, self-contained HTML file with inline CSS and JavaScript. It has no external dependencies, no build step and no server.
   - *Note (v2):* Still one file (`index.html`) with inline CSS and JavaScript. The repository's other files (the example JSON, tests, a local test server) are never loaded at runtime. "No server" means no backend: GitHub Pages only serves the static file (N-1.1).
 - **R-2.2** It works offline and when opened directly from disk (`file://`).
+  - *Note (v2):* The hosted copy also works offline once it has been opened, through its service worker (N-1.7).
 - **R-2.3** All sermon content lives in one configuration object (`SERMON`) at the top of the file. Preparing a new sermon means editing only that object.
   - *Note (v2):* Sermon content is now data in the JSON format of N-2. It comes from the current sermon, the library, a pasted or opened file, or the editor. The embedded example has its own JSON block. Preparing a sermon no longer requires editing the file.
 - **R-2.4** The user interface language is Brazilian Portuguese (`pt-BR`). Configuration field names are in English; the sermon content itself is in Portuguese.
@@ -188,6 +189,7 @@ The sections below add the features of version 2. Each `N-x` id is stable and is
 
   The browser back button works and routes can be deep-linked. An unknown route shows the presentation. Each page has its own document title.
 - **N-1.6** All new UI strings are in Brazilian Portuguese. JSON and settings field names are in English.
+- **N-1.7** The hosted app is an installable Progressive Web App. Next to `index.html` it has `manifest.webmanifest` (name, `start_url` and `scope` `./`, `display: standalone`, dark background and theme colours), PNG icons in `icons/` (192 and 512 pixels, plus a 512 maskable icon) and a service worker, `sw.js`. The worker caches the app on install and answers same-origin GETs in its scope network first, falling back to the cache when offline. It never touches Google Drive or sign-in requests. A copy opened from disk (`file://`) does not register the worker and works as before.
 
 ## 11. (N-2) Sermon file format (schema v1)
 
@@ -317,6 +319,7 @@ The sections below add the features of version 2. Each `N-x` id is stable and is
 - **N-13.2** All content is rendered as text, through DOM nodes and `textContent`. HTML inside sermon content is shown literally and never executed. `index.html` contains none of `innerHTML`, `outerHTML`, `insertAdjacentHTML`, `document.write`, `eval` or `new Function`, and no inline event-handler attributes.
 - **N-13.3** Colors and fonts read from storage are validated before they reach CSS: only hex colors, and only fonts from the built-in list.
 - **N-13.4** A Content Security Policy forbids external scripts, styles, fonts and images, and any network connection.
+  - *Note (N-1.7):* The policy also allows the app's own manifest (`manifest-src 'self'`), service worker (`worker-src 'self'`) and same-origin images (`img-src data: 'self'`) for the manifest icons. Images from other origins stay blocked.
 
 ## 23. (N-14) Accessibility
 

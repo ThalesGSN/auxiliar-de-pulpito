@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="docs/lighthouse-icon.png" width="128" alt="Lighthouse app icon">
+</p>
+
 # Lighthouse app
 
 A distraction-free presenter for preaching from a laptop, tablet or phone. It shows one part of the sermon at a time in very large type, counts down the time planned for each part, and keeps your full notes one tap away.

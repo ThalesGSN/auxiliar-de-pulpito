@@ -730,7 +730,7 @@ const STORAGE_KEYS = deepFreeze({
 
 const DEFAULT_SETTINGS = deepFreeze({ theme: "system", accent: "#e3b35b", font: "padrao" });
 /** The optional per-sermon timer options (see `timers` in the file format). */
-const DEFAULT_TIMERS = deepFreeze({ enabled: true, showTotal: true, showItem: true, totalMode: "up", itemMode: "down", warnPercent: 20, colorMode: "abrupt" });
+const DEFAULT_TIMERS = deepFreeze({ enabled: true, showTotal: true, showItem: true, totalMode: "up", itemMode: "down", totalWarn: true, totalLate: true, itemWarn: true, itemLate: true, warnPercent: 20, colorMode: "abrupt" });
 const TIMER_LIMITS = deepFreeze({ warnPercentMin: 5, warnPercentMax: 50 });
 const TIMER_MODES = ["up", "down"];
 const TIMER_COLOR_MODES = ["abrupt", "gradual"];
@@ -741,6 +741,10 @@ const TIMER_CHECKS = {
   showItem: (v) => typeof v === "boolean",
   totalMode: (v) => TIMER_MODES.includes(v),
   itemMode: (v) => TIMER_MODES.includes(v),
+  totalWarn: (v) => typeof v === "boolean",
+  totalLate: (v) => typeof v === "boolean",
+  itemWarn: (v) => typeof v === "boolean",
+  itemLate: (v) => typeof v === "boolean",
   warnPercent: isWarnPercent,
   colorMode: (v) => TIMER_COLOR_MODES.includes(v),
 };
@@ -1217,7 +1221,7 @@ const KNOWN_KEYS = {
   root: ["schemaVersion", "id", "title", "passage", "reading", "appearance", "timers", "slides"],
   reading: ["reference", "version", "verses"],
   appearance: ["accent", "font", "hideCounter"],
-  timers: ["enabled", "showTotal", "showItem", "totalMode", "itemMode", "warnPercent", "colorMode"],
+  timers: ["enabled", "showTotal", "showItem", "totalMode", "itemMode", "totalWarn", "totalLate", "itemWarn", "itemLate", "warnPercent", "colorMode"],
   verse: ["n", "text", "t"],
   slide: ["type", "label", "title", "minutes", "points", "details"],
   block: ["label", "items", "text", "paragraphs"],
@@ -1401,6 +1405,10 @@ const TIMER_WARNINGS = {
   showItem: ["invalid-timers-show-item", "deve ser verdadeiro ou falso (mostrar o cronômetro do item); foi ignorado."],
   totalMode: ["invalid-timers-total-mode", 'deve ser "up" ou "down" (cronômetro geral); foi ignorado.'],
   itemMode: ["invalid-timers-item-mode", 'deve ser "up" ou "down" (cronômetro do item); foi ignorado.'],
+  totalWarn: ["invalid-timers-total-warn", "deve ser verdadeiro ou falso (cor de aviso do cronômetro geral); foi ignorado."],
+  totalLate: ["invalid-timers-total-late", "deve ser verdadeiro ou falso (cor de atraso do cronômetro geral); foi ignorado."],
+  itemWarn: ["invalid-timers-item-warn", "deve ser verdadeiro ou falso (cor de aviso do cronômetro do item); foi ignorado."],
+  itemLate: ["invalid-timers-item-late", "deve ser verdadeiro ou falso (cor de atraso do cronômetro do item); foi ignorado."],
   warnPercent: ["invalid-timers-warn-percent", "deve ser um número inteiro de {min} a {max}; foi ignorado."],
   colorMode: ["invalid-timers-color-mode", 'deve ser "abrupt" ou "gradual"; foi ignorado.'],
 };
@@ -1788,38 +1796,59 @@ function coverLabelLine(sermon) {
   return sermon.passage === "" ? estimate : sermon.passage + " · " + estimate;
 }
 
-/**
- * The item countdown: rounded up while time is left, "+" overrun afterwards. Yellow in the last `warnPercent` (default 20%),
- * all at once ("abrupt") or fading in with the elapsed share of the plan ("gradual"). Without `opts` the result keeps its
- * original shape; with `opts` it also carries `intensity` (0..1), how much of the warning colour to show.
- */
-function itemTimerState(planMs, elapsedMs, opts) {
-  const withOpts = opts !== undefined && opts !== null;
-  const extra = (intensity) => (withOpts ? { intensity, mode: "down" } : {});
-  if (isObject(opts) && opts.itemMode === "up") {
-    return { visible: true, text: formatClock(elapsedMs), warn: false, over: false, intensity: 0, mode: "up" };
-  }
-  if (!(planMs > 0)) return { visible: false, text: "", warn: false, over: false, ...extra(0) };
-  const left = planMs - elapsedMs;
-  const over = left < 0;
-  const text = over ? "+" + formatClock(-left) : formatClock(left + 999);
-  const options = isObject(opts) ? opts : {};
-  if (options.colorMode === "gradual") {
-    const intensity = over ? 1 : clamp(elapsedMs / planMs, 0, 1);
-    return { visible: true, text, warn: !over && intensity > 0, over, ...extra(intensity) };
-  }
-  const percent = isWarnPercent(options.warnPercent) ? options.warnPercent : DEFAULT_TIMERS.warnPercent;
-  const warn = !over && left <= (planMs * percent) / 100;
-  return { visible: true, text, warn, over, ...extra(warn ? 1 : 0) };
+/** A toggle from the options: the timer's own key, else the generic one (`warn` / `late`), else on. */
+function colourToggle(options, own, generic) {
+  if (typeof options[own] === "boolean") return options[own];
+  return typeof options[generic] === "boolean" ? options[generic] : true;
 }
 
-/** The total timer: counts up (the elapsed clock) or, with a plan, down like the item timer; `mode` says which. */
+/**
+ * One timer's clock and colours. A countdown shows the time left (rounded up, "+" overrun after the plan) and is hidden
+ * without a plan. A count-up shows the elapsed time, always visible, and has colours only with a plan. Both use the
+ * same thresholds on elapsed time: warn in the last `warnPercent` of the plan, all at once ("abrupt") or fading in with
+ * the elapsed share of the plan ("gradual"), and late past the plan (`over`). Warn off: no warn, intensity 0. Late off:
+ * `over` stays false (the countdown keeps its "+" text) and a timer with warn on stays at the warn colour.
+ */
+function colourState(planMs, elapsedMs, { up, withOpts, options, warnOn, lateOn }) {
+  const extra = (intensity) => (withOpts ? { intensity, mode: up ? "up" : "down" } : {});
+  const hasPlan = planMs > 0;
+  if (!hasPlan) {
+    return up
+      ? { visible: true, text: formatClock(elapsedMs), warn: false, over: false, ...extra(0) }
+      : { visible: false, text: "", warn: false, over: false, ...extra(0) };
+  }
+  const left = planMs - elapsedMs;
+  const late = left < 0;
+  const text = up ? formatClock(elapsedMs) : late ? "+" + formatClock(-left) : formatClock(left + 999);
+  const gradual = options.colorMode === "gradual";
+  const percent = isWarnPercent(options.warnPercent) ? options.warnPercent : DEFAULT_TIMERS.warnPercent;
+  const share = late ? 1 : clamp(elapsedMs / planMs, 0, 1);
+  const rawWarn = !late && (gradual ? share > 0 : left <= (planMs * percent) / 100);
+  const warn = warnOn && (late ? !lateOn : rawWarn);
+  const intensity = !warnOn ? 0 : gradual ? share : warn ? 1 : 0;
+  return { visible: true, text, warn, over: late && lateOn, ...extra(intensity) };
+}
+
+/**
+ * The item timer: a countdown (default) or a count-up with `itemMode: "up"`. Without `opts` the result keeps its
+ * original shape; with `opts` it also carries `intensity` (0..1, how much of the warn colour to show) and `mode`.
+ * `itemWarn` / `itemLate` (else `warn` / `late`, else true) turn the colours on or off.
+ */
+function itemTimerState(planMs, elapsedMs, opts) {
+  const options = isObject(opts) ? opts : {};
+  return colourState(planMs, elapsedMs, {
+    up: options.itemMode === "up", withOpts: opts !== undefined && opts !== null, options,
+    warnOn: colourToggle(options, "itemWarn", "warn"), lateOn: colourToggle(options, "itemLate", "late"),
+  });
+}
+
+/** The total timer: counts up (the elapsed clock) or down; `mode` says which. Without a plan it counts up with no colours. */
 function totalTimerState(planMs, elapsedMs, opts) {
   const options = isObject(opts) ? opts : {};
-  if (options.totalMode !== "down" || !(planMs > 0)) {
-    return { visible: true, text: formatClock(elapsedMs), warn: false, over: false, intensity: 0, mode: "up" };
-  }
-  return { ...itemTimerState(planMs, elapsedMs, { ...options, itemMode: "down" }), visible: true, mode: "down" };
+  return colourState(planMs, elapsedMs, {
+    up: options.totalMode !== "down" || !(planMs > 0), withOpts: true, options,
+    warnOn: colourToggle(options, "totalWarn", "warn"), lateOn: colourToggle(options, "totalLate", "late"),
+  });
 }
 
 /** The editor minutes field: "2,5" is 2.5; empty, invalid or not positive means no minutes. */
@@ -2710,6 +2739,10 @@ const EN = deepFreeze({
   "deve ser verdadeiro ou falso (usar cronômetros); foi ignorado.": "must be true or false (use timers); it was ignored.",
   "deve ser verdadeiro ou falso (mostrar o cronômetro geral); foi ignorado.": "must be true or false (show the general timer); it was ignored.",
   "deve ser verdadeiro ou falso (mostrar o cronômetro do item); foi ignorado.": "must be true or false (show the item timer); it was ignored.",
+  "deve ser verdadeiro ou falso (cor de aviso do cronômetro geral); foi ignorado.": "must be true or false (warn colour of the general timer); it was ignored.",
+  "deve ser verdadeiro ou falso (cor de atraso do cronômetro geral); foi ignorado.": "must be true or false (late colour of the general timer); it was ignored.",
+  "deve ser verdadeiro ou falso (cor de aviso do cronômetro do item); foi ignorado.": "must be true or false (warn colour of the item timer); it was ignored.",
+  "deve ser verdadeiro ou falso (cor de atraso do cronômetro do item); foi ignorado.": "must be true or false (late colour of the item timer); it was ignored.",
   "deve ser \"up\" ou \"down\" (cronômetro geral); foi ignorado.": "must be \"up\" or \"down\" (general timer); it was ignored.",
   "deve ser \"up\" ou \"down\" (cronômetro do item); foi ignorado.": "must be \"up\" or \"down\" (item timer); it was ignored.",
   "deve ser um número inteiro de {min} a {max}; foi ignorado.": "must be a whole number from {min} to {max}; it was ignored.",
@@ -2724,14 +2757,21 @@ const EN = deepFreeze({
   "Modo do cronômetro do item": "Item timer mode",
   "Usar cronômetros": "Use timers",
   "Os cronômetros não aparecem na apresentação.": "Timers do not appear in the presentation.",
-  "As cores só valem para cronômetros regressivos.": "Colours only apply to countdown timers.",
   "Mostrar o contador de slides": "Show the slide counter",
   "Prévia da barra da apresentação": "Presentation bar preview",
   "Progressivo": "Count up",
   "Regressivo": "Countdown",
-  "Amarelo nos últimos (%)": "Yellow in the last (%)",
-  "Transição gradual para o amarelo": "Gradual fade to yellow",
-  "No modo gradual, o limite de amarelo não se aplica.": "In gradual mode the yellow threshold does not apply.",
+  "Aviso nos últimos (%)": "Warn in the last (%)",
+  "Transição gradual para a cor de aviso": "Gradual fade to the warn colour",
+  "No modo gradual, o limite do aviso não se aplica.": "In gradual mode the warn threshold does not apply.",
+  "Nenhum cronômetro visível usa a cor de aviso.": "No visible timer uses the warn colour.",
+  "Cores": "Colours",
+  "Aviso (amarelo)": "Warn (yellow)",
+  "Atraso (vermelho)": "Late (red)",
+  "Cor de aviso no cronômetro geral": "Warn colour on the general timer",
+  "Cor de atraso no cronômetro geral": "Late colour on the general timer",
+  "Cor de aviso no cronômetro do item": "Warn colour on the item timer",
+  "Cor de atraso no cronômetro do item": "Late colour on the item timer",
   "não é uma cor válida (use o formato #rrggbb); foi ignorado.": "is not a valid color (use the #rrggbb format); it was ignored.",
   "não é uma fonte conhecida; foi ignorado.": "is not a known font; it was ignored.",
   "o texto \"{text}\" foi convertido para o número {value}.": "the text \"{text}\" was converted to the number {value}.",
@@ -3646,12 +3686,21 @@ globalThis.PulpitBoot = Object.freeze({ applyAppearance });
   .ed-timers .tswitch input:focus-visible + .ts-track { outline: 2px solid var(--accent); outline-offset: 2px; }
   .ed-timers .tswitch:hover .ts-track { border-color: var(--fg); }
   .ed-timers label.choice:has(input:disabled), .ed-timers .timer-row:has(:disabled) label { opacity: .55; }
+  /* Cores: uma grade compacta, uma linha por cronômetro e uma coluna por cor (aviso, atraso) */
+  .ed-timers .cg { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 2px 14px; margin-top: 4px; }
+  .ed-timers .cg-head { display: flex; align-items: center; justify-content: center; gap: 6px; font-size: 12px; color: var(--muted); text-align: center; }
+  .ed-timers .cg-sw { flex: none; width: 10px; height: 10px; border-radius: 50%; border: 1px solid var(--muted); }
+  .ed-timers .cg-sw.warn { background: var(--warn-bg); }
+  .ed-timers .cg-sw.late { background: var(--over-bg); }
+  .ed-timers .cg input[type=checkbox] { justify-self: center; }
+  .ed-timers .cg-name:has(+ input:disabled) { opacity: .55; }
   /* a prévia da barra da apresentação, no alto da capa do editor */
   .ed-bar-preview {
     position: absolute; top: 18px; left: 24px; right: 24px; z-index: 1; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px;
     text-align: left; pointer-events: none; -webkit-user-select: none; user-select: none;
   }
-  .ed-bar-preview .count { position: static; margin-right: auto; font-size: 20px; }
+  .ed-bar-preview .count { position: static; font-size: 20px; }
+  .ed-bar-preview [data-preview="total"] { margin-left: auto; }
   .ed-bar-preview .slide-timer strong { font-weight: 600; letter-spacing: .02em; }
   .ed-bar-preview .slide-timer strong, .ed-bar-preview .timer { font-size: 28px; }
   .ed-bar-preview .slide-timer span { font-size: 13px; }
@@ -4086,11 +4135,25 @@ globalThis.PulpitBoot = Object.freeze({ applyAppearance });
           <select id="timerTotalMode"><option value="up">Progressivo</option><option value="down">Regressivo</option></select></div>
         <div class="timer-row"><label for="timerItemMode">Modo do cronômetro do item</label>
           <select id="timerItemMode"><option value="up">Progressivo</option><option value="down">Regressivo</option></select></div>
-        <div class="timer-row"><label for="timerWarnPercent">Amarelo nos últimos (%)</label>
+        <fieldset id="timerColorsGroup">
+          <legend>Cores</legend>
+          <div class="cg">
+            <span></span>
+            <span class="cg-head"><i class="cg-sw warn" aria-hidden="true"></i>Aviso (amarelo)</span>
+            <span class="cg-head"><i class="cg-sw late" aria-hidden="true"></i>Atraso (vermelho)</span>
+            <span class="cg-name">Cronômetro geral</span>
+            <input id="timerTotalWarn" type="checkbox" aria-label="Cor de aviso no cronômetro geral">
+            <input id="timerTotalLate" type="checkbox" aria-label="Cor de atraso no cronômetro geral">
+            <span class="cg-name">Cronômetro do item</span>
+            <input id="timerItemWarn" type="checkbox" aria-label="Cor de aviso no cronômetro do item">
+            <input id="timerItemLate" type="checkbox" aria-label="Cor de atraso no cronômetro do item">
+          </div>
+        </fieldset>
+        <div class="timer-row"><label for="timerWarnPercent">Aviso nos últimos (%)</label>
           <input id="timerWarnPercent" type="number" min="5" max="50" step="1" inputmode="numeric"></div>
-        <label class="choice" for="timerGradual"><input id="timerGradual" type="checkbox"><span>Transição gradual para o amarelo</span></label>
+        <label class="choice" for="timerGradual"><input id="timerGradual" type="checkbox"><span>Transição gradual para a cor de aviso</span></label>
         <p id="timerWarnNote" class="hint" aria-live="polite" hidden></p>
-        <p id="timerColorNote" class="hint" aria-live="polite" hidden>As cores só valem para cronômetros regressivos.</p>
+        <p id="timerColorNote" class="hint" aria-live="polite" hidden>Nenhum cronômetro visível usa a cor de aviso.</p>
       </div>
     </div>
     <div class="ed-prefs">
@@ -4485,7 +4548,7 @@ function tick() {
   const title = total.mode === "down" ? t("Tempo restante · pausar / retomar (T)") : t("Tempo total · pausar / retomar (T)");
   if (timer.title !== title) timer.title = title;
   timer.classList.toggle("paused", paused);
-  paintTimer(timer, total, gradual && total.mode === "down");
+  paintTimer(timer, total, gradual);
   const state = core.itemTimerState((currentSlide().minutes || 0) * 60000, core.sessionSlideElapsed(session, now), options);
   const box = $("slideTimerBox");
   box.hidden = !shown.item;
@@ -4498,7 +4561,7 @@ function tick() {
   if (state.visible) $("slideTimer").textContent = state.text;
   box.classList.toggle("paused", paused);
   box.dataset.mode = state.mode || "down";
-  paintTimer(box, state, gradual && state.mode === "down");
+  paintTimer(box, state, gradual);
 }
 
 /** The share of yellow from which the gradual timers switch to the dark warning ink (the best contrast crossover). */
@@ -5502,7 +5565,7 @@ function showCover() {
 function refreshTimerControls() {
   const timers = core.resolveTimers(working.sermon);
   const gradual = timers.colorMode === "gradual";
-  const counts = (timers.showTotal && timers.totalMode === "down") || (timers.showItem && timers.itemMode === "down");
+  const warns = (timers.showTotal && timers.totalWarn) || (timers.showItem && timers.itemWarn); // a visible timer uses the warn colour
   const off = !timers.enabled;
   $("timersEnabled").checked = timers.enabled;
   $("timerShowTotal").checked = timers.showTotal;
@@ -5514,12 +5577,16 @@ function refreshTimerControls() {
   $("timerShowTotal").disabled = $("timerShowItem").disabled = off;
   $("timerTotalMode").disabled = off || !timers.showTotal;
   $("timerItemMode").disabled = off || !timers.showItem;
-  $("timerWarnPercent").disabled = off || !counts || gradual;
-  $("timerGradual").disabled = off || !counts;
+  for (const [id, key, shown] of [["timerTotalWarn", "totalWarn", "showTotal"], ["timerTotalLate", "totalLate", "showTotal"], ["timerItemWarn", "itemWarn", "showItem"], ["timerItemLate", "itemLate", "showItem"]]) {
+    $(id).checked = timers[key];
+    $(id).disabled = off || !timers[shown];
+  }
+  $("timerWarnPercent").disabled = off || !warns || gradual;
+  $("timerGradual").disabled = off || !warns;
   $("timersOffNote").hidden = !off;
-  $("timerWarnNote").textContent = gradual ? t("No modo gradual, o limite de amarelo não se aplica.") : "";
+  $("timerWarnNote").textContent = gradual ? t("No modo gradual, o limite do aviso não se aplica.") : "";
   $("timerWarnNote").hidden = !gradual || off;
-  $("timerColorNote").hidden = off || counts;
+  $("timerColorNote").hidden = off || warns;
   fillBarPreview();
   $("btnTimersReset").hidden = !working.sermon.timers;
 }
@@ -5602,6 +5669,9 @@ function bindDesign() {
   on($("timerShowItem"), "change", (e) => changeTimerOptions({ showItem: e.target.checked }));
   on($("timerTotalMode"), "change", (e) => changeTimerOptions({ totalMode: e.target.value }));
   on($("timerItemMode"), "change", (e) => changeTimerOptions({ itemMode: e.target.value }));
+  for (const [id, key] of [["timerTotalWarn", "totalWarn"], ["timerTotalLate", "totalLate"], ["timerItemWarn", "itemWarn"], ["timerItemLate", "itemLate"]]) {
+    on($(id), "change", (e) => changeTimerOptions({ [key]: e.target.checked }));
+  }
   on($("timerGradual"), "change", (e) => changeTimerOptions({ colorMode: e.target.checked ? "gradual" : "abrupt" }));
   on($("timerWarnPercent"), "change", (e) => {
     const typed = Number(e.target.value);

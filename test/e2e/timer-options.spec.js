@@ -581,6 +581,8 @@ for (const theme of ["light", "dark"]) {
     test(`[T-2][review] ${theme}: gradual timers stay readable (>= 4:1) at every step of the fade`, async ({ page }) => {
       await startPresentation(page, timed({ ...DEFAULTS, totalMode: "down", colorMode: "gradual" }));
       await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
+      // Colour transitions would be caught mid-flight under the fake clock: read the settled colours.
+      await page.addStyleTag({ content: "*, *::before, *::after { transition: none !important; }" });
       for (let s = 0; s <= 60; s += 3) {
         await hold(page);
         for (const [name, target] of [["item digits", itemText(page)], ["item label", box(page).locator("span")], ["total", total(page)]]) {

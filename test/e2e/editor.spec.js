@@ -80,7 +80,7 @@ test("[E-1.1][E-8.1][N-9.1] desktop: heading focused, top bar, total time, undo/
   await expect(view.locator("a.voltar")).toHaveAttribute("href", "#/");
 
   const order = await page.locator("header.ed-top").evaluate((top) => {
-    const want = ["a.voltar", "#editorHeading", "#edTitle", "#edTotal", "#btnUndo", "#btnRedo", "#btnDesign", "#edDesign", "#btnTimers", "#edTimers", "#btnEditorPresent", "#btnEditorSave", "#btnEditorExport"];
+    const want = ["a.voltar", "#editorHeading", "#edTitle", "#edTotal", "#btnUndo", "#btnRedo", "#btnDesign", "#edDesign", "#btnTimers", "#edTimers", "#btnEditorPresent", "#btnEditorSaveMenu"];
     const all = [...top.querySelectorAll("*")];
     return want.map((sel) => all.indexOf(top.querySelector(sel)));
   });
@@ -109,8 +109,12 @@ test("[E-1.1][E-8.1][N-9.1] desktop: heading focused, top bar, total time, undo/
   await expect(page.locator("#btnDesign")).toHaveText("Design");
   await expect(page.locator("#btnEditorPresent")).toHaveText("Apresentar");
   await expect(page.locator("#btnEditorPresent")).toHaveClass(/primary/);
-  await expect(page.locator("#btnEditorSave")).toHaveText("Salvar na biblioteca");
-  await expect(page.locator("#btnEditorExport")).toHaveText("Salvar arquivo");
+  await expect(page.locator("#btnEditorSaveMenu")).toHaveText("Salvar");
+  await page.locator("#btnEditorSaveMenu").click();
+  await expect(page.locator("#edSaveDialog #btnEditorExport")).toHaveText("Salvar arquivo");
+  await expect(page.locator("#edSaveDialog #btnEditorSave")).toHaveText("Salvar na biblioteca");
+  await page.keyboard.press("Escape");
+  await expect(page.locator("#edSaveDialog")).toBeHidden();
 
   await expect(page.locator("div.ed-notices #editorExampleNotice")).toHaveText(MSG.exampleNotice);
   await expect(page.locator("div.ed-notices #editorStatus")).toHaveAttribute("role", "status");
@@ -1553,7 +1557,7 @@ test("[E-9.1][N-10.1][A-1] Salvar arquivo round trip with the appearance: canoni
   await page.keyboard.press("Escape");
   await expect.poll(async () => (await storedSermon(page)).appearance).toEqual({ accent: "#6ea8fe", font: "georgia" });
 
-  const [download] = await Promise.all([page.waitForEvent("download"), page.locator("#btnEditorExport").click()]);
+  const [download] = await Promise.all([page.waitForEvent("download"), E.saveVia(page, "#btnEditorExport")]);
   const text = fs.readFileSync(await download.path(), "utf8");
   const parsed = JSON.parse(text);
   expect(Object.keys(parsed)).toEqual(["schemaVersion", "id", "title", "passage", "reading", "appearance", "slides"]);
@@ -1574,7 +1578,7 @@ test("[E-9.1][N-10.1][A-1] Salvar arquivo round trip with the appearance: canoni
 
 test("[N-9.4][N-3.5] Salvar na biblioteca from the editor saves and clears the unsaved mark; the example is refused", async ({ page }) => {
   await openEditor(page, { sermon: richSermon(), dirty: true });
-  await page.locator("#btnEditorSave").click();
+  await E.saveVia(page, "#btnEditorSave");
   await expect(page.locator("#editorStatus")).toHaveText("Sermão salvo na biblioteca.");
   expect((await workingCopy(page)).dirty).toBe(false);
   expect((await readKey(page, KEYS.library)).entries.map((e) => e.id)).toEqual(["rico"]);
@@ -1582,7 +1586,7 @@ test("[N-9.4][N-3.5] Salvar na biblioteca from the editor saves and clears the u
   await page.evaluate(() => localStorage.clear());
   await page.reload();
   await expect(body(page)).toHaveAttribute("data-view", "editor");
-  await page.locator("#btnEditorSave").click();
+  await E.saveVia(page, "#btnEditorSave");
   await expect(page.locator("#editorStatus")).toHaveText("O sermão de exemplo está sempre disponível e não precisa ser salvo. Edite-o para criar a sua cópia.");
   expect(await readKey(page, KEYS.library)).toBeNull();
 });

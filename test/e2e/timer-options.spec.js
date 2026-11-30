@@ -7,7 +7,7 @@ const fs = require("node:fs");
 const { openApp, go, workingCopy, readKey, trackErrors, KEYS } = require("./helpers/app");
 const { fixtureText, fixtureJson } = require("./helpers/fixtures");
 const { sermon, cover, item } = require("./helpers/sermons");
-const { openEditor, openDesign, design, selectSlide, canvas, thumb } = require("./helpers/editor");
+const { openEditor, openDesign, design, selectSlide, canvas, thumb , saveVia } = require("./helpers/editor");
 const { contrast } = require("./helpers/style");
 
 // A control that does not exist yet should fail fast, not after the whole test timeout.
@@ -818,7 +818,7 @@ test("[v2-dialog][T-1] Salvar arquivo downloads a .srm whose timers match the co
   const expected = { ...DEFAULTS, showItem: false, totalMode: "down", warnPercent: 40 };
   await expect.poll(() => storedTimers(page)).toEqual(expected);
   await page.keyboard.press("Escape");
-  const [download] = await Promise.all([page.waitForEvent("download"), page.locator("#btnEditorExport").click()]);
+  const [download] = await Promise.all([page.waitForEvent("download"), saveVia(page, "#btnEditorExport")]);
   expect(download.suggestedFilename()).toMatch(/\.srm$/);
   const body = fs.readFileSync(await download.path(), "utf8");
   const parsed = JSON.parse(body);
@@ -831,7 +831,7 @@ test("[v2-dialog][T-1] Salvar arquivo downloads a .srm whose timers match the co
 test("[T-1] Salvar arquivo with the default timers writes no timers key", async ({ page }) => {
   await openTimerDialog(page, { sermon: timed() });
   await page.keyboard.press("Escape");
-  const [download] = await Promise.all([page.waitForEvent("download"), page.locator("#btnEditorExport").click()]);
+  const [download] = await Promise.all([page.waitForEvent("download"), saveVia(page, "#btnEditorExport")]);
   const parsed = JSON.parse(fs.readFileSync(await download.path(), "utf8"));
   expect("timers" in parsed).toBe(false);
   expect("appearance" in parsed).toBe(false);
@@ -1173,7 +1173,7 @@ test("[v2-counter] Salvar arquivo writes appearance.hideCounter", async ({ page 
   await showCounter(page).uncheck();
   await expect.poll(() => storedAppearance(page)).toEqual({ hideCounter: true });
   await page.keyboard.press("Escape");
-  const [download] = await Promise.all([page.waitForEvent("download"), page.locator("#btnEditorExport").click()]);
+  const [download] = await Promise.all([page.waitForEvent("download"), saveVia(page, "#btnEditorExport")]);
   const body = fs.readFileSync(await download.path(), "utf8");
   const parsed = JSON.parse(body);
   expect(parsed.appearance).toEqual({ hideCounter: true });
@@ -1751,7 +1751,7 @@ for (const t of TOGGLES) {
     await expectControls(page, expected);
 
     await page.keyboard.press("Escape");
-    const [download] = await Promise.all([page.waitForEvent("download"), page.locator("#btnEditorExport").click()]);
+    const [download] = await Promise.all([page.waitForEvent("download"), saveVia(page, "#btnEditorExport")]);
     const body = fs.readFileSync(await download.path(), "utf8");
     const parsed = JSON.parse(body);
     expect(parsed.timers).toEqual(expected);

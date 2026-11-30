@@ -492,12 +492,12 @@ test.describe("per sermon", () => {
     await expect(radio(page, "Coral")).toBeChecked();
   });
 
-  test("[A-3] Usar padrão is disabled without an appearance, removes it when clicked, and the look falls back", async ({ page }) => {
+  test("[A-3] Usar padrão is hidden without an appearance, removes it when clicked, and the look falls back", async ({ page }) => {
     await openDesignAt(page, { sermon: richSermon(), seed: { [KEYS.settings]: { theme: "system", accent: "#6ea8fe", font: "charter" } } });
     const reset = page.locator("#btnAppearanceReset");
-    await expect(reset).toHaveText("Usar padrão");
-    await expect(reset).toBeDisabled();
-    await expect(page.locator("#edDesign p.hint").filter({ hasText: "A cor e a fonte ficam salvas neste sermão, inclusive no arquivo .srm." })).toHaveCount(1);
+    await expect(reset).toHaveAttribute("aria-label", "Usar padrão");
+    await expect(reset).toBeHidden();
+    await expect(page.locator("#edDesign p.hint").filter({ hasText: "ficam salvas" })).toHaveCount(0);
     await expect(page.locator("#edDesign #themeGroup")).toHaveCount(0);
     expect(await cssVar(page, "--accent")).toBe("#6ea8fe");
     await expect(html(page)).toHaveAttribute("data-font", "charter");
@@ -505,14 +505,17 @@ test.describe("per sermon", () => {
     await choose(page, "accentGroup", "Verde");
     await choose(page, "fontGroup", "Georgia (serifada)");
     await expect.poll(async () => (await workingCopy(page)).sermon.appearance).toEqual({ accent: "#5cc08a", font: "georgia" });
-    await expect(reset).toBeEnabled();
+    await expect(reset).toBeVisible();
+    await reset.hover();
+    await expect.poll(() => reset.evaluate((b) => getComputedStyle(b, "::after").opacity)).toBe("1");
     await reset.click();
     await expect.poll(async () => "appearance" in (await workingCopy(page)).sermon).toBe(false);
     expect(await cssVar(page, "--accent")).toBe("#6ea8fe");
     await expect(html(page)).toHaveAttribute("data-font", "charter");
     await expect(radio(page, "Azul")).toBeChecked();
     await expect(radio(page, "Charter (serifada)")).toBeChecked();
-    await expect(reset).toBeDisabled();
+    await expect(reset).toBeHidden();
+    await expect(page.locator("#btnDesignClose")).toBeFocused();
     expect(await readKey(page, KEYS.settings)).toEqual({ theme: "system", accent: "#6ea8fe", font: "charter" });
   });
 

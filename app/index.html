@@ -2801,7 +2801,6 @@ const EN = deepFreeze({
   "Escolher a cor personalizada": "Choose the custom color",
   "Fonte do sermão": "Sermon font",
   "Usar padrão": "Use default",
-  "A cor e a fonte ficam salvas neste sermão, inclusive no arquivo .srm.": "The color and the font are saved in this sermon, including in the .srm file.",
   "Idioma: {current} ({code}). Mudar para {other}": "Language: {current} ({code}). Switch to {other}",
   "Tema escuro": "Dark theme",
   "Tema claro ou escuro, neste aparelho": "Light or dark theme, on this device",
@@ -3446,15 +3445,24 @@ globalThis.PulpitBoot = Object.freeze({ applyAppearance });
     box-shadow: 0 14px 44px rgba(0, 0, 0, .35); animation: ed-pop .16s var(--ease);
   }
   @keyframes ed-pop { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
-  .ed-design-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  .ed-design-head { display: flex; align-items: center; gap: 4px; }
   .ed-design h2 { margin: 8px 0 4px; font-size: 18px; }
+  #btnDesignClose { margin-left: auto; }
   #view-editor .ed-design-head button { min-height: var(--ed-tap); min-width: var(--ed-tap); padding: 0; border-color: transparent; color: var(--muted); }
   .ed-design fieldset { margin: 14px 0 0; padding: 0; border: 0; }
   .ed-design legend { padding: 0; margin-bottom: 4px; font-size: 12px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
   .ed-design .choices { gap: 0 16px; }
   .ed-design .hint { margin: 8px 0 0; }
-  .ed-design-reset { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; margin: 16px 0 4px; }
-  .ed-design-reset .hint { margin: 0; flex: 1 1 200px; }
+  /* "Usar padrão": só aparece quando o sermão tem cor ou fonte próprias; o nome aparece ao passar o mouse ou focar */
+  .ed-design-reset { position: relative; }
+  #view-editor .ed-design-head .ed-design-reset:hover { color: var(--fg); background: var(--bg); }
+  .ed-design-reset svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .ed-design-reset::after {
+    content: attr(aria-label); position: absolute; left: 50%; top: calc(100% + 4px); transform: translateX(-50%);
+    padding: 4px 8px; border-radius: 6px; background: var(--fg); color: var(--bg); font-size: 12px; font-weight: 500; white-space: nowrap;
+    pointer-events: none; opacity: 0; transition: opacity .12s var(--ease); z-index: 1;
+  }
+  .ed-design-reset:hover::after, .ed-design-reset:focus-visible::after { opacity: 1; }
   #view-editor .ed-design input[type=color] { display: block; width: 52px; height: 34px; margin-top: 6px; border-radius: 8px; }
 
   /* avisos e corpo */
@@ -3836,6 +3844,7 @@ globalThis.PulpitBoot = Object.freeze({ applyAppearance });
       <div id="edDesign" class="ed-design" role="dialog" aria-labelledby="edDesignHeading" hidden>
         <div class="ed-design-head">
           <h2 id="edDesignHeading">Design</h2>
+          <button id="btnAppearanceReset" class="ed-design-reset" type="button" aria-label="Usar padrão" hidden><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg></button>
           <button id="btnDesignClose" type="button" aria-label="Fechar">✕</button>
         </div>
         <fieldset id="accentGroup">
@@ -3847,10 +3856,6 @@ globalThis.PulpitBoot = Object.freeze({ applyAppearance });
         <fieldset id="fontGroup">
           <legend>Fonte do sermão</legend>
         </fieldset>
-        <div class="ed-design-reset">
-          <button id="btnAppearanceReset" type="button" disabled>Usar padrão</button>
-          <p class="hint">A cor e a fonte ficam salvas neste sermão, inclusive no arquivo .srm.</p>
-        </div>
       </div>
     </div>
     <div class="ed-prefs">
@@ -5162,7 +5167,7 @@ function refreshDesign() {
   checkRadio("accent", customAccent ? "custom" : core.accentPresetId(look.accent));
   checkRadio("font", look.font);
   $("accentCustom").value = look.accent;
-  $("btnAppearanceReset").disabled = !working.sermon.appearance;
+  $("btnAppearanceReset").hidden = !working.sermon.appearance;
   const theme = document.documentElement.dataset.theme;
   const shown = core.effectiveAccent(look, theme);
   $("accentNote").textContent = shown === look.accent ? "" : MSG.accentAdjusted(theme, shown);
@@ -5212,6 +5217,7 @@ function bindDesign() {
   on($("btnAppearanceReset"), "click", () => {
     customAccent = false;
     changeLook({ accent: null, font: null });
+    $("btnDesignClose").focus(); // the reset button hides itself: keep focus inside the dialog
   });
   on($("edDesign"), "focusout", (e) => {
     if (e.relatedTarget && !$("edDesign").contains(e.relatedTarget) && e.relatedTarget !== $("btnDesign")) setDesign(false);

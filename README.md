@@ -71,7 +71,7 @@ Open it with **Editar** on the cover. It works like a presentation program, not 
 ### Making it yours
 Open **Design** in the editor's top bar:
 
-- **Accent color and font belong to the sermon.** Each sermon keeps its own, and they travel in its `.srm` file. Choose one of five presets or any custom color; it is adjusted automatically so labels keep a contrast of at least 4.5:1. Six sermon fonts suited to reading from the pulpit are available: five system fonts and OpenDyslexic (SIL Open Font License 1.1, files in `app/fonts/`). The system fonts work everywhere; OpenDyslexic is downloaded from the site the first time a sermon uses it and then works offline. A copy of `app/index.html` opened from disk shows Verdana in its place. **Usar padrão** goes back to the default.
+- **Accent color and font belong to the sermon.** Each sermon keeps its own, and they travel in its `.srm` file. Choose one of five presets or any custom color; it is adjusted automatically so labels keep a contrast of at least 4.5:1. Six sermon fonts suited to reading from the pulpit are available: five system fonts and OpenDyslexic (SIL Open Font License 1.1, files in `app/fonts/`). The system fonts work everywhere; OpenDyslexic is downloaded from the site the first time a sermon uses it and then works offline. A copy of `app/index.html` opened from disk shows Verdana in its place. The reset icon next to the **Design** title (**Usar padrão**, shown only once the sermon has its own color or font) goes back to the default.
 - **Light and dark themes belong to the device.** The app follows your device's setting until you choose one. The sun/moon switch at the top right of the cover (and in the editor) picks light or dark for this device.
 
 ### Keyboard and touch

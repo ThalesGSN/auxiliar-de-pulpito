@@ -7,7 +7,7 @@ const path = require("node:path");
 const vm = require("node:vm");
 
 const ROOT = path.resolve(__dirname, "..", "..", "..");
-const INDEX_PATH = path.join(ROOT, "index.html");
+const INDEX_PATH = path.join(ROOT, "app", "index.html");
 
 function readIndexHtml() {
   try {

@@ -156,7 +156,7 @@ test("[N-3.4][N-12.4][N-10.1] pasting on the example does not fork it, and the e
 
   await go(page, "#/biblioteca");
   const [download] = await Promise.all([page.waitForEvent("download"), page.locator("#btnLibExport").click()]);
-  expect(download.suggestedFilename()).toBe("sem-area-vip-na-casa-do-rei.json");
+  expect(download.suggestedFilename()).toBe("sem-area-vip-na-casa-do-rei.srm");
   const exported = JSON.parse(fs.readFileSync(await download.path(), "utf8"));
   expect(exported.id).toBe("sermao-exemplo");
   expect(exported.reading.verses).toEqual(PASTED);

@@ -35,7 +35,7 @@ test(
     await expect(page.locator("#jsonResult")).toHaveAttribute("data-state", "success");
     await go(page, "#/biblioteca");
     const [download] = await Promise.all([page.waitForEvent("download"), page.locator("#btnLibExport").click()]);
-    expect(download.suggestedFilename()).toBe("o-bom-pastor.json");
+    expect(download.suggestedFilename()).toBe("o-bom-pastor.srm");
     await page.locator("#btnLibSave").click();
     await expect(page.locator("#libraryStatus")).toHaveText("Sermão salvo na biblioteca.");
 
@@ -52,7 +52,7 @@ test(
     const offenders = urls.filter((u) => !u.startsWith(ORIGIN) && !ALLOWED_SCHEMES.some((s) => u.startsWith(s)));
     expect(offenders, "requests to other origins").toEqual([]);
     const sameOrigin = [...new Set(urls.filter((u) => u.startsWith(ORIGIN)))];
-    expect(sameOrigin, "the only same-origin request is the page itself").toEqual([ORIGIN + "index.html"]);
+    expect(sameOrigin, "the only same-origin request is the page itself").toEqual([ORIGIN + "app/index.html"]);
   }
 );
 
@@ -103,7 +103,7 @@ test("[N-13.4][N-1.3] the page declares the exact policy and a data: favicon (no
   await openApp(page);
   await expect(page.locator('meta[http-equiv="Content-Security-Policy"]')).toHaveAttribute(
     "content",
-    "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'"
+    "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src https://www.googleapis.com; base-uri 'none'; form-action 'none'"
   );
   await expect(page.locator('link[rel="icon"]')).toHaveAttribute("href", /^data:image\/png;base64,/);
   expect(urls.some((u) => u.endsWith("/favicon.ico"))).toBe(false);

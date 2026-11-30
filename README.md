@@ -4,7 +4,7 @@ A distraction-free presenter for preaching from a laptop, tablet or phone. It sh
 
 The whole app is a single HTML file. It runs entirely in your browser: no server, no account, no tracking.
 
-**[Open the app](https://thalesgsn.github.io/lighthouse-app/)** · [Generate slides with AI](https://thalesgsn.github.io/lighthouse-app/#/prompt) · [Resumo em português](#resumo-em-português)
+**[Open the app](https://thalesgsn.github.io/lighthouse-app/app/)** · [See the example sermon](https://thalesgsn.github.io/lighthouse-app/app/#/exemplo) · [Generate slides with AI](https://thalesgsn.github.io/lighthouse-app/app/#/prompt) · [Landing page](https://thalesgsn.github.io/lighthouse-app/) · [Resumo em português](#resumo-em-português)
 
 ![Demo: presenting the example sermon with its timers and notes, copying the prompt, pasting a chatbot's JSON reply, presenting the new sermon, editing a slide in the editor, and switching to the light theme](docs/screenshots/demo.png)
 
@@ -14,7 +14,7 @@ The whole app is a single HTML file. It runs entirely in your browser: no server
 2. **Ask any chatbot.** Paste the prompt into the chatbot you use (ChatGPT, Claude, Gemini, Copilot and so on), then paste your sermon text right after it, or attach the file if the chatbot accepts files. It replies with a block of JSON.
 3. **Paste the reply back.** Paste the chatbot's reply into **Resposta do chatbot (JSON)** and click **Gerar slides**. Then click **Ir para a apresentação** and **Start**.
 
-Before Sunday, save a copy: **Sermões salvos → Salvar JSON no computador**. See [your data](#your-data-stays-in-your-browser) for why.
+Before Sunday, save a copy: **Sermões salvos → Salvar arquivo no computador** (or **Salvar no Google Drive**). See [your data](#your-data-stays-in-your-browser) for why.
 
 ## Screenshots
 
@@ -48,7 +48,7 @@ Before Sunday, save a copy: **Sermões salvos → Salvar JSON no computador**. S
 - **Prompt generator** for any chatbot: plain text, no plugins, no special syntax.
 - **JSON import** that tolerates chatbot habits (code fences, text around the JSON, `"2,5"` minutes) and explains every problem in plain Portuguese, naming the slide and the field.
 - **Slide editor** to write a sermon from scratch or adjust an imported one. See [The slide editor](#the-slide-editor).
-- **Saved sermons** in the browser (save, open, rename, delete), plus **Salvar JSON** and **Abrir arquivo JSON** to keep real files.
+- **Saved sermons** in the browser (save, open, rename, delete), plus **Salvar arquivo** and **Abrir arquivo** to keep real `.srm` files, and optional **Google Drive** save and open.
 - A **Sermão de exemplo** that is always available, so the app is never empty.
 
 ### The slide editor
@@ -67,7 +67,7 @@ Open it with **Editar** on the cover. It works like a presentation program, not 
 ### Making it yours
 Open **Design** in the editor's top bar:
 
-- **Accent color and font belong to the sermon.** Each sermon keeps its own, and they travel in its JSON file. Choose one of five presets or any custom color; it is adjusted automatically so labels keep a contrast of at least 4.5:1. Five sermon fonts suited to reading from the pulpit are available; all are system fonts, so they work offline. **Usar padrão** goes back to the default.
+- **Accent color and font belong to the sermon.** Each sermon keeps its own, and they travel in its `.srm` file. Choose one of five presets or any custom color; it is adjusted automatically so labels keep a contrast of at least 4.5:1. Five sermon fonts suited to reading from the pulpit are available; all are system fonts, so they work offline. **Usar padrão** goes back to the default.
 - **Light and dark themes belong to the device.** The app follows your device's setting until you choose one.
 
 ### Keyboard and touch
@@ -86,18 +86,39 @@ On touch screens, tap the left or right edge, or swipe sideways, to change slide
 
 ## Your data stays in your browser
 
-- There is no server and no account, and nothing is tracked. The page cannot load anything from the network: a strict Content Security Policy (`default-src 'none'`) blocks every request, and the tests check it.
+- There is no server and no account, and nothing is tracked. A strict Content Security Policy (`default-src 'none'`) blocks every request except Google Drive's API (`connect-src https://www.googleapis.com`), and the tests check it. The page makes no request at all unless you click a Google Drive button.
 - Your sermons, settings and timers are stored in this browser's `localStorage`.
-- **`localStorage` is not a backup.** Clearing browsing data, using a private window, or switching browser or device can erase it. Use **Salvar JSON no computador** and keep the files in a folder that is easy to find.
-- Your sermon only leaves your device when you paste it into a chatbot yourself.
+- **`localStorage` is not a backup.** Clearing browsing data, using a private window, or switching browser or device can erase it. Use **Salvar arquivo no computador** and keep the files in a folder that is easy to find, or use **Salvar no Google Drive**.
+- Your sermon only leaves your device when you paste it into a chatbot yourself, or save it to your own Google Drive.
+
+## Google Drive (optional)
+
+In **Sermões salvos**, **Salvar no Google Drive** saves the current sermon as `<title>.srm` in a **Lighthouse app** folder in your Drive. Saving again replaces that file. **Abrir do Google Drive** lists those files and opens one through the same checks as a local file.
+
+- The first click sends you to Google's sign-in page and back. No Google script runs inside the app.
+- The app asks only for the `drive.file` permission, so it sees just the files it created. It cannot read the rest of your Drive.
+- The access token stays in this tab's `sessionStorage` and is never written to `localStorage`. It expires after about an hour. **Desconectar do Google Drive** forgets it right away; to revoke the app's access fully, use your [Google account's third-party connections page](https://myaccount.google.com/connections).
+
+### Setting it up (for whoever hosts the app)
+
+The Drive section stays hidden until the app has an OAuth Client ID:
+
+1. In the [Google Cloud console](https://console.cloud.google.com/), create a project and enable the **Google Drive API**.
+2. Set up the **OAuth consent screen** (External) and add the `https://www.googleapis.com/auth/drive.file` scope.
+3. Create an OAuth client ID of type **Web application**:
+   - Authorized JavaScript origins: `https://thalesgsn.github.io` and `http://127.0.0.1:4173`.
+   - Authorized redirect URIs: the exact app addresses, `https://thalesgsn.github.io/lighthouse-app/app/`, `https://thalesgsn.github.io/lighthouse-app/app/index.html` and `http://127.0.0.1:4173/app/index.html`.
+4. Paste the client ID into `DRIVE.clientId` in [`app/index.html`](app/index.html) (section 17 of `PulpitCore`).
+
+Drive needs the page served over `http(s)`. A copy opened from disk (`file://`) cannot sign in, but everything else still works.
 
 ## Using it offline
 
-The app is one self-contained file. Download [`index.html`](index.html) and open it in any modern browser: it works from disk, without internet. On an iPad or iPhone, open the live site in Safari and choose **Share → Add to Home Screen** to get a full-screen app.
+The app is one self-contained file. Download [`app/index.html`](app/index.html) and open it in any modern browser: it works from disk, without internet. On an iPad or iPhone, open the live site in Safari and choose **Share → Add to Home Screen** to get a full-screen app.
 
 ## Sermon file format (schema v1)
 
-A sermon is one JSON object. The file you get from **Salvar JSON** looks like this (shortened: two verses of the BLT text and a few slides):
+A sermon is one JSON object, saved with the `.srm` extension. **Abrir arquivo** also opens older `.json` files. The file you get from **Salvar arquivo** looks like this (shortened: two verses of the BLT text and a few slides):
 
 ```json
 {
@@ -214,19 +235,22 @@ npm test
 - `npm run test:unit` runs the unit tests for the app's pure logic with Node's built-in `node:test`. They need no browser.
 - `npm run test:e2e` runs the end-to-end tests with Playwright, on desktop and mobile Chromium.
 - `PW_WEBKIT=1 npx playwright test --project=webkit` runs an optional smoke test on WebKit, the engine behind Safari. Install it once with `npx playwright install webkit`.
-- `npm run serve` serves the app at http://127.0.0.1:4173 for manual testing.
+- `npm run serve` serves the landing page at http://127.0.0.1:4173/ and the app at http://127.0.0.1:4173/app/ for manual testing.
 - `npm run screenshots` regenerates the images and the animated demo in `docs/screenshots/`.
 
 ## How it is built
 
-- [`index.html`](index.html) is the whole app: inline CSS and four inline scripts. The example sermon is a JSON block. The pure logic (`PulpitCore`: validation, parsing, storage, colors, the prompt) never touches the page, so Node can test it directly. A tiny boot script applies the theme before the first paint, and the last script draws the interface.
+- [`app/index.html`](app/index.html) is the whole app: inline CSS and four inline scripts. The example sermon is a JSON block. The pure logic (`PulpitCore`: validation, parsing, storage, colors, the prompt) never touches the page, so Node can test it directly. A tiny boot script applies the theme before the first paint, and the last script draws the interface.
 - There is no build step and there are no dependencies at run time.
+- [`index.html`](index.html) at the root is the landing page (Portuguese, with an English switch). It was designed with the [Taste Skill](https://www.tasteskill.dev/) kit, whose CSS and scripts it loads from [`assets/`](assets); its fonts are self-hosted, so it makes no request to another site. Its buttons open the app, the example sermon (`app/#/exemplo`, a deep link that makes the example current and shows its cover, asking first if there are unsaved changes) and **Sermões salvos** (`app/#/biblioteca`) to open a `.srm` file.
 - The interface is in Brazilian Portuguese. The JSON field names are in English.
 - It was developed test-first. [`PLAN.md`](PLAN.md) is the specification, and [`lighthouse-app-requirements.md`](lighthouse-app-requirements.md) lists every requirement. The tests were written from those documents before the implementation, and each test names the requirements it covers.
 
 ```
-index.html                         the app
-examples/sermao-exemplo.json       the example sermon (also embedded in index.html)
+index.html                         the landing page
+assets/                            the landing page's design kit (Taste Skill) and fonts
+app/index.html                     the app
+examples/sermao-exemplo.json       the example sermon (also embedded in app/index.html)
 test/unit/                         node:test unit tests for PulpitCore
 test/e2e/                          Playwright end-to-end tests
 test/fixtures/                     sermons used by the tests
@@ -240,7 +264,7 @@ lighthouse-app-requirements.md   requirements (R-x existing, N-x new)
 
 Issues and pull requests are welcome. For a larger change, open an issue first to discuss it.
 
-- Keep the app a single file, with no dependencies and no network access.
+- Keep the app a single file, with no dependencies and no network access beyond the opt-in Google Drive calls in `driveFetch`.
 - Never use `innerHTML` or similar APIs. Build elements with `createElement` and set text with `textContent`. A test scans for forbidden APIs.
 - Write interface strings in Brazilian Portuguese.
 - Work test-first: add or update the tests for the requirement, then the code. `npm test` must pass.
@@ -256,7 +280,7 @@ The same credit appears in the notes panel of the example's reading slide. The B
 
 ## License
 
-The code is under the [MIT license](LICENSE). The Bible text in the example sermon ([`examples/sermao-exemplo.json`](examples/sermao-exemplo.json), embedded in `index.html`, and the test copy in `test/fixtures/blt-tiago-2.json`) belongs to Free Bible Ministry, Inc. and keeps its own license, [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
+The code is under the [MIT license](LICENSE). The Bible text in the example sermon ([`examples/sermao-exemplo.json`](examples/sermao-exemplo.json), embedded in `app/index.html`, and the test copy in `test/fixtures/blt-tiago-2.json`) belongs to Free Bible Ministry, Inc. and keeps its own license, [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
 
 ---
 
@@ -266,7 +290,7 @@ O **Lighthouse app** mostra o sermão na tela, uma parte por vez, em letras gran
 
 **Como usar com qualquer chatbot de IA:**
 
-1. Abra o [app](https://thalesgsn.github.io/lighthouse-app/), clique em **Gerar com IA** e depois em **Copiar prompt**.
+1. Abra o [app](https://thalesgsn.github.io/lighthouse-app/app/) (ou comece pelo [sermão de exemplo](https://thalesgsn.github.io/lighthouse-app/app/#/exemplo)), clique em **Gerar com IA** e depois em **Copiar prompt**.
 2. Cole o prompt no chatbot (ChatGPT, Claude, Gemini…) e, logo depois, o texto do seu sermão, ou anexe o arquivo.
 3. Copie a resposta do chatbot, cole em **Resposta do chatbot (JSON)** e clique em **Gerar slides**.
 
@@ -274,4 +298,4 @@ Também é possível criar ou ajustar o sermão no **editor de slides**, que fun
 
 O sermão de exemplo traz Tiago 2.1-13 na **Bíblia Livre Para Todos (BLT)**, © 2022 Free Bible Ministry, Inc., licença [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). Nos seus sermões, cole o texto da sua versão preferida no slide de leitura.
 
-**Atenção:** os sermões salvos ficam só neste navegador. Limpar os dados de navegação ou usar uma janela anônima pode apagá-los. Use **Salvar JSON no computador** e guarde os arquivos numa pasta fácil de encontrar.
+**Atenção:** os sermões salvos ficam só neste navegador. Limpar os dados de navegação ou usar uma janela anônima pode apagá-los. Use **Salvar arquivo no computador** (arquivos `.srm`) e guarde os arquivos numa pasta fácil de encontrar, ou **Salvar no Google Drive**.

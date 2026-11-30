@@ -32,7 +32,7 @@ async function writeStorage(page, map) {
 
 /** PLAN 12.2 seedStorage: go to the app, set the keys, reload. */
 async function seedStorage(page, map) {
-  if (page.url() === "about:blank") await page.goto("/index.html");
+  if (page.url() === "about:blank") await page.goto("/app/index.html");
   await writeStorage(page, map);
   await page.reload();
 }
@@ -50,7 +50,7 @@ async function seedWorkingCopy(page, sermon, { dirty = false, extra = {} } = {})
  */
 async function openApp(page, { sermon, dirty = false, seed, hash, clock = false } = {}) {
   if (clock) await page.clock.install({ time: T0 });
-  await page.goto("/index.html");
+  await page.goto("/app/index.html");
   if (sermon || seed) {
     const map = { ...(seed || {}) };
     if (sermon) map[KEYS.current] = { version: 1, dirty, sermon };

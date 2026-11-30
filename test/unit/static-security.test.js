@@ -6,7 +6,7 @@ const { readIndexHtml } = require("./helpers/load-core");
 const html = readIndexHtml();
 
 const CSP =
-  `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">`;
+  `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src https://www.googleapis.com; base-uri 'none'; form-action 'none'">`;
 
 const SCRIPT_OPEN_TAGS = [
   '<script type="application/json" id="example-sermon">',
@@ -32,8 +32,21 @@ test("[N-13.2] none of the forbidden tokens appears anywhere in index.html, comm
   ];
   // Link previews need absolute URLs: only the og:url and og:image metas of the Pages site may use https://.
   const og = /<meta property="og:(?:url|image)" content="https:\/\/thalesgsn\.github\.io\/lighthouse-app\/[^"<>]*">/g;
-  const scanned = html.replace(og, "");
-  assert.equal(html.length - scanned.length > 0, true, "the Open Graph metas are present");
+  // Google Drive (opt-in): only the sign-in page, the API base and the drive.file scope, and one fetch( in driveFetch.
+  const drive = [
+    "https://accounts.google.com/o/oauth2/v2/auth\"", "https://www.googleapis.com/auth/drive.file\"",
+    "https://www.googleapis.com/\"", "connect-src https://www.googleapis.com;",
+  ];
+  const withoutOg = html.replace(og, "");
+  assert.equal(html.length - withoutOg.length > 0, true, "the Open Graph metas are present");
+  let scanned = withoutOg;
+  for (const allowed of drive) {
+    assert.equal(scanned.split(allowed).length - 1, 1, `exactly one ${allowed}`);
+    scanned = scanned.replace(allowed, "");
+  }
+  assert.equal(scanned.split("fetch(").length - 1, 1, "exactly one fetch( (driveFetch)");
+  assert.ok(/async function driveFetch\(path, init = \{\}\) \{[^]*?await fetch\(core\.DRIVE\.apiBase \+ path,/.test(scanned), "the fetch( is driveFetch's, on DRIVE.apiBase");
+  scanned = scanned.replace("fetch(", "");
   const found = forbidden.filter((t) => scanned.includes(t));
   assert.deepEqual(found, []);
 });

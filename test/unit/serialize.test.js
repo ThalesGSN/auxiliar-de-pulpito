@@ -55,16 +55,16 @@ test("[N-2.7] round trip: readSermonText(serializeSermon(x)).sermon deep-equals 
   }
 });
 
-test("[N-10.1][N-13.1] exportFilename: slug of the title, then the id, then sermao; always a safe .json name", () => {
+test("[N-10.1][N-13.1] exportFilename: slug of the title, then the id, then sermao; always a safe .srm name", () => {
   const example = C.readSermonText(exampleText()).sermon;
-  assert.equal(C.exportFilename(example), "sem-area-vip-na-casa-do-rei.json");
-  assert.equal(C.exportFilename({ title: "", id: "meu-id" }), "meu-id.json");
-  assert.equal(C.exportFilename({ title: "", id: "" }), "sermao.json");
-  assert.equal(C.exportFilename({ title: "João 3:16!!", id: "x" }), "joao-3-16.json");
-  assert.equal(C.exportFilename({ title: "../../etc/passwd", id: "x" }), "etc-passwd.json");
-  assert.equal(C.exportFilename({ title: "<script>window.__xss=1</script>", id: "x" }), "script-window-xss-1-script.json");
+  assert.equal(C.exportFilename(example), "sem-area-vip-na-casa-do-rei.srm");
+  assert.equal(C.exportFilename({ title: "", id: "meu-id" }), "meu-id.srm");
+  assert.equal(C.exportFilename({ title: "", id: "" }), "sermao.srm");
+  assert.equal(C.exportFilename({ title: "João 3:16!!", id: "x" }), "joao-3-16.srm");
+  assert.equal(C.exportFilename({ title: "../../etc/passwd", id: "x" }), "etc-passwd.srm");
+  assert.equal(C.exportFilename({ title: "<script>window.__xss=1</script>", id: "x" }), "script-window-xss-1-script.srm");
   for (const title of ["a/b\\c", "Ελληνικά", "  ", "***", "\u0000x"]) {
-    assert.match(C.exportFilename({ title, id: "ok" }), /^[a-z0-9]+(-[a-z0-9]+)*\.json$/, title);
+    assert.match(C.exportFilename({ title, id: "ok" }), /^[a-z0-9]+(-[a-z0-9]+)*\.srm$/, title);
   }
 });
 

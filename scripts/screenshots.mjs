@@ -11,7 +11,7 @@ import { fileURLToPath } from "node:url";
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const outDir = path.join(root, "docs", "screenshots");
 const PORT = process.env.PORT || "4183";
-const BASE = `http://127.0.0.1:${PORT}/index.html`;
+const BASE = `http://127.0.0.1:${PORT}/app/index.html`;
 const T0 = new Date("2026-03-01T09:30:00-03:00");
 
 const DESKTOP = { viewport: { width: 1280, height: 800 }, deviceScaleFactor: 1 };

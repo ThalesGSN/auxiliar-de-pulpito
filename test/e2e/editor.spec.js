@@ -110,7 +110,7 @@ test("[E-1.1][E-8.1][N-9.1] desktop: heading focused, top bar, total time, undo/
   await expect(page.locator("#btnEditorPresent")).toHaveText("Apresentar");
   await expect(page.locator("#btnEditorPresent")).toHaveClass(/primary/);
   await expect(page.locator("#btnEditorSave")).toHaveText("Salvar na biblioteca");
-  await expect(page.locator("#btnEditorExport")).toHaveText("Salvar JSON");
+  await expect(page.locator("#btnEditorExport")).toHaveText("Salvar arquivo");
 
   await expect(page.locator("div.ed-notices #editorExampleNotice")).toHaveText(MSG.exampleNotice);
   await expect(page.locator("div.ed-notices #editorStatus")).toHaveAttribute("role", "status");
@@ -1543,7 +1543,7 @@ test("[E-9.1][N-9.4][N-12.1] switching modes and reloading lose nothing: title, 
   expect(await cssVar(page, "--accent")).toBe(await page.evaluate(() => PulpitCore.adjustAccent("#5cc08a", document.documentElement.dataset.theme)));
 });
 
-test("[E-9.1][N-10.1][A-1] Salvar JSON round trip with the appearance: canonical text, dirty cleared; reopening the file restores content, accent and font", async ({ page }) => {
+test("[E-9.1][N-10.1][A-1] Salvar arquivo round trip with the appearance: canonical text, dirty cleared; reopening the file restores content, accent and font", async ({ page }) => {
   await openEditor(page, { sermon: richSermon() });
   await page.locator("#edTitle").fill("Com aparência");
   await openDesign(page);

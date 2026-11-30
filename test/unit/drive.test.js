@@ -1,0 +1,63 @@
+"use strict";
+const { test } = require("node:test");
+const assert = require("node:assert/strict");
+const { loadCore } = require("./helpers/load-core");
+
+const C = loadCore();
+
+test("[D-1] DRIVE: the drive.file scope, Google's hosts, no client ID committed by default, deep-frozen", () => {
+  assert.equal(C.DRIVE.scope, "https://www.googleapis.com/auth/drive.file");
+  assert.equal(C.DRIVE.authUrl, "https://accounts.google.com/o/oauth2/v2/auth");
+  assert.equal(C.DRIVE.apiBase, "https://www.googleapis.com/");
+  assert.equal(typeof C.DRIVE.clientId, "string");
+  assert.equal(C.DRIVE.folderName, "Lighthouse app");
+  assert.ok(Object.isFrozen(C.DRIVE));
+  assert.equal(C.SERMON_FILE_EXT, ".srm");
+});
+
+test("[D-1] buildOAuthUrl: token flow with the client id, redirect, scope and state", () => {
+  const url = new URL(C.buildOAuthUrl({ clientId: "abc.apps.googleusercontent.com", redirectUri: "http://127.0.0.1:4173/index.html", state: "n0nce" }));
+  assert.equal(url.origin + url.pathname, "https://accounts.google.com/o/oauth2/v2/auth");
+  assert.equal(url.searchParams.get("client_id"), "abc.apps.googleusercontent.com");
+  assert.equal(url.searchParams.get("redirect_uri"), "http://127.0.0.1:4173/index.html");
+  assert.equal(url.searchParams.get("response_type"), "token");
+  assert.equal(url.searchParams.get("scope"), "https://www.googleapis.com/auth/drive.file");
+  assert.equal(url.searchParams.get("state"), "n0nce");
+});
+
+test("[D-2] parseOAuthRedirect: success, errors, and the app's own routes", () => {
+  assert.deepEqual(C.parseOAuthRedirect("#access_token=ya29.x&token_type=Bearer&expires_in=3599&state=s1&scope=x"), {
+    ok: true, token: "ya29.x", expiresIn: 3599, state: "s1",
+  });
+  assert.deepEqual(C.parseOAuthRedirect("#state=s2&error=access_denied"), { ok: false, error: "access_denied", state: "s2" });
+  assert.deepEqual(C.parseOAuthRedirect("#access_token=&state=s3"), { ok: false, error: "missing-token", state: "s3" });
+  assert.equal(C.parseOAuthRedirect("#access_token=t&expires_in=bad&state=s").expiresIn, 3600);
+  for (const hash of ["", "#", "#/", "#/biblioteca", "#/editar", "#foo=bar", null, undefined, 42]) {
+    assert.equal(C.parseOAuthRedirect(hash), null, String(hash));
+  }
+});
+
+test("[D-3] Drive queries escape quotes and backslashes and stay inside the app folder", () => {
+  assert.equal(
+    C.driveFolderQuery(),
+    "name = 'Lighthouse app' and mimeType = 'application/vnd.google-apps.folder' and trashed = false"
+  );
+  assert.equal(C.driveFolderQuery("it's \\ here"), "name = 'it\\'s \\\\ here' and mimeType = 'application/vnd.google-apps.folder' and trashed = false");
+  assert.equal(
+    C.driveFilesQuery("F1"),
+    "'F1' in parents and trashed = false and mimeType != 'application/vnd.google-apps.folder' and name contains '.srm'"
+  );
+  assert.equal(
+    C.driveFilesQuery("F1", "o'bom.srm"),
+    "'F1' in parents and trashed = false and mimeType != 'application/vnd.google-apps.folder' and name = 'o\\'bom.srm'"
+  );
+});
+
+test("[D-4] buildMultipartBody: metadata part, then the content part, then the closing boundary", () => {
+  const body = C.buildMultipartBody({ name: "a.srm", parents: ["F"] }, '{"x":1}\n', "B0");
+  assert.equal(
+    body,
+    '--B0\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n{"name":"a.srm","parents":["F"]}\r\n' +
+      '--B0\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n{"x":1}\n\r\n--B0--\r\n'
+  );
+});

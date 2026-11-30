@@ -32,7 +32,7 @@ const server = http.createServer((req, res) => {
     return send(res, 400, "Bad Request");
   }
   if (pathname.includes("\0")) return send(res, 400, "Bad Request");
-  if (pathname === "/") pathname = "/index.html";
+  if (pathname.endsWith("/")) pathname += "index.html"; // a folder serves its index.html, as GitHub Pages does
 
   const target = path.resolve(ROOT, "." + pathname);
   if (target !== ROOT && !target.startsWith(ROOT + path.sep)) {

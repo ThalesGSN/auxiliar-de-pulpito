@@ -481,7 +481,7 @@ test.describe("per sermon", () => {
     const reset = page.locator("#btnAppearanceReset");
     await expect(reset).toHaveText("Usar padrão");
     await expect(reset).toBeDisabled();
-    await expect(page.locator("#edDesign p.hint").filter({ hasText: "A cor e a fonte ficam salvas neste sermão, inclusive no arquivo JSON." })).toHaveCount(1);
+    await expect(page.locator("#edDesign p.hint").filter({ hasText: "A cor e a fonte ficam salvas neste sermão, inclusive no arquivo .srm." })).toHaveCount(1);
     await expect(page.locator("#edDesign p.hint").filter({ hasText: "O tema vale para todos os sermões neste aparelho." })).toHaveCount(1);
     expect(await cssVar(page, "--accent")).toBe("#6ea8fe");
     await expect(html(page)).toHaveAttribute("data-font", "charter");
@@ -585,7 +585,7 @@ test.describe("localStorage getter throws, light system", () => {
   test("[14.7][N-6.2][N-6.3][R-8.6] the defaults apply: theme follows the system (light), Seguir o sistema is checked, no errors", async ({ page }) => {
     const errors = trackErrors(page);
     await page.addInitScript(throwingStorage);
-    await page.goto("/index.html");
+    await page.goto("/app/index.html");
     await expect(html(page)).toHaveAttribute("data-theme", "light");
     await expect(html(page)).toHaveAttribute("data-theme-setting", "system");
     await expect(html(page)).toHaveAttribute("data-font", "padrao");
@@ -605,7 +605,7 @@ test.describe("localStorage getter throws, light system", () => {
   test("[14.7][N-6.2] with storage unreadable, the system theme still follows prefers-color-scheme live, and a choice applies for the current page", async ({ page }) => {
     const errors = trackErrors(page);
     await page.addInitScript(throwingStorage);
-    await page.goto("/index.html#/editar");
+    await page.goto("/app/index.html#/editar");
     await openDesign(page);
     await expect(html(page)).toHaveAttribute("data-theme", "light");
     await page.emulateMedia({ colorScheme: "dark" });
@@ -623,7 +623,7 @@ test.describe("localStorage getter throws, dark system", () => {
   test("[14.7][N-6.3] the dark system gives the dark theme and the default gold", async ({ page }) => {
     const errors = trackErrors(page);
     await page.addInitScript(throwingStorage);
-    await page.goto("/index.html");
+    await page.goto("/app/index.html");
     await expect(html(page)).toHaveAttribute("data-theme", "dark");
     expect(await cssVar(page, "--accent")).toBe("#e3b35b");
     await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute("content", "#0e0f11");

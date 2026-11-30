@@ -6,8 +6,8 @@ const { openApp, workingCopy } = require("./app");
 const MSG = {
   fork: "Uma cópia do exemplo foi criada para você editar. O exemplo original continua disponível em “Sermões salvos”.",
   exampleNotice: "Este é o sermão de exemplo. Ao alterar qualquer campo, uma cópia sua será criada e o exemplo original continuará disponível.",
-  storageNotice: "Os dados ficam apenas neste navegador. Use “Salvar JSON” para guardar uma cópia segura no seu computador.",
-  workingSaveFailed: "Atenção: não foi possível guardar as alterações neste navegador. Use “Salvar JSON” para não perder o trabalho.",
+  storageNotice: "Os dados ficam apenas neste navegador. Use “Salvar arquivo” para guardar uma cópia segura no seu computador.",
+  workingSaveFailed: "Atenção: não foi possível guardar as alterações neste navegador. Use “Salvar arquivo” para não perder o trabalho.",
 };
 
 const FORK_ID = "sem-area-vip-na-casa-do-rei";

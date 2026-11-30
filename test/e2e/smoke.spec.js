@@ -11,7 +11,7 @@ test(
   { tag: ["@smoke", "@mobile"] },
   async ({ page }) => {
     const errors = trackErrors(page);
-    await page.goto("/index.html");
+    await page.goto("/app/index.html");
     await expect(page.locator("#exampleBadge")).toHaveText("Sermão de exemplo");
     await expect(cover(page).locator("h1.titulo")).toHaveText("Sem área VIP na casa do Rei");
     await expect(cover(page).locator(".rotulo")).toHaveText("Tiago 2.1-13 · Tempo estimado: 20 min");
@@ -22,7 +22,7 @@ test(
 
 test("[N-1.1][R-2.2][R-2.1] over file://: the cover renders, Start then ArrowRight shows 2 / 10, and a reload resumes", async ({ page }) => {
   const errors = trackErrors(page);
-  await page.goto(pathToFileURL(path.join(ROOT, "index.html")).href);
+  await page.goto(pathToFileURL(path.join(ROOT, "app", "index.html")).href);
   await expect(cover(page).locator("h1.titulo")).toHaveText("Sem área VIP na casa do Rei");
   await page.locator("#btnStart").click();
   await expect(page.locator("#count")).toHaveText("1 / 10");

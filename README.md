@@ -93,7 +93,7 @@ On touch screens, tap the left or right edge, or swipe sideways, to change slide
 
 ## Google Drive (optional)
 
-In **Sermões salvos**, **Salvar no Google Drive** saves the current sermon as `<title>.srm` in a **Lighthouse app** folder in your Drive. Saving again replaces that file. **Abrir do Google Drive** lists those files and opens one through the same checks as a local file.
+In **Sermões salvos**, **Salvar no Google Drive** saves the current sermon as `<title>.srm` in a **Lighthouse app** folder in your Drive. Saving again replaces that file. **Abrir do Google Drive** lists those files as cards with the sermon's title, passage, number of slides and total time, plus the file name. The open button loads a sermon through the same checks as a local file; the trash button moves the file to Drive's trash after asking, where it can be restored for 30 days. The card details are saved with the file as Drive `appProperties`, so files saved before this existed show only their file name until saved again.
 
 - The first click sends you to Google's sign-in page and back. No Google script runs inside the app.
 - The app asks only for the `drive.file` permission, so it sees just the files it created. It cannot read the rest of your Drive.

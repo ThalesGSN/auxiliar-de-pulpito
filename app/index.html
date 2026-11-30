@@ -1985,6 +1985,45 @@ function driveErrorKind(status, body) {
   return "server";
 }
 
+const DRIVE_PROPERTY_BYTES = 124; // Drive's limit for one appProperties key plus its value, in UTF-8 bytes
+
+/** `text` cut to at most `maxBytes` UTF-8 bytes, on a character boundary, with "…" when cut. */
+function truncateUtf8(text, maxBytes) {
+  const size = (t) => new TextEncoder().encode(t).length;
+  if (size(text) <= maxBytes) return text;
+  const chars = Array.from(text);
+  while (chars.length && size(chars.join("") + "…") > maxBytes) chars.pop();
+  return chars.join("").trimEnd() + "…";
+}
+
+/** The sermon summary stored on its Drive file (appProperties), so the list can show it without downloading. */
+function driveAppProperties(sermon) {
+  const prop = (key, value) => [key, truncateUtf8(String(value), DRIVE_PROPERTY_BYTES - key.length)];
+  return Object.fromEntries([
+    prop("title", sermon.title),
+    prop("passage", sermon.passage),
+    prop("slides", sermon.slides.length),
+    prop("minutes", estimatedMinutes(sermon)),
+  ]);
+}
+
+/**
+ * What a Drive file card shows: { title, fileName, passage, slides, minutes }. Files saved without the
+ * summary (or with a damaged one) fall back to the file name as the title and null counts.
+ */
+function driveFileSummary(file) {
+  const props = file !== null && typeof file === "object" && file.appProperties !== null && typeof file.appProperties === "object" ? file.appProperties : {};
+  const fileName = file !== null && typeof file === "object" && typeof file.name === "string" ? file.name : "";
+  const text = (key) => (typeof props[key] === "string" ? props[key].trim() : "");
+  const count = (key, integer) => {
+    const raw = text(key);
+    const value = Number(raw);
+    return raw !== "" && Number.isFinite(value) && value >= 0 && (!integer || Number.isInteger(value)) ? value : null;
+  };
+  const title = text("title") || fileName.replace(/\.srm$/i, "") || fileName;
+  return { title, fileName, passage: text("passage"), slides: count("slides", true), minutes: count("minutes", false) };
+}
+
 /** A multipart/related body: JSON metadata, then the file content. */
 function buildMultipartBody(metadata, content, boundary) {
   return [
@@ -2014,6 +2053,7 @@ globalThis.PulpitCore = Object.freeze({
   insertSlideAfter, duplicateSlide, deleteSlide, splitEntry, joinEntry, stepMinutes, changeBlockKind,
   createHistory, historyRecord, historyUndo, historyRedo, canUndo, canRedo, resolveAppearance, changeAppearance,
   buildOAuthUrl, parseOAuthRedirect, driveFolderQuery, driveFilesQuery, buildMultipartBody, driveErrorKind,
+  driveAppProperties, driveFileSummary,
 });
 })();
 </script>
@@ -2374,6 +2414,37 @@ globalThis.PulpitBoot = Object.freeze({ applyAppearance });
   .lib-current { color: var(--accent); font-size: 14px; font-weight: 600; }
   .lib-actions { display: flex; flex-wrap: wrap; gap: 8px; }
   .lib-flag { color: var(--accent); font-weight: 600; margin-left: 8px; }
+
+  /* Google Drive */
+  .drive-list { display: grid; gap: 12px; margin-top: 14px !important; }
+  .drive-item {
+    display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 12px 16px;
+    padding: 16px 18px; border: 1px solid var(--faint); border-radius: 14px; background: var(--panel);
+    transition: border-color .15s;
+  }
+  .drive-item:hover { border-color: var(--muted); }
+  .drive-info { display: grid; gap: 6px; min-width: 0; }
+  .drive-title { font-size: 18px; font-weight: 700; line-height: 1.25; overflow-wrap: anywhere; }
+  .drive-facts { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 14px; color: var(--fg); }
+  .drive-facts > span { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+  .drive-facts svg { width: 15px; height: 15px; flex: none; color: var(--muted); }
+  .drive-tags { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; font-size: 13px; color: var(--muted); }
+  .drive-file {
+    display: inline-flex; align-items: center; gap: 6px; max-width: 100%; padding: 3px 10px 3px 8px;
+    border: 1px solid var(--faint); border-radius: 8px; background: var(--bg);
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; overflow-wrap: anywhere;
+  }
+  .drive-file svg { width: 14px; height: 14px; flex: none; }
+  .drive-actions { display: flex; gap: 8px; }
+  .view button.icon-btn { width: 44px; height: 44px; min-height: 44px; padding: 0; border-radius: 50%; border-color: var(--faint); }
+  .view button.icon-btn:hover:not(:disabled) { border-color: var(--fg); }
+  .view button.icon-btn.danger:hover:not(:disabled) { border-color: var(--danger); color: var(--danger); }
+  @media (max-width: 560px) {
+    .drive-item { grid-template-columns: minmax(0, 1fr); }
+    .drive-actions { justify-content: flex-end; padding-top: 10px; border-top: 1px solid var(--faint); }
+  }
+  .icon-btn svg, .drive-file svg, .drive-facts svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .icon-btn svg { width: 20px; height: 20px; }
 
   /* escolhas (Design do editor) */
   .choices { display: flex; flex-wrap: wrap; gap: 4px 18px; align-items: center; }
@@ -2859,7 +2930,15 @@ globalThis.PulpitBoot = Object.freeze({ applyAppearance });
       <button id="btnDriveDisconnect" type="button" hidden>Desconectar do Google Drive</button>
     </div>
     <div id="driveStatus" role="status"></div>
-    <ul id="driveList" class="lib-list" aria-labelledby="driveHeading" hidden></ul>
+    <ul id="driveList" class="drive-list" aria-labelledby="driveHeading" hidden></ul>
+    <template id="icons">
+      <svg data-icon="open" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h15a2 2 0 0 0 1.9-1.4l1.6-6A1.5 1.5 0 0 0 21 11H9a2 2 0 0 0-1.9 1.4L4 20Z"/><path d="M4 20a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4l2 3h7a2 2 0 0 1 2 2v3"/></svg>
+      <svg data-icon="trash" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/></svg>
+      <svg data-icon="book" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19.5V5a2 2 0 0 1 2-2h14v15H6.5A2.5 2.5 0 0 0 4 20.5 2.5 2.5 0 0 0 6.5 23H20v-5"/></svg>
+      <svg data-icon="slides" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8"/><path d="M12 17v4"/></svg>
+      <svg data-icon="clock" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+      <svg data-icon="file" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6"/></svg>
+    </template>
   </div>
 
   <h2>Biblioteca</h2>
@@ -2932,6 +3011,10 @@ const MSG = {
   driveListing: "Buscando seus sermões no Google Drive…",
   driveListed: (count) => (count === 1 ? "1 sermão encontrado no Google Drive." : `${count} sermões encontrados no Google Drive.`),
   driveEmpty: "Nenhum sermão salvo no Google Drive ainda. Use “Salvar no Google Drive” primeiro.",
+  driveTrashConfirm: (title) =>
+    `Mover “${title}” para a lixeira do Google Drive? Ele fica na lixeira do Drive por 30 dias e pode ser restaurado de lá.`,
+  driveTrashing: (title) => `Movendo “${title}” para a lixeira do Google Drive…`,
+  driveTrashed: (title) => `“${title}” foi movido para a lixeira do Google Drive.`,
   driveOpening: (name) => `Abrindo “${name}” do Google Drive…`,
   driveDisconnected: "Desconectado do Google Drive neste navegador.",
   driveDenied: "O acesso ao Google Drive não foi autorizado. Nada foi enviado.",
@@ -3595,19 +3678,18 @@ async function saveToDrive() {
   const folder = await driveFolderId();
   const existing = await driveJson(driveSearch({ q: core.driveFilesQuery(folder, name), fields: "files(id)", pageSize: "1" }));
   const id = Array.isArray(existing.files) && existing.files[0] && existing.files[0].id;
-  if (typeof id === "string" && id) {
-    await driveFetch(`upload/drive/v3/files/${encodeURIComponent(id)}?uploadType=media&fields=id`, {
-      method: "PATCH",
-      headers: { "Content-Type": `${core.DRIVE.fileMime}; charset=UTF-8` },
-      body: content,
-    });
-  } else {
-    const boundary = `pulpito-${randomHex(8)}`;
-    await driveFetch("upload/drive/v3/files?uploadType=multipart&fields=id", {
-      method: "POST",
+  const appProperties = core.driveAppProperties(sermon);
+  const boundary = `pulpito-${randomHex(8)}`;
+  const upload = (path, method, metadata) =>
+    driveFetch(path, {
+      method,
       headers: { "Content-Type": `multipart/related; boundary=${boundary}` },
-      body: core.buildMultipartBody({ name, mimeType: core.DRIVE.fileMime, parents: [folder] }, content, boundary),
+      body: core.buildMultipartBody(metadata, content, boundary),
     });
+  if (typeof id === "string" && id) {
+    await upload(`upload/drive/v3/files/${encodeURIComponent(id)}?uploadType=multipart&fields=id`, "PATCH", { appProperties });
+  } else {
+    await upload("upload/drive/v3/files?uploadType=multipart&fields=id", "POST", { name, mimeType: core.DRIVE.fileMime, parents: [folder], appProperties });
   }
   let written = { ok: true };
   if (core.sermonsEqual(working.sermon, sermon)) {
@@ -3619,14 +3701,38 @@ async function saveToDrive() {
   if (!$("driveList").hidden) await listDrive(false);
 }
 
+/** A copy of an icon from the #icons template (inline SVG, so no namespace URL in the script). */
+const icon = (name) => $("icons").content.querySelector(`svg[data-icon="${name}"]`).cloneNode(true);
+
+function driveIconButton(action, iconName, label, extraClass = "") {
+  return el("button", { type: "button", class: `icon-btn ${extraClass}`.trim(), "data-drive-action": action, "aria-label": label, title: label }, icon(iconName));
+}
+
 function driveItem(file) {
+  const summary = core.driveFileSummary(file);
   const modified = new Date(file.modifiedTime);
-  const meta = Number.isNaN(modified.getTime()) ? "" : `alterado em ${core.formatDateTimeBR(modified)}`;
+  const facts = [
+    ["book", summary.passage],
+    ["slides", summary.slides === null ? "" : summary.slides === 1 ? "1 slide" : `${summary.slides} slides`],
+    ["clock", summary.minutes ? core.formatMinutes(summary.minutes) : ""],
+  ].filter(([, text]) => text);
   return el(
-    "li", { class: "lib-item", "data-drive-id": file.id },
-    el("span", { class: "lib-name" }, file.name),
-    el("span", { class: "lib-meta" }, meta),
-    el("span", { class: "lib-actions" }, el("button", { type: "button", "data-drive-action": "open", "aria-label": `Abrir ${file.name}` }, "Abrir"))
+    "li", { class: "drive-item", "data-drive-id": file.id },
+    el(
+      "div", { class: "drive-info" },
+      el("span", { class: "drive-title" }, summary.title),
+      facts.length > 0 && el("span", { class: "drive-facts" }, facts.map(([name, text]) => el("span", null, icon(name), text))),
+      el(
+        "span", { class: "drive-tags" },
+        el("span", { class: "drive-file", title: "Nome do arquivo no Google Drive" }, icon("file"), el("span", null, summary.fileName)),
+        !Number.isNaN(modified.getTime()) && el("span", { class: "drive-modified" }, `alterado em ${core.formatDateTimeBR(modified)}`)
+      )
+    ),
+    el(
+      "div", { class: "drive-actions" },
+      driveIconButton("open", "open", `Abrir ${summary.title}`),
+      driveIconButton("trash", "trash", `Mover ${summary.title} para a lixeira do Google Drive`, "danger")
+    )
   );
 }
 
@@ -3635,7 +3741,7 @@ async function listDrive(announce = true) {
   if (announce) status.textContent = MSG.driveListing;
   const folder = await driveFolderId();
   const result = await driveJson(driveSearch({
-    q: core.driveFilesQuery(folder), fields: "files(id,name,modifiedTime,size)", orderBy: "modifiedTime desc", pageSize: "100",
+    q: core.driveFilesQuery(folder), fields: "files(id,name,modifiedTime,size,appProperties)", orderBy: "modifiedTime desc", pageSize: "100",
   }));
   const files = (Array.isArray(result.files) ? result.files : []).filter(
     (f) => f && typeof f.id === "string" && f.id !== "" && typeof f.name === "string"
@@ -3655,7 +3761,7 @@ async function openFromDrive(file) {
     status.textContent = "";
     return importFailure(container, "file-too-large", MSG.fileTooLarge);
   }
-  status.textContent = MSG.driveOpening(file.name);
+  status.textContent = MSG.driveOpening(core.driveFileSummary(file).title);
   const response = await driveFetch(`drive/v3/files/${encodeURIComponent(file.id)}?alt=media`);
   let text;
   try {
@@ -3667,6 +3773,21 @@ async function openFromDrive(file) {
   status.textContent = "";
   if (new Blob([text]).size > LIMITS.maxFileBytes) return importFailure(container, "file-too-large", MSG.fileTooLarge);
   importSermonText(text, container);
+}
+
+/** Moves a Drive file to Drive's trash (recoverable there for 30 days), after confirming. */
+async function trashOnDrive(file) {
+  const { title } = core.driveFileSummary(file);
+  if (!window.confirm(MSG.driveTrashConfirm(title))) return;
+  const status = $("driveStatus");
+  status.textContent = MSG.driveTrashing(title);
+  await driveFetch(`drive/v3/files/${encodeURIComponent(file.id)}?fields=id`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json; charset=UTF-8" },
+    body: JSON.stringify({ trashed: true }),
+  });
+  await listDrive(false);
+  status.textContent = MSG.driveTrashed(title);
 }
 
 const DRIVE_FAILURE_MESSAGES = {
@@ -5798,7 +5919,9 @@ function bindViews() {
   on($("driveList"), "click", (e) => {
     const button = e.target.closest("button[data-drive-action]");
     const file = button && driveFiles.get(button.closest("li").dataset.driveId);
-    if (file) runDrive("list", () => openFromDrive(file));
+    if (!file) return;
+    if (button.dataset.driveAction === "trash") runDrive("list", () => trashOnDrive(file));
+    else runDrive("list", () => openFromDrive(file));
   });
   on($("newSermonForm"), "submit", createSermon);
   bindEditor();

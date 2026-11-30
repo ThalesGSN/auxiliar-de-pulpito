@@ -2,6 +2,7 @@
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
 const { loadCore } = require("./helpers/load-core");
+const { exampleText } = require("./helpers/fixtures");
 
 const C = loadCore();
 
@@ -78,5 +79,32 @@ test("[D-10] driveErrorKind reads Google's error reasons, in both error shapes, 
   assert.equal(C.driveErrorKind(500, null), "server");
   for (const body of [null, undefined, "x", 42, [], { error: null }, { error: { errors: "x", details: [null, 3] } }]) {
     assert.equal(C.driveErrorKind(403, body), "forbidden", JSON.stringify(body));
+  }
+});
+
+test("[D-11] driveAppProperties: title, passage, slide count and minutes, each key plus value within 124 UTF-8 bytes", () => {
+  const example = C.readSermonText(exampleText()).sermon;
+  assert.deepEqual(C.driveAppProperties(example), { title: "Sem área VIP na casa do Rei", passage: "Tiago 2.1-13", slides: "11", minutes: "20" });
+  const long = C.driveAppProperties({ title: "ã".repeat(300), passage: "x".repeat(200), slides: [] });
+  for (const [key, value] of Object.entries(long)) {
+    assert.ok(Buffer.byteLength(key + value) <= 124, key);
+  }
+  assert.ok(long.title.endsWith("…") && long.title.startsWith("ããã"));
+  assert.equal(long.slides, "0");
+  assert.equal(long.minutes, "0");
+});
+
+test("[D-11] driveFileSummary: the stored summary, else the file name; damaged values become null", () => {
+  assert.deepEqual(
+    C.driveFileSummary({ name: "o-bom-pastor.srm", appProperties: { title: "O Bom Pastor", passage: "Jo 10", slides: "4", minutes: "22.5" } }),
+    { title: "O Bom Pastor", fileName: "o-bom-pastor.srm", passage: "Jo 10", slides: 4, minutes: 22.5 }
+  );
+  assert.deepEqual(C.driveFileSummary({ name: "antigo.srm" }), { title: "antigo", fileName: "antigo.srm", passage: "", slides: null, minutes: null });
+  assert.deepEqual(
+    C.driveFileSummary({ name: "x.srm", appProperties: { title: "  ", slides: "2.5", minutes: "-1" } }),
+    { title: "x", fileName: "x.srm", passage: "", slides: null, minutes: null }
+  );
+  for (const file of [null, undefined, 3, {}, { appProperties: null }]) {
+    assert.equal(typeof C.driveFileSummary(file).title, "string");
   }
 });

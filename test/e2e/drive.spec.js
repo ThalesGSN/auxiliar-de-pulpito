@@ -64,27 +64,39 @@ async function fakeGoogle(page, { reply = null, files = [], failWith = null, fai
       if (q.includes(`mimeType = '${FOLDER_MIME}'`)) return json(200, { files: drive.folders.map(({ id }) => ({ id })) });
       const folder = /^'([^']+)' in parents/.exec(q)[1];
       const named = / and name = '([^']+)'$/.exec(q);
-      const found = drive.files.filter((f) => f.parents.includes(folder) && (!named || f.name === named[1]));
-      return json(200, { files: found.map(({ id, name, modifiedTime, content }) => ({ id, name, modifiedTime, size: String(Buffer.byteLength(content)) })) });
+      const found = drive.files.filter((f) => !f.trashed && f.parents.includes(folder) && (!named || f.name === named[1]));
+      return json(200, {
+        files: found.map(({ id, name, modifiedTime, content, appProperties }) => ({
+          id, name, modifiedTime, size: String(Buffer.byteLength(content)), ...(appProperties ? { appProperties } : {}),
+        })),
+      });
     }
     if (request.method() === "POST" && url.pathname === "/drive/v3/files") {
       const folder = { id: `F${drive.folders.length}`, ...JSON.parse(request.postData()) };
       drive.folders.push(folder);
       return json(200, { id: folder.id });
     }
-    if (request.method() === "POST" && url.pathname === "/upload/drive/v3/files") {
+    const multipart = () => {
       const boundary = /boundary=(.+)$/.exec(request.headers()["content-type"])[1];
       const parts = request.postData().split(`--${boundary}`).slice(1, 3).map((p) => p.split("\r\n\r\n").slice(1).join("\r\n\r\n").replace(/\r\n$/, ""));
-      const meta = JSON.parse(parts[0]);
-      const file = { id: `f${drive.files.length}`, name: meta.name, parents: meta.parents, mimeType: meta.mimeType, content: parts[1], modifiedTime: "2026-03-01T18:00:00Z" };
+      return { meta: JSON.parse(parts[0]), content: parts[1] };
+    };
+    if (request.method() === "POST" && url.pathname === "/upload/drive/v3/files") {
+      const { meta, content } = multipart();
+      const file = { id: `f${drive.files.length}`, name: meta.name, parents: meta.parents, mimeType: meta.mimeType, appProperties: meta.appProperties, content, modifiedTime: "2026-03-01T18:00:00Z" };
       drive.files.push(file);
       return json(200, { id: file.id });
     }
     const media = /^\/(upload\/)?drive\/v3\/files\/([^/]+)$/.exec(url.pathname);
     const file = media && drive.files.find((f) => f.id === decodeURIComponent(media[2]));
     if (!file) return json(404, { error: { code: 404 } });
+    if (request.method() === "PATCH" && media[1]) {
+      const { meta, content } = multipart();
+      Object.assign(file, { content, appProperties: meta.appProperties });
+      return json(200, { id: file.id });
+    }
     if (request.method() === "PATCH") {
-      file.content = request.postData();
+      Object.assign(file, JSON.parse(request.postData()));
       return json(200, { id: file.id });
     }
     return route.fulfill({ status: 200, headers: { ...CORS, "Content-Type": "application/json" }, body: file.content });
@@ -137,6 +149,7 @@ test("[D-6] Salvar no Google Drive signs in, creates the folder and the .srm fil
   expect(drive.files).toHaveLength(1);
   expect(drive.files[0]).toMatchObject({ name: "sem-area-vip-na-casa-do-rei.srm", parents: ["F0"], mimeType: "application/json" });
   expect(JSON.parse(drive.files[0].content)).toEqual(JSON.parse(exampleText()));
+  expect(drive.files[0].appProperties).toEqual({ title: "Sem área VIP na casa do Rei", passage: "Tiago 2.1-13", slides: "11", minutes: "20" });
   expect(log.api.every((r) => r.auth === "Bearer tok-1")).toBe(true);
   await expect(page.locator("#btnDriveDisconnect")).toBeVisible();
 
@@ -149,14 +162,19 @@ test("[D-6] Salvar no Google Drive signs in, creates the folder and the .srm fil
 
 test("[D-7] Abrir do Google Drive lists the app's .srm files and opens one like a local file", async ({ page }) => {
   await enableDrive(page);
-  await fakeGoogle(page, { files: [{ name: "sermao-a.srm", content: fixtureText("collision-a.json") }] });
+  await fakeGoogle(page, {
+    files: [{ name: "sermao-a.srm", content: fixtureText("collision-a.json"), appProperties: { title: "Sermão A", passage: "Sl 1", slides: "1", minutes: "2.5" } }],
+  });
   await openLibrary(page);
   await page.locator("#btnDriveList").click();
   await expect(status(page)).toHaveText("1 sermão encontrado no Google Drive.");
-  const item = page.locator("#driveList li");
-  await expect(item.locator(".lib-name")).toHaveText("sermao-a.srm");
-  await expect(item.locator(".lib-meta")).toHaveText(/^alterado em /);
-  await item.getByRole("button", { name: "Abrir sermao-a.srm" }).click();
+  const item = page.locator("#driveList li.drive-item");
+  await expect(item.locator(".drive-title")).toHaveText("Sermão A");
+  await expect(item.locator(".drive-facts > span")).toHaveText(["Sl 1", "1 slide", "2,5 min"]);
+  await expect(item.locator(".drive-file")).toHaveText("sermao-a.srm");
+  await expect(item.locator(".drive-modified")).toHaveText(/^alterado em /);
+  await expect(item.locator("button svg")).toHaveCount(2);
+  await item.getByRole("button", { name: "Abrir Sermão A", exact: true }).click();
   await expect(result(page)).toHaveAttribute("data-state", "success");
   await expect(result(page).locator("p.import-summary")).toHaveText("Sermão “Sermão A” carregado com 1 slide.");
   expect((await workingCopy(page)).sermon.id).toBe("mesmo-id");
@@ -179,12 +197,12 @@ test("[D-7][N-2.4] a Drive file over 1 MB is refused without downloading it; an 
   await openLibrary(page);
   const before = await workingCopy(page);
   await page.locator("#btnDriveList").click();
-  await page.getByRole("button", { name: "Abrir grande.srm" }).click();
+  await page.getByRole("button", { name: "Abrir grande", exact: true }).click();
   await expect(result(page)).toHaveAttribute("data-state", "error");
   await expect(result(page).locator("ul.import-issues.errors li")).toHaveText(["O arquivo é grande demais (máximo 1 MB)."]);
   expect(log.api.some((r) => r.params.alt === "media")).toBe(false);
 
-  await page.getByRole("button", { name: "Abrir ruim.srm" }).click();
+  await page.getByRole("button", { name: "Abrir ruim", exact: true }).click();
   await expect(result(page).locator("ul.import-issues.errors li").first()).toHaveText('Campo "title": é obrigatório.');
   expect(await workingCopy(page)).toEqual(before);
 });
@@ -265,4 +283,46 @@ test("[D-10] a Cloud project without the Drive API says so", async ({ page }) =>
     "O Google Drive não está ativado para este app. Quem publica o app precisa ativar a “Google Drive API” no Google Cloud."
   );
   await expect(page.locator("#btnDriveDisconnect")).toBeVisible();
+});
+
+test("[D-11] a file saved before the summary existed shows its file name as the title and no counts", async ({ page }) => {
+  await enableDrive(page);
+  await fakeGoogle(page, { files: [{ name: "antigo.srm", content: fixtureText("collision-a.json") }] });
+  await openLibrary(page);
+  await page.locator("#btnDriveList").click();
+  const item = page.locator("#driveList li.drive-item");
+  await expect(item.locator(".drive-title")).toHaveText("antigo");
+  await expect(item.locator(".drive-facts")).toHaveCount(0);
+  await expect(item.locator(".drive-file")).toHaveText("antigo.srm");
+});
+
+test("[D-12] the trash button asks first, then moves the file to Drive's trash and refreshes the list", async ({ page }) => {
+  await enableDrive(page);
+  const { drive, log } = await fakeGoogle(page, {
+    files: [
+      { name: "a.srm", content: fixtureText("collision-a.json"), appProperties: { title: "Sermão A" } },
+      { name: "b.srm", content: fixtureText("collision-b.json"), appProperties: { title: "Sermão B" } },
+    ],
+  });
+  await openLibrary(page);
+  await page.locator("#btnDriveList").click();
+  await expect(page.locator("#driveList li")).toHaveCount(2);
+  const trash = page.getByRole("button", { name: "Mover Sermão A para a lixeira do Google Drive" });
+
+  page.once("dialog", (d) => d.dismiss());
+  await trash.click();
+  await expect(page.locator("#driveList li")).toHaveCount(2);
+  expect(log.api.some((r) => r.method === "PATCH")).toBe(false);
+
+  let message = "";
+  page.once("dialog", (d) => {
+    message = d.message();
+    d.accept();
+  });
+  await trash.click();
+  await expect(status(page)).toHaveText("“Sermão A” foi movido para a lixeira do Google Drive.");
+  expect(message).toBe("Mover “Sermão A” para a lixeira do Google Drive? Ele fica na lixeira do Drive por 30 dias e pode ser restaurado de lá.");
+  await expect(page.locator("#driveList .drive-title")).toHaveText(["Sermão B"]);
+  expect(drive.files.find((f) => f.name === "a.srm").trashed).toBe(true);
+  expect(drive.files.find((f) => f.name === "b.srm").trashed).toBeUndefined();
 });

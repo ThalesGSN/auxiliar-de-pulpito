@@ -168,7 +168,9 @@ test("[A-2] resolveAppearance vectors", () => {
     [{ appearance: null }, { accent: "#ABC" }, { accent: "#aabbcc", font: "padrao" }],
     [{ appearance: "azul" }, { font: "humanista" }, { accent: "#e3b35b", font: "humanista" }],
   ];
-  for (const [sermon, legacy, expected] of rows) {
+  for (const [sermon, legacy, look] of rows) {
+    // timer-spec-v2 5: resolveAppearance also returns hideCounter (false unless the sermon stores true).
+    const expected = { ...look, hideCounter: false };
     assert.deepEqual(C.resolveAppearance(sermon, legacy), expected, `${JSON.stringify(sermon)} / ${JSON.stringify(legacy)}`);
   }
   assert.equal(C.DEFAULT_SETTINGS.accent, "#e3b35b");

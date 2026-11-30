@@ -73,15 +73,19 @@ Open it with **Editar** on the cover. It works like a presentation program, not 
 Open **Design** in the editor's top bar:
 
 - **Accent color and font belong to the sermon.** Each sermon keeps its own, and they travel in its `.srm` file. Choose one of five presets or any custom color; it is adjusted automatically so labels keep a contrast of at least 4.5:1. Six sermon fonts suited to reading from the pulpit are available: five system fonts and OpenDyslexic (SIL Open Font License 1.1, files in `app/fonts/`). The system fonts work everywhere; OpenDyslexic is downloaded from the site the first time a sermon uses it and then works offline. A copy of `app/index.html` opened from disk shows Verdana in its place. The reset icon next to the **Design** title (**Usar padrão**, shown only once the sermon has its own color or font) goes back to the default.
+- **Mostrar o contador de slides** (**Show the slide counter**), also in **Design**, hides the `1 / 10` counter in the presentation. The cover preview in the editor shows the change at once.
 - **Light and dark themes belong to the device.** The app follows your device's setting until you choose one. The sun/moon switch at the top right of the cover (and in the editor) picks light or dark for this device.
 
 ### Timer options
-The **Cronômetro** (**Timer**) section at the bottom of the editor's **Design** popover sets how this sermon's timers behave. The settings belong to the sermon: they are saved with it in the browser and in its `.srm` file, and the presentation applies them right away.
+The **Cronômetro** (**Timer**) button, next to **Design** in the editor's top bar, opens a dialog that sets how this sermon's timers behave. The settings belong to the sermon: they are saved with it in the browser and in its `.srm` file, and the presentation applies them right away. While the dialog is open the editor shows the cover, with a preview of the presenter's top bar (item timer, slide counter, general timer) that shows and hides each part as you change the settings. The same preview sits at the top of the dialog itself (and of **Design**), so it stays in view on any screen size. Closing the dialog returns to the slide you were on.
 
-- **Mostrar** (**Show**): both timers, only the general (total) timer, only the item timer, or none. `T` still pauses and resumes when the timers are hidden, and when only the item timer is shown, a click or tap on it pauses and resumes.
-- **Cronômetro geral** (**General timer**): **Progressivo** (count up, the default) or **Regressivo** (countdown from the sermon's estimated total). The countdown follows the item timer's rules: yellow near the end, red with a `+` overrun once time is over. A sermon with no planned minutes always counts up.
-- **Amarelo nos últimos (%)** (**Yellow in the last (%)**): how much time must be left before a timer turns yellow, from 5% to 50% (default 20%). It applies to both timers.
-- **Transição gradual para o amarelo** (**Gradual fade to yellow**): the timer fades to yellow smoothly instead of switching at once. The amount of yellow is the share of time already used: for a 10-minute timer, 20% with 8 minutes left, 50% at 5, 80% at 2 and 100% at 0. Only the background fades; the digits switch to dark ink once the yellow is light enough, so they stay readable in both themes. Red once time is over is unchanged. In this mode the yellow threshold has no effect, so its field is disabled and a note says so.
+- **Usar cronômetros** (**Use timers**): a switch that turns the timers on or off. When off, no timer appears in the presentation, `T` does nothing, and the other options are greyed out but keep their values.
+- **Mostrar** (**Show**): a checkbox for the **general timer** and one for the **item timer**. `T` still pauses and resumes when a timer is hidden, and when the general timer is hidden, a click or tap on the item timer pauses and resumes.
+- **Modo do cronômetro geral** (**General timer mode**): **Progressivo** (count up, the default) or **Regressivo** (countdown from the sermon's estimated total). A sermon with no planned minutes always counts up.
+- **Modo do cronômetro do item** (**Item timer mode**): **Regressivo** (countdown from the slide's minutes, the default) or **Progressivo** (the time spent on the slide, shown even on slides without minutes).
+- **Amarelo nos últimos (%)** (**Yellow in the last (%)**): how much time must be left before a countdown turns yellow, from 5% to 50% (default 20%). It applies to both timers. Countdowns turn red with a `+` overrun once time is over; count-up timers never change colour, so when no visible timer counts down the colour options are greyed out and a note says so.
+- **Transição gradual para o amarelo** (**Gradual fade to yellow**): the countdown fades to yellow smoothly instead of switching at once. The amount of yellow is the share of time already used: for a 10-minute timer, 20% with 8 minutes left, 50% at 5, 80% at 2 and 100% at 0. Only the background fades; the digits switch to dark ink once the yellow is light enough, so they stay readable in both themes. Red once time is over is unchanged. In this mode the yellow threshold has no effect, so its field is disabled and a note says so.
+- The reset icon next to the dialog's title (**Usar padrão**) goes back to the defaults.
 
 ### Keyboard and touch
 
@@ -177,7 +181,7 @@ A complete example is in [`examples/sermao-exemplo.json`](examples/sermao-exempl
 | `title` | string | **yes** | Shown on the cover. |
 | `passage` | string | no | Main Bible reference, shown on the cover. |
 | `reading` | object | no | The passage read on the reading slide. See below. |
-| `appearance` | object | no | This sermon's look: `accent` (a `#rrggbb` color) and `font` (`padrao`, `charter`, `georgia`, `humanista` or `verdana`), both optional. Invalid values are dropped with a warning. Without it, the default look is used. |
+| `appearance` | object | no | This sermon's look: `accent` (a `#rrggbb` color), `font` (`padrao`, `charter`, `georgia`, `humanista` or `verdana`) and `hideCounter` (`true` hides the slide counter; written only when `true`), all optional. Invalid values are dropped with a warning. Without it, the default look is used. |
 | `timers` | object | no | This sermon's timer options. See below. Written only when something differs from the defaults; files without it load with the defaults. |
 | `slides` | array | **yes** | In preaching order. Up to 200, cover included. |
 
@@ -188,17 +192,20 @@ A complete example is in [`examples/sermao-exemplo.json`](examples/sermao-exempl
 Optional, and still schema version 1: older files without it open with the defaults, and the file stays readable by the same importer.
 
 ```json
-"timers": { "show": "item", "totalMode": "down", "warnPercent": 30, "colorMode": "gradual" }
+"timers": { "enabled": true, "showTotal": false, "showItem": true, "totalMode": "up", "itemMode": "up", "warnPercent": 30, "colorMode": "gradual" }
 ```
 
 | Field | Values | Default | Notes |
 |---|---|---|---|
-| `show` | `"both"`, `"total"`, `"item"`, `"none"` | `"both"` | Which timers the presentation shows. |
+| `enabled` | `true`, `false` | `true` | `false` hides every timer, whatever the other fields say. |
+| `showTotal` | `true`, `false` | `true` | Show the general timer. |
+| `showItem` | `true`, `false` | `true` | Show the item timer. |
 | `totalMode` | `"up"`, `"down"` | `"up"` | The general timer counts up, or down from the estimated total. |
-| `warnPercent` | integer from 5 to 50 | `20` | Share of time left at which a timer turns yellow. Ignored when `colorMode` is `"gradual"`. |
+| `itemMode` | `"up"`, `"down"` | `"down"` | The item timer counts down from the slide's minutes, or up from when the slide was shown. |
+| `warnPercent` | integer from 5 to 50 | `20` | Share of time left at which a countdown turns yellow. Ignored when `colorMode` is `"gradual"`. |
 | `colorMode` | `"abrupt"`, `"gradual"` | `"abrupt"` | Switch to yellow at once, or fade in proportion to the time used. |
 
-An invalid value (an unknown option, or a percentage that is not a whole number from 5 to 50) is dropped with a warning and that field takes its default; the other fields are kept. Unknown keys inside `timers` are reported too.
+When any field differs from its default, all seven are written, in this order, just before `slides`. An invalid value (an unknown option, or a percentage that is not a whole number from 5 to 50) is dropped with a warning and that field takes its default; the other fields are kept. Unknown keys inside `timers` are reported too.
 
 ### `reading`
 
@@ -325,7 +332,7 @@ O **Lighthouse app** mostra o sermão na tela, uma parte por vez, em letras gran
 2. Cole o prompt no chatbot (ChatGPT, Claude, Gemini…) e, logo depois, o texto do seu sermão, ou anexe o arquivo.
 3. Copie a resposta do chatbot, cole em **Resposta do chatbot (JSON)** e clique em **Gerar slides**.
 
-Também é possível criar ou ajustar o sermão no **editor de slides**, que funciona como um programa de apresentações: miniaturas à esquerda, o slide editado no próprio lugar, arrastar para reordenar, desfazer e refazer. Cada sermão tem a sua cor de destaque e a sua fonte (em **Design**, no editor); o tema claro ou escuro vale para o aparelho. Na seção **Cronômetro** do mesmo painel você escolhe quais cronômetros aparecem (os dois, só o geral, só o do item ou nenhum), se o geral é progressivo ou regressivo, a porcentagem do tempo restante em que eles ficam amarelos (padrão 20%) e a transição gradual para o amarelo. Essas opções ficam salvas no sermão e no arquivo `.srm`, no campo `timers`.
+Também é possível criar ou ajustar o sermão no **editor de slides**, que funciona como um programa de apresentações: miniaturas à esquerda, o slide editado no próprio lugar, arrastar para reordenar, desfazer e refazer. Cada sermão tem a sua cor de destaque e a sua fonte (em **Design**, no editor); o tema claro ou escuro vale para o aparelho. Em **Design** também dá para esconder o contador de slides. O botão **Cronômetro**, ao lado de **Design**, abre um painel próprio: uma chave liga ou desliga os cronômetros; caixas de seleção escolhem quais aparecem (o geral e o do item); cada um pode ser progressivo ou regressivo; e há a porcentagem do tempo restante em que os regressivos ficam amarelos (padrão 20%) e a transição gradual para o amarelo. Enquanto o painel está aberto, a capa no editor mostra uma prévia da barra da apresentação, que muda na hora. Essas opções ficam salvas no sermão e no arquivo `.srm`, nos campos `timers` e `appearance.hideCounter`.
 
 O sermão de exemplo traz Tiago 2.1-13 na **Bíblia Livre Para Todos (BLT)**, © 2022 Free Bible Ministry, Inc., licença [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). Nos seus sermões, cole o texto da sua versão preferida no slide de leitura.
 

@@ -730,15 +730,17 @@ const STORAGE_KEYS = deepFreeze({
 
 const DEFAULT_SETTINGS = deepFreeze({ theme: "system", accent: "#e3b35b", font: "padrao" });
 /** The optional per-sermon timer options (see `timers` in the file format). */
-const DEFAULT_TIMERS = deepFreeze({ show: "both", totalMode: "up", warnPercent: 20, colorMode: "abrupt" });
+const DEFAULT_TIMERS = deepFreeze({ enabled: true, showTotal: true, showItem: true, totalMode: "up", itemMode: "down", warnPercent: 20, colorMode: "abrupt" });
 const TIMER_LIMITS = deepFreeze({ warnPercentMin: 5, warnPercentMax: 50 });
-const TIMER_SHOW = ["both", "total", "item", "none"];
-const TIMER_TOTAL_MODES = ["up", "down"];
+const TIMER_MODES = ["up", "down"];
 const TIMER_COLOR_MODES = ["abrupt", "gradual"];
 const isWarnPercent = (n) => Number.isInteger(n) && n >= TIMER_LIMITS.warnPercentMin && n <= TIMER_LIMITS.warnPercentMax;
 const TIMER_CHECKS = {
-  show: (v) => TIMER_SHOW.includes(v),
-  totalMode: (v) => TIMER_TOTAL_MODES.includes(v),
+  enabled: (v) => typeof v === "boolean",
+  showTotal: (v) => typeof v === "boolean",
+  showItem: (v) => typeof v === "boolean",
+  totalMode: (v) => TIMER_MODES.includes(v),
+  itemMode: (v) => TIMER_MODES.includes(v),
   warnPercent: isWarnPercent,
   colorMode: (v) => TIMER_COLOR_MODES.includes(v),
 };
@@ -1203,10 +1205,10 @@ function changeTimers(sermon, patch) {
   return timersAreDefault(next) ? { ...rest, slides } : { ...rest, timers: next, slides };
 }
 
-/** Which of the two presenter timers `show` turns on; an unknown value shows both. */
-function timerVisibility(show) {
-  const value = TIMER_SHOW.includes(show) ? show : DEFAULT_TIMERS.show;
-  return { total: value === "both" || value === "total", item: value === "both" || value === "item" };
+/** Which of the two presenter timers are on, from the resolved timers: the master switch and each "show" option. */
+function timerVisibility(timers) {
+  const own = isObject(timers) ? timers : DEFAULT_TIMERS;
+  return { total: own.enabled === true && own.showTotal === true, item: own.enabled === true && own.showItem === true };
 }
 
 /* ---------- 5. Validation: any input to the canonical sermon ---------- */
@@ -1214,8 +1216,8 @@ function timerVisibility(show) {
 const KNOWN_KEYS = {
   root: ["schemaVersion", "id", "title", "passage", "reading", "appearance", "timers", "slides"],
   reading: ["reference", "version", "verses"],
-  appearance: ["accent", "font"],
-  timers: ["show", "totalMode", "warnPercent", "colorMode"],
+  appearance: ["accent", "font", "hideCounter"],
+  timers: ["enabled", "showTotal", "showItem", "totalMode", "itemMode", "warnPercent", "colorMode"],
   verse: ["n", "text", "t"],
   slide: ["type", "label", "title", "minutes", "points", "details"],
   block: ["label", "items", "text", "paragraphs"],
@@ -1383,13 +1385,22 @@ function readAppearance(raw, v) {
     if (FONTS.some((f) => f.id === font)) out.font = font;
     else v.warn("invalid-font", "appearance.font", "não é uma fonte conhecida; foi ignorado.");
   }
+  const hideCounter = ownValue(raw, "hideCounter");
+  if (!isAbsent(hideCounter)) {
+    if (typeof hideCounter === "boolean") {
+      if (hideCounter) out.hideCounter = true;
+    } else v.warn("invalid-hide-counter", "appearance.hideCounter", "deve ser verdadeiro ou falso; foi ignorado.");
+  }
   v.warnUnknownKeys(raw, KNOWN_KEYS.appearance, "appearance");
   return Object.keys(out).length > 0 ? out : undefined;
 }
 
 const TIMER_WARNINGS = {
-  show: ["invalid-timers-show", 'deve ser "both", "total", "item" ou "none"; foi ignorado.'],
-  totalMode: ["invalid-timers-total-mode", 'deve ser "up" ou "down"; foi ignorado.'],
+  enabled: ["invalid-timers-enabled", "deve ser verdadeiro ou falso (usar cronômetros); foi ignorado."],
+  showTotal: ["invalid-timers-show-total", "deve ser verdadeiro ou falso (mostrar o cronômetro geral); foi ignorado."],
+  showItem: ["invalid-timers-show-item", "deve ser verdadeiro ou falso (mostrar o cronômetro do item); foi ignorado."],
+  totalMode: ["invalid-timers-total-mode", 'deve ser "up" ou "down" (cronômetro geral); foi ignorado.'],
+  itemMode: ["invalid-timers-item-mode", 'deve ser "up" ou "down" (cronômetro do item); foi ignorado.'],
   warnPercent: ["invalid-timers-warn-percent", "deve ser um número inteiro de {min} a {max}; foi ignorado."],
   colorMode: ["invalid-timers-color-mode", 'deve ser "abrupt" ou "gradual"; foi ignorado.'],
 };
@@ -1604,6 +1615,7 @@ function canonicalAppearance(appearance) {
   const accent = normalizeHex(appearance.accent);
   if (accent) out.accent = accent;
   if (FONTS.some((f) => f.id === appearance.font)) out.font = appearance.font;
+  if (appearance.hideCounter === true) out.hideCounter = true;
   return Object.keys(out).length > 0 ? out : undefined;
 }
 
@@ -1783,7 +1795,10 @@ function coverLabelLine(sermon) {
  */
 function itemTimerState(planMs, elapsedMs, opts) {
   const withOpts = opts !== undefined && opts !== null;
-  const extra = (intensity) => (withOpts ? { intensity } : {});
+  const extra = (intensity) => (withOpts ? { intensity, mode: "down" } : {});
+  if (isObject(opts) && opts.itemMode === "up") {
+    return { visible: true, text: formatClock(elapsedMs), warn: false, over: false, intensity: 0, mode: "up" };
+  }
   if (!(planMs > 0)) return { visible: false, text: "", warn: false, over: false, ...extra(0) };
   const left = planMs - elapsedMs;
   const over = left < 0;
@@ -1804,7 +1819,7 @@ function totalTimerState(planMs, elapsedMs, opts) {
   if (options.totalMode !== "down" || !(planMs > 0)) {
     return { visible: true, text: formatClock(elapsedMs), warn: false, over: false, intensity: 0, mode: "up" };
   }
-  return { ...itemTimerState(planMs, elapsedMs, options), visible: true, mode: "down" };
+  return { ...itemTimerState(planMs, elapsedMs, { ...options, itemMode: "down" }), visible: true, mode: "down" };
 }
 
 /** The editor minutes field: "2,5" is 2.5; empty, invalid or not positive means no minutes. */
@@ -2383,6 +2398,7 @@ function resolveAppearance(sermon, legacySettings) {
   return {
     accent: normalizeHex(own.accent) || normalizeHex(legacy.accent) || DEFAULT_SETTINGS.accent,
     font: [own.font, legacy.font].find(knownFont) || "padrao",
+    hideCounter: own.hideCounter === true,
   };
 }
 
@@ -2399,9 +2415,14 @@ function changeAppearance(sermon, patch) {
     if (wanted.font === null) delete next.font;
     else if (FONTS.some((font) => font.id === wanted.font)) next.font = wanted.font;
   }
+  if (hasOwn(wanted, "hideCounter")) {
+    if (wanted.hideCounter === null || wanted.hideCounter === false) delete next.hideCounter;
+    else if (wanted.hideCounter === true) next.hideCounter = true;
+  }
   const ordered = {};
   if (next.accent) ordered.accent = next.accent;
   if (next.font) ordered.font = next.font;
+  if (next.hideCounter === true) ordered.hideCounter = true;
   // Rebuilt so that `appearance` sits between `reading` and `slides`.
   const { appearance: ignored, slides, ...rest } = copy;
   return Object.keys(ordered).length === 0 ? { ...rest, slides } : { ...rest, appearance: ordered, slides };
@@ -2685,17 +2706,27 @@ const EN = deepFreeze({
   "está vazio.": "is empty.",
   "deve estar entre 1 e {max} (recebido: {value}).": "must be between 1 and {max} (got: {value}).",
   "deve ser um objeto; foi ignorado.": "must be an object; it was ignored.",
-  "deve ser \"both\", \"total\", \"item\" ou \"none\"; foi ignorado.": "must be \"both\", \"total\", \"item\" or \"none\"; it was ignored.",
-  "deve ser \"up\" ou \"down\"; foi ignorado.": "must be \"up\" or \"down\"; it was ignored.",
+  "deve ser verdadeiro ou falso; foi ignorado.": "must be true or false; it was ignored.",
+  "deve ser verdadeiro ou falso (usar cronômetros); foi ignorado.": "must be true or false (use timers); it was ignored.",
+  "deve ser verdadeiro ou falso (mostrar o cronômetro geral); foi ignorado.": "must be true or false (show the general timer); it was ignored.",
+  "deve ser verdadeiro ou falso (mostrar o cronômetro do item); foi ignorado.": "must be true or false (show the item timer); it was ignored.",
+  "deve ser \"up\" ou \"down\" (cronômetro geral); foi ignorado.": "must be \"up\" or \"down\" (general timer); it was ignored.",
+  "deve ser \"up\" ou \"down\" (cronômetro do item); foi ignorado.": "must be \"up\" or \"down\" (item timer); it was ignored.",
   "deve ser um número inteiro de {min} a {max}; foi ignorado.": "must be a whole number from {min} to {max}; it was ignored.",
   "deve ser \"abrupt\" ou \"gradual\"; foi ignorado.": "must be \"abrupt\" or \"gradual\"; it was ignored.",
   "Cronômetro": "Timer",
   "Mostrar": "Show",
-  "Geral e do item": "General and item",
-  "Só o geral": "General only",
-  "Só o do item": "Item only",
-  "Nenhum": "None",
   "Cronômetro geral": "General timer",
+  "Tempo neste item": "Time on this item",
+  " · pausar / retomar (T)": " · pause / resume (T)",
+  "Cronômetro do item": "Item timer",
+  "Modo do cronômetro geral": "General timer mode",
+  "Modo do cronômetro do item": "Item timer mode",
+  "Usar cronômetros": "Use timers",
+  "Os cronômetros não aparecem na apresentação.": "Timers do not appear in the presentation.",
+  "As cores só valem para cronômetros regressivos.": "Colours only apply to countdown timers.",
+  "Mostrar o contador de slides": "Show the slide counter",
+  "Prévia da barra da apresentação": "Presentation bar preview",
   "Progressivo": "Count up",
   "Regressivo": "Countdown",
   "Amarelo nos últimos (%)": "Yellow in the last (%)",
@@ -2888,7 +2919,6 @@ const EN = deepFreeze({
   "Gerar slides com IA": "Generate slides with AI",
   "Editar sermão": "Edit sermon",
   "Tempo restante neste item": "Time left on this item",
-  "Tempo restante neste item · pausar / retomar (T)": "Time left on this item · pause / resume (T)",
   "Detalhes (D)": "Details (D)",
   "≡ Detalhes": "≡ Details",
   "Tempo total · pausar / retomar (T)": "Total time · pause / resume (T)",
@@ -3154,7 +3184,7 @@ globalThis.PulpitBoot = Object.freeze({ applyAppearance });
   .slide-timer.over b, .slide-timer.over span { color: var(--over-fg); }
   .slide-timer.paused { opacity: .45; }
   .slide-timer.pausable { cursor: pointer; }
-  .timer[hidden], .slide-timer[hidden] { display: none; }
+  .timer[hidden], .slide-timer[hidden], .count[hidden] { display: none; }
   .timer.paused::after { content: " ❚❚"; font-size: .55em; vertical-align: middle; }
   .btn-det {
     font-size: 15px; color: var(--muted); padding: 8px 14px; border-radius: 999px;
@@ -3568,6 +3598,13 @@ globalThis.PulpitBoot = Object.freeze({ applyAppearance });
   #view-editor .ed-history button:hover:not(:disabled) { background: var(--panel); border-color: var(--faint); }
   .ed-history svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
   #view-editor #btnDesign[aria-expanded="true"] { border-color: var(--accent); }
+  /* Design e Cronômetro: no editor a barra é cheia, então abaixo de 1400px os dois mostram só o ícone (o nome continua para leitores de tela) */
+  .ed-btn-ico { display: none; width: 20px; height: 20px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  @media (max-width: 1399.98px) {
+    #view-editor .ed-top .ed-icon-btn { display: inline-flex; align-items: center; justify-content: center; width: var(--ed-tap); min-width: 44px; padding: 0; }
+    .ed-icon-btn .ed-btn-ico { display: block; }
+    .ed-icon-btn .ed-btn-label { position: absolute !important; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+  }
 
   /* Design (popover) */
   .ed-design-wrap { position: relative; }
@@ -3585,7 +3622,7 @@ globalThis.PulpitBoot = Object.freeze({ applyAppearance });
   .ed-design legend { padding: 0; margin-bottom: 4px; font-size: 12px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
   .ed-design .choices { gap: 0 16px; }
   .ed-design .hint { margin: 8px 0 0; }
-  /* "Usar padrão": só aparece quando o sermão tem cor ou fonte próprias; o nome aparece ao passar o mouse ou focar */
+  /* "Usar padrão": só aparece quando o sermão tem cor, fonte ou contador próprios; o nome aparece ao passar o mouse ou focar */
   .ed-design-reset { position: relative; }
   #view-editor .ed-design-head .ed-design-reset:hover { color: var(--fg); background: var(--bg); }
   .ed-design-reset svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
@@ -3595,6 +3632,36 @@ globalThis.PulpitBoot = Object.freeze({ applyAppearance });
     pointer-events: none; opacity: 0; transition: opacity .12s var(--ease); z-index: 1;
   }
   .ed-design-reset:hover::after, .ed-design-reset:focus-visible::after { opacity: 1; }
+  #btnTimersClose { margin-left: auto; }
+  #view-editor #btnTimers[aria-expanded="true"] { border-color: var(--accent); }
+  .ed-timers-wrap { position: relative; }
+  /* a chave geral: a mesma aparência do seletor de tema (trilho e botão), com o checkbox por cima, invisível, para toque e teclado */
+  .ed-timers .tswitch { display: flex; align-items: center; gap: 12px; margin: 10px 0 4px; min-height: 36px; font-weight: 600; cursor: pointer; }
+  .ed-timers .tswitch-box { position: relative; flex: none; width: 52px; height: 30px; }
+  .ed-timers .tswitch-box input[type=checkbox] { position: absolute; inset: 0; z-index: 1; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+  .ed-timers .tswitch .ts-track { display: block; width: 52px; height: 30px; padding: 0; transition: border-color .2s, background-color .2s; }
+  .ed-timers .tswitch .ts-thumb { top: 2px; left: 2px; width: 24px; height: 24px; background: var(--muted); transition: transform .2s var(--ease), background-color .2s; }
+  .ed-timers .tswitch input:checked + .ts-track { border-color: var(--accent); }
+  .ed-timers .tswitch input:checked + .ts-track .ts-thumb { transform: translateX(22px); background: var(--accent); }
+  .ed-timers .tswitch input:focus-visible + .ts-track { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .ed-timers .tswitch:hover .ts-track { border-color: var(--fg); }
+  .ed-timers label.choice:has(input:disabled), .ed-timers .timer-row:has(:disabled) label { opacity: .55; }
+  /* a prévia da barra da apresentação, no alto da capa do editor */
+  .ed-bar-preview {
+    position: absolute; top: 18px; left: 24px; right: 24px; z-index: 1; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px;
+    text-align: left; pointer-events: none; -webkit-user-select: none; user-select: none;
+  }
+  .ed-bar-preview .count { position: static; margin-right: auto; font-size: 20px; }
+  .ed-bar-preview .slide-timer strong { font-weight: 600; letter-spacing: .02em; }
+  .ed-bar-preview .slide-timer strong, .ed-bar-preview .timer { font-size: 28px; }
+  .ed-bar-preview .slide-timer span { font-size: 13px; }
+  .ed-design .ed-bar-preview {
+    position: static; margin: 6px 0 2px; padding: 4px 8px; gap: 2px 10px; border: 1px solid var(--faint); border-radius: 10px; background: var(--bg);
+  }
+  .ed-design .ed-bar-preview .slide-timer, .ed-design .ed-bar-preview .timer { padding: 0 6px; gap: 6px; }
+  .ed-design .ed-bar-preview .slide-timer strong, .ed-design .ed-bar-preview .timer { font-size: 18px; }
+  .ed-design .ed-bar-preview .slide-timer span { font-size: 11px; }
+  .ed-design .ed-bar-preview .count { font-size: 14px; }
   .ed-design .timer-row { display: grid; grid-template-columns: minmax(0, 1fr) 150px; align-items: center; gap: 4px 12px; margin: 6px 0; }
   .ed-design .timer-row label { margin: 0; font-weight: 400; }
   .ed-design .timer-row input:disabled { opacity: .45; }
@@ -3799,6 +3866,7 @@ globalThis.PulpitBoot = Object.freeze({ applyAppearance });
     #view-editor .ed-doc-title { flex: 1 1 100px; }
     .ed-time { margin-left: 0; }
     .ed-stage { width: 100%; aspect-ratio: auto; min-height: 320px; }
+    .ed-bar-preview { position: static; margin: 0 0 14px; }
     .ed-stage .ed-frame { position: static; width: auto; height: auto; min-height: 318px; transform: none; display: block; padding: 28px 20px 32px; overflow: visible; }
     .ed-frame .capa { padding-top: 10px; }
     #edCanvas .ed-frame .rotulo { font-size: clamp(14px, 1.6vw, 22px); }
@@ -3812,6 +3880,8 @@ globalThis.PulpitBoot = Object.freeze({ applyAppearance });
       position: fixed; left: 0; right: 0; top: auto; bottom: 0; width: auto; max-height: 82vh; border-radius: 16px 16px 0 0; padding-bottom: max(16px, env(safe-area-inset-bottom));
       animation: ed-sheet .22s var(--ease);
     }
+    .ed-timers { animation-name: ed-fade; }
+    @keyframes ed-fade { from { opacity: 0; } to { opacity: 1; } }
     @keyframes ed-sheet { from { transform: translateY(40px); opacity: 0; } to { transform: none; opacity: 1; } }
   }
   @media (max-width: 759.98px) and (orientation: portrait) {
@@ -3978,7 +4048,7 @@ globalThis.PulpitBoot = Object.freeze({ applyAppearance });
       <button id="btnRedo" type="button" aria-label="Refazer" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 14 5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/></svg><span class="sr-only" aria-hidden="true">↷</span></button>
     </div>
     <div class="ed-design-wrap">
-      <button id="btnDesign" type="button" aria-haspopup="dialog" aria-expanded="false" aria-controls="edDesign">Design</button>
+      <button id="btnDesign" type="button" aria-haspopup="dialog" aria-expanded="false" aria-controls="edDesign" class="ed-icon-btn" title="Design"><svg class="ed-btn-ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 3a9 9 0 1 0 0 18c1.1 0 1.7-.8 1.3-1.7-.4-1 .3-2.3 1.7-2.3H17a4 4 0 0 0 4-4c0-5-4-10-9-10Z"/><circle cx="7.5" cy="11" r="1"/><circle cx="10" cy="7" r="1"/><circle cx="15" cy="7" r="1"/></svg><span class="ed-btn-label">Design</span></button>
       <div id="edDesign" class="ed-design" role="dialog" aria-labelledby="edDesignHeading" hidden>
         <div class="ed-design-head">
           <h2 id="edDesignHeading">Design</h2>
@@ -3994,17 +4064,33 @@ globalThis.PulpitBoot = Object.freeze({ applyAppearance });
         <fieldset id="fontGroup">
           <legend>Fonte do sermão</legend>
         </fieldset>
-        <fieldset id="timerGroup">
-          <legend>Cronômetro</legend>
-          <div class="timer-row"><label for="timerShow">Mostrar</label>
-            <select id="timerShow"><option value="both">Geral e do item</option><option value="total">Só o geral</option><option value="item">Só o do item</option><option value="none">Nenhum</option></select></div>
-          <div class="timer-row"><label for="timerTotalMode">Cronômetro geral</label>
-            <select id="timerTotalMode"><option value="up">Progressivo</option><option value="down">Regressivo</option></select></div>
-          <div class="timer-row"><label for="timerWarnPercent">Amarelo nos últimos (%)</label>
-            <input id="timerWarnPercent" type="number" min="5" max="50" step="1" inputmode="numeric"></div>
-          <label class="choice" for="timerGradual"><input id="timerGradual" type="checkbox"><span>Transição gradual para o amarelo</span></label>
-          <p id="timerWarnNote" class="hint" aria-live="polite" hidden></p>
+        <label class="choice" for="showCounter"><input id="showCounter" type="checkbox"><span>Mostrar o contador de slides</span></label>
+      </div>
+    </div>
+    <div class="ed-timers-wrap">
+      <button id="btnTimers" type="button" aria-haspopup="dialog" aria-expanded="false" aria-controls="edTimers" class="ed-icon-btn" title="Cronômetro"><svg class="ed-btn-ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M9 2h6"/></svg><span class="ed-btn-label">Cronômetro</span></button>
+      <div id="edTimers" class="ed-design ed-timers" role="dialog" aria-labelledby="edTimersHeading" hidden>
+        <div class="ed-design-head">
+          <h2 id="edTimersHeading">Cronômetro</h2>
+          <button id="btnTimersReset" class="ed-design-reset" type="button" aria-label="Usar padrão" hidden><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg></button>
+          <button id="btnTimersClose" type="button" aria-label="Fechar">✕</button>
+        </div>
+        <label class="tswitch" for="timersEnabled"><span class="tswitch-box"><input id="timersEnabled" type="checkbox" role="switch"><span class="ts-track" aria-hidden="true"><span class="ts-thumb"></span></span></span><span>Usar cronômetros</span></label>
+        <p id="timersOffNote" class="hint" aria-live="polite" hidden>Os cronômetros não aparecem na apresentação.</p>
+        <fieldset id="timerShowGroup">
+          <legend>Mostrar</legend>
+          <label class="choice" for="timerShowTotal"><input id="timerShowTotal" type="checkbox"><span>Cronômetro geral</span></label>
+          <label class="choice" for="timerShowItem"><input id="timerShowItem" type="checkbox"><span>Cronômetro do item</span></label>
         </fieldset>
+        <div class="timer-row"><label for="timerTotalMode">Modo do cronômetro geral</label>
+          <select id="timerTotalMode"><option value="up">Progressivo</option><option value="down">Regressivo</option></select></div>
+        <div class="timer-row"><label for="timerItemMode">Modo do cronômetro do item</label>
+          <select id="timerItemMode"><option value="up">Progressivo</option><option value="down">Regressivo</option></select></div>
+        <div class="timer-row"><label for="timerWarnPercent">Amarelo nos últimos (%)</label>
+          <input id="timerWarnPercent" type="number" min="5" max="50" step="1" inputmode="numeric"></div>
+        <label class="choice" for="timerGradual"><input id="timerGradual" type="checkbox"><span>Transição gradual para o amarelo</span></label>
+        <p id="timerWarnNote" class="hint" aria-live="polite" hidden></p>
+        <p id="timerColorNote" class="hint" aria-live="polite" hidden>As cores só valem para cronômetros regressivos.</p>
       </div>
     </div>
     <div class="ed-prefs">
@@ -4388,7 +4474,8 @@ function tick() {
   const now = Date.now();
   const paused = session.started && !session.runSince;
   const options = core.resolveTimers(working.sermon);
-  const shown = core.timerVisibility(options.show);
+  const shown = core.timerVisibility(options);
+  $("count").hidden = core.resolveAppearance(working.sermon).hideCounter;
   const gradual = options.colorMode === "gradual";
   const timer = $("timer");
   timer.hidden = !shown.total;
@@ -4398,20 +4485,20 @@ function tick() {
   const title = total.mode === "down" ? t("Tempo restante · pausar / retomar (T)") : t("Tempo total · pausar / retomar (T)");
   if (timer.title !== title) timer.title = title;
   timer.classList.toggle("paused", paused);
-  paintTimer(timer, total, gradual);
+  paintTimer(timer, total, gradual && total.mode === "down");
   const state = core.itemTimerState((currentSlide().minutes || 0) * 60000, core.sessionSlideElapsed(session, now), options);
   const box = $("slideTimerBox");
   box.hidden = !shown.item;
   // with the general timer hidden, the item timer is the on-screen pause control (touch screens have no T key)
   const pausable = !shown.total;
-  if (box.classList.contains("pausable") !== pausable) {
-    box.classList.toggle("pausable", pausable);
-    box.title = pausable ? t("Tempo restante neste item · pausar / retomar (T)") : t("Tempo restante neste item");
-  }
+  box.classList.toggle("pausable", pausable);
+  const boxTitle = (state.mode === "up" ? t("Tempo neste item") : t("Tempo restante neste item")) + (pausable ? t(" · pausar / retomar (T)") : "");
+  if (box.title !== boxTitle) box.title = boxTitle;
   box.style.visibility = state.visible ? "" : "hidden";
   if (state.visible) $("slideTimer").textContent = state.text;
   box.classList.toggle("paused", paused);
-  paintTimer(box, state, gradual);
+  box.dataset.mode = state.mode || "down";
+  paintTimer(box, state, gradual && state.mode === "down");
 }
 
 /** The share of yellow from which the gradual timers switch to the dark warning ink (the best contrast crossover). */
@@ -4622,7 +4709,7 @@ function go(n) {
 }
 
 function togglePause() {
-  if (!session.started) return;
+  if (!session.started || !core.resolveTimers(working.sermon).enabled) return;
   session = core.sessionTogglePause(session, Date.now());
   saveSession();
   tick();
@@ -5355,6 +5442,8 @@ function refreshDesign() {
   checkRadio("font", look.font);
   $("accentCustom").value = look.accent;
   $("btnAppearanceReset").hidden = !working.sermon.appearance;
+  $("showCounter").checked = !look.hideCounter;
+  fillBarPreview();
   refreshTimerControls();
   const theme = document.documentElement.dataset.theme;
   const shown = core.effectiveAccent(look, theme);
@@ -5365,6 +5454,7 @@ const designOpen = () => !$("edDesign").hidden;
 
 function setDesign(open, { focus = false } = {}) {
   if (open === designOpen()) return;
+  if (open) setTimers(false);
   $("edDesign").hidden = !open;
   $("btnDesign").setAttribute("aria-expanded", String(open));
   if (open) {
@@ -5377,23 +5467,99 @@ function setDesign(open, { focus = false } = {}) {
   }
 }
 
-/** The Cronômetro controls show the sermon's timer options (the percentage is off in gradual mode, with a note why). */
+const timersOpen = () => !$("edTimers").hidden;
+let timersReturn = null; // the slide that was selected when the Timer dialog opened (it shows the cover meanwhile)
+
+function setTimers(open, { focus = false } = {}) {
+  if (open === timersOpen()) return;
+  if (open) setDesign(false);
+  $("edTimers").hidden = !open;
+  $("btnTimers").setAttribute("aria-expanded", String(open));
+  if (open) {
+    closeMenu();
+    timersReturn = selected;
+    refreshTimerControls();
+    showCover(); // the preview of the presentation bar is on the cover
+    $("timersEnabled").focus({ preventScroll: true });
+  } else {
+    if (timersReturn !== null && timersReturn !== selected && timersReturn < slides().length) {
+      selectSlide(timersReturn);
+      focusSelectedThumb(false);
+    }
+    timersReturn = null;
+    if (focus) $("btnTimers").focus();
+  }
+}
+
+/** Selects the cover (the selection only: not an edit), where the presentation bar preview is. */
+function showCover() {
+  if (selected !== 0) selectSlide(0);
+  const li = thumbEl(0);
+  if (li) li.scrollIntoView({ block: "nearest", inline: "nearest" });
+}
+
+/** The Cronômetro controls show the sermon's timer options, with the ones that do not apply switched off. */
 function refreshTimerControls() {
   const timers = core.resolveTimers(working.sermon);
   const gradual = timers.colorMode === "gradual";
-  $("timerShow").value = timers.show;
+  const counts = (timers.showTotal && timers.totalMode === "down") || (timers.showItem && timers.itemMode === "down");
+  const off = !timers.enabled;
+  $("timersEnabled").checked = timers.enabled;
+  $("timerShowTotal").checked = timers.showTotal;
+  $("timerShowItem").checked = timers.showItem;
   $("timerTotalMode").value = timers.totalMode;
+  $("timerItemMode").value = timers.itemMode;
   $("timerWarnPercent").value = String(timers.warnPercent);
-  $("timerWarnPercent").disabled = gradual;
   $("timerGradual").checked = gradual;
+  $("timerShowTotal").disabled = $("timerShowItem").disabled = off;
+  $("timerTotalMode").disabled = off || !timers.showTotal;
+  $("timerItemMode").disabled = off || !timers.showItem;
+  $("timerWarnPercent").disabled = off || !counts || gradual;
+  $("timerGradual").disabled = off || !counts;
+  $("timersOffNote").hidden = !off;
   $("timerWarnNote").textContent = gradual ? t("No modo gradual, o limite de amarelo não se aplica.") : "";
-  $("timerWarnNote").hidden = !gradual;
+  $("timerWarnNote").hidden = !gradual || off;
+  $("timerColorNote").hidden = off || counts;
+  fillBarPreview();
+  $("btnTimersReset").hidden = !working.sermon.timers;
 }
 
 /** Sets this sermon's timer options (an edit: forks the example, can be undone). */
 function changeTimerOptions(patch, options = {}) {
   edit((sermon) => core.changeTimers(sermon, patch), options);
   refreshTimerControls();
+}
+
+/** A sample of the presentation's top bar for the cover: which timers show, and what they would read. */
+function fillBarPreview() {
+  for (const node of document.querySelectorAll(".ed-bar-preview")) fillOnePreview(node);
+}
+
+function fillOnePreview(node) {
+  const sermon = working.sermon;
+  const timers = core.resolveTimers(sermon);
+  const shown = core.timerVisibility(timers);
+  const firstItem = sermon.slides.find((slide) => slide.type === "item" && slide.minutes > 0);
+  const itemMs = timers.itemMode === "down" && firstItem ? firstItem.minutes * 60000 : 0;
+  const totalMs = timers.totalMode === "down" ? core.estimatedMinutes(sermon) * 60000 : 0;
+  const part = (name) => node.querySelector(`[data-preview="${name}"]`);
+  part("item").hidden = !shown.item;
+  part("item").querySelector("strong").textContent = core.formatClock(itemMs);
+  part("total").hidden = !shown.total;
+  part("total").textContent = core.formatClock(totalMs);
+  part("count").hidden = core.resolveAppearance(sermon).hideCounter;
+  part("count").textContent = `1 / ${sermon.slides.length - 1}`;
+}
+
+function barPreviewNode(copy = false) {
+  const node = el(
+    "div", copy ? { class: "ed-bar-preview", "aria-hidden": "true" } : { id: "edBarPreview", class: "ed-bar-preview", role: "group", "aria-label": t("Prévia da barra da apresentação") },
+    el("div", { class: "slide-timer", "data-preview": "item" }, el("span", null, "item"), el("strong")),
+    el("div", { class: "count", "data-preview": "count" }),
+    el("div", { class: "timer", "data-preview": "total" })
+  );
+  fillOnePreview(node);
+  return node;
 }
 
 /** Sets this sermon's accent or font (an edit: forks the example, can be undone). */
@@ -5421,8 +5587,21 @@ function bindDesign() {
     customAccent = true;
     changeLook({ accent: e.target.value }, { key: "appearance:accent" });
   });
-  on($("timerShow"), "change", (e) => changeTimerOptions({ show: e.target.value }));
+  on($("showCounter"), "change", (e) => {
+    changeLook({ hideCounter: !e.target.checked });
+    showCover();
+  });
+  on($("btnTimers"), "click", () => setTimers(!timersOpen()));
+  on($("btnTimersClose"), "click", () => setTimers(false, { focus: true }));
+  on($("btnTimersReset"), "click", () => {
+    changeTimerOptions(null);
+    $("btnTimersClose").focus(); // the reset button hides itself: keep focus inside the dialog
+  });
+  on($("timersEnabled"), "change", (e) => changeTimerOptions({ enabled: e.target.checked }));
+  on($("timerShowTotal"), "change", (e) => changeTimerOptions({ showTotal: e.target.checked }));
+  on($("timerShowItem"), "change", (e) => changeTimerOptions({ showItem: e.target.checked }));
   on($("timerTotalMode"), "change", (e) => changeTimerOptions({ totalMode: e.target.value }));
+  on($("timerItemMode"), "change", (e) => changeTimerOptions({ itemMode: e.target.value }));
   on($("timerGradual"), "change", (e) => changeTimerOptions({ colorMode: e.target.checked ? "gradual" : "abrupt" }));
   on($("timerWarnPercent"), "change", (e) => {
     const typed = Number(e.target.value);
@@ -5432,7 +5611,7 @@ function bindDesign() {
   });
   on($("btnAppearanceReset"), "click", () => {
     customAccent = false;
-    changeLook({ accent: null, font: null });
+    changeLook({ accent: null, font: null, hideCounter: null });
     $("btnDesignClose").focus(); // the reset button hides itself: keep focus inside the dialog
   });
   on($("edDesign"), "focusout", (e) => {
@@ -5440,6 +5619,10 @@ function bindDesign() {
   });
   on(document, "pointerdown", (e) => {
     if (designOpen() && !e.target.closest("#edDesign, #btnDesign")) setDesign(false);
+    if (timersOpen() && !e.target.closest("#edTimers, #btnTimers")) setTimers(false);
+  });
+  on($("edTimers"), "focusout", (e) => {
+    if (e.relatedTarget && !$("edTimers").contains(e.relatedTarget) && e.relatedTarget !== $("btnTimers")) setTimers(false);
   });
   on(matchMedia("(prefers-color-scheme: dark)"), "change", () => {
     if (settings.theme === "system") applyLook();
@@ -5537,6 +5720,7 @@ function refreshAfterEdit(thumbs) {
   refreshHistoryButtons();
   refreshTotal();
   syncMirrors();
+  fillBarPreview();
   refreshMinutes();
   $("btnAddSlide").disabled = slides().length >= LIMITS.maxSlides;
   const cover = 0;
@@ -5984,6 +6168,7 @@ function canvasSlide(slide) {
     return el(
       "section", { class: "slide capa" },
       core.isExampleSermon(sermon) && el("p", { class: "exemplo" }, t("Sermão de exemplo")),
+      barPreviewNode(),
       el("div", { class: "rotulo" }, field("passage", { k: 0 }, { tag: "span", id: "edPassage" }), el("span", { class: "ed-cover-estimate" }, estimate)),
       field("title", { k: 0 }, { id: "edCoverTitle", className: "titulo" })
     );
@@ -6162,9 +6347,9 @@ function refreshThumb(k) {
   if (li && slides()[k]) fillThumb(li, slides()[k], k);
 }
 
-function focusSelectedThumb() {
+function focusSelectedThumb(focus = true) {
   const li = thumbEl(selected);
-  if (li) li.focus({ preventScroll: true });
+  if (li && focus) li.focus({ preventScroll: true });
   if (li) li.scrollIntoView({ block: "nearest", inline: "nearest" });
 }
 
@@ -7111,6 +7296,10 @@ function onViewKey(e) {
       e.preventDefault();
       return setDesign(false, { focus: true });
     }
+    if (timersOpen()) {
+      e.preventDefault();
+      return setTimers(false, { focus: true });
+    }
     if (drag && drag.phase === "active") {
       e.preventDefault();
       return endDrag(false);
@@ -7189,6 +7378,9 @@ function bindEditor() {
 /** Fills the editor from the working copy (entering the view, undo and redo). */
 function renderEditor() {
   clampSelected();
+  for (const id of ["edDesign", "edTimers"]) {
+    if (!$(id).querySelector(".ed-bar-preview")) $(id).querySelector(".ed-design-head").after(barPreviewNode(true));
+  }
   const sermon = working.sermon;
   $("editorExampleNotice").hidden = !core.isExampleSermon(sermon);
   quietly(() => {
@@ -7203,6 +7395,7 @@ function renderEditor() {
 
 /** The editor's slides are only in the page while the editor is shown, so other views never find them. */
 function clearEditor() {
+  document.querySelectorAll("#edDesign .ed-bar-preview, #edTimers .ed-bar-preview").forEach((node) => node.remove());
   quietly(() => {
     thumbList().replaceChildren();
     $("edCanvas").replaceChildren();
@@ -7242,6 +7435,7 @@ function route() {
   hideToast();
   closeMenu();
   setDesign(false);
+  setTimers(false);
   if (target.view !== "editor") clearEditor();
   document.querySelectorAll(".view").forEach((section) => (section.hidden = section.id !== `view-${target.view}`));
   target.enter();

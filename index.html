@@ -1946,33 +1946,35 @@ globalThis.PulpitCore = Object.freeze({
 
 const core = PulpitCore;
 
-/** Sets the theme, accent and font on <html> and the theme-color meta. Returns the effective theme. */
-function applyAppearance(settings) {
+/** Sets the theme, accent and font on <html> and the theme-color meta. `look` = { theme (the setting), accent, font }. Returns the effective theme. */
+function applyAppearance(look) {
   const dark = matchMedia("(prefers-color-scheme: dark)").matches;
-  const theme = core.resolveTheme(settings.theme, dark);
-  const font = core.fontById(settings.font);
+  const theme = core.resolveTheme(look.theme, dark);
+  const font = core.fontById(look.font);
   const root = document.documentElement;
   root.dataset.theme = theme;
-  root.dataset.themeSetting = settings.theme;
+  root.dataset.themeSetting = look.theme;
   root.dataset.font = font.id;
-  root.style.setProperty("--accent", core.effectiveAccent(settings, theme));
+  root.style.setProperty("--accent", core.effectiveAccent(look, theme));
   root.style.setProperty("--font-sermon", font.sermon);
   root.style.setProperty("--font-reading", font.reading);
   document.querySelector('meta[name="theme-color"]').setAttribute("content", core.THEME_COLORS[theme].themeColor);
   return theme;
 }
 
-/** The stored settings, or the defaults when storage cannot be read at all (even the property access can throw). */
-function storedSettings() {
+/** The stored look: the working copy's own appearance, then the legacy device settings, then the defaults (even when storage cannot be read at all). */
+function storedLook() {
   try {
-    return core.readSettings(localStorage);
+    const settings = core.readSettings(localStorage);
+    const working = core.readWorkingCopy(localStorage);
+    return { theme: settings.theme, ...core.resolveAppearance(working ? working.sermon : null, settings) };
   } catch (e) {
-    return core.normalizeSettings(null);
+    return { theme: core.DEFAULT_SETTINGS.theme, ...core.resolveAppearance(null, null) };
   }
 }
 
 try {
-  applyAppearance(storedSettings());
+  applyAppearance(storedLook());
 } catch (e) {
   // media queries unavailable: keep the CSS defaults
 }
@@ -2216,7 +2218,7 @@ globalThis.PulpitBoot = Object.freeze({ applyAppearance });
   }
 
   /* ==========================================================================
-     Telas novas (prompt, editor, novo, biblioteca, aparência)
+     Telas novas (prompt, editor, novo, biblioteca)
      Cobrem a tela inteira e rolam por dentro; o body continua com overflow hidden.
      ========================================================================== */
   body:not([data-view="presenter"]) :is(.top, .zone, .stage, .scrim, .panel, .progress) { display: none; }
@@ -2230,7 +2232,6 @@ globalThis.PulpitBoot = Object.freeze({ applyAppearance });
     -webkit-user-select: text; user-select: text; color-scheme: dark; overscroll-behavior: contain;
   }
   :root[data-theme="light"] .view { color-scheme: light; }
-  .view-wide { --view-w: 920px; }
   .view :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   .view [tabindex="-1"]:focus { outline: none; }
   .view h1 { font-size: 28px; line-height: 1.2; margin: 12px 0 14px; }
@@ -2290,41 +2291,289 @@ globalThis.PulpitBoot = Object.freeze({ applyAppearance });
   .lib-actions { display: flex; flex-wrap: wrap; gap: 8px; }
   .lib-flag { color: var(--accent); font-weight: 600; margin-left: 8px; }
 
-  /* aparência */
+  /* escolhas (Design do editor) */
   .choices { display: flex; flex-wrap: wrap; gap: 4px 18px; align-items: center; }
   .view label.choice { display: flex; align-items: center; gap: 10px; margin: 6px 0; font-weight: 400; min-height: 32px; cursor: pointer; }
   .swatch { display: inline-block; width: 22px; height: 22px; border-radius: 50%; border: 1px solid var(--muted); }
-  .preview { border: 1px solid var(--faint); border-radius: 12px; padding: 18px; background: var(--bg); font-family: var(--font-sermon); }
-  .preview .rotulo { font-size: 14px; }
-  .preview .preview-title { font-size: 30px; font-weight: 700; line-height: 1.1; margin: 0; color: var(--fg); }
-  .preview .topicos li { font-size: 20px; }
-  .preview .preview-reading { font-family: var(--font-reading); font-size: 20px; line-height: 1.55; margin: 14px 0 0; color: var(--reading-fg); }
-  .preview .preview-reading sup { color: var(--accent); font-family: -apple-system, sans-serif; font-weight: 700; font-size: .5em; margin: 0 .25em 0 .1em; vertical-align: .7em; }
 
-  /* editor */
-  #edSlides { display: grid; gap: 14px; }
-  .field { margin: 0; }
-  .ed-slide { border: 1px solid var(--faint); border-radius: 14px; padding: 14px; background: var(--panel); position: relative; }
-  .ed-slide.ed-cover { background: transparent; }
-  .ed-slide.ed-cover p { margin: 4px 0 0; }
-  .ed-slide.ed-dragging { opacity: .55; }
-  .ed-slide.ed-drop-before { box-shadow: 0 -4px 0 var(--accent); }
-  .ed-slide.ed-drop-after { box-shadow: 0 4px 0 var(--accent); }
-  .ed-handle { float: right; font-size: 22px; line-height: 1; padding: 6px 10px; color: var(--muted); cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; }
-  .ed-slide-heading { font-size: 17px; margin: 0 0 4px !important; }
-  .ed-points, .ed-blocks { display: grid; gap: 10px; margin-top: 8px; }
-  .ed-points li { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
-  .ed-points li input { flex: 1 1 180px; }
-  .ed-block { border: 1px solid var(--faint); border-radius: 10px; padding: 4px 12px 12px; }
-  .ed-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
-  .view .ed-icon { min-width: 42px; padding: .3em .7em; }
-  .ed-add-point, .ed-add-block { margin-top: 10px; }
+  /* ==========================================================================
+     Editor: o próprio slide é editado onde aparece. A moldura (.ed-frame) é o slide do
+     apresentador numa tela de 1280 × 800, reduzida com transform; em telas estreitas ela
+     vira o slide do celular, sem escala.
+     ========================================================================== */
+  #view-editor {
+    padding: 0; display: flex; flex-direction: column; overflow: hidden; line-height: 1.4;
+    --ed-rail-w: 220px; --ed-thumb-w: 160px; --ed-thumb-scale: .125; --ed-pad: 24px;
+  }
+  #view-editor [data-field] { cursor: text; border-radius: 4px; -webkit-user-select: text; user-select: text; }
+  #view-editor [data-field]:hover:not(:focus) { outline: 1px dashed var(--muted); outline-offset: 4px; }
+  #view-editor [data-field]:focus { outline: 2px solid var(--accent); outline-offset: 4px; }
+  #view-editor [data-placeholder]:empty::before {
+    content: attr(data-placeholder); color: var(--muted); font-weight: 400; pointer-events: none;
+  }
 
+  /* barra superior */
+  .ed-top {
+    flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px;
+    padding: max(10px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) 10px max(16px, env(safe-area-inset-left));
+    border-bottom: 1px solid var(--faint);
+  }
+  .ed-top .voltar { padding: 6px 4px; white-space: nowrap; }
+  #view-editor .ed-doc-title {
+    flex: 1 1 220px; width: auto; min-width: 0; min-height: 40px; padding: 4px 10px; font-size: 20px; font-weight: 700;
+    background: transparent; border: 1px solid transparent; border-radius: 10px; text-overflow: ellipsis;
+    transition: border-color .15s, background-color .15s;
+  }
+  #view-editor .ed-doc-title:hover { border-color: var(--faint); }
+  #view-editor .ed-doc-title:focus { background: var(--panel); border-color: var(--kbd-border); }
+  #view-editor .ed-doc-title::placeholder { color: var(--muted); font-weight: 400; opacity: 1; }
+  .ed-total { color: var(--muted); font-size: 14px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .ed-history { display: flex; gap: 2px; }
+  #view-editor .ed-top button { min-height: 38px; padding: .3em 1em; font-size: 15px; white-space: nowrap; }
+  #view-editor .ed-history button { width: 38px; padding: 0; border-color: transparent; font-size: 20px; color: var(--muted); }
+  #view-editor .ed-history button:hover:not(:disabled) { color: var(--fg); border-color: var(--faint); }
+  #view-editor #btnDesign[aria-expanded="true"] { border-color: var(--accent); }
+
+  /* Design (popover) */
+  .ed-design-wrap { position: relative; }
+  .ed-design {
+    position: absolute; top: calc(100% + 8px); right: 0; z-index: 60; width: min(380px, 92vw); max-height: min(78vh, 680px); overflow-y: auto;
+    background: var(--panel); border: 1px solid var(--faint); border-radius: 14px; padding: 6px 16px 14px;
+    box-shadow: 0 14px 44px rgba(0, 0, 0, .35); animation: ed-pop .16s var(--ease);
+  }
+  @keyframes ed-pop { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
+  .ed-design-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  .ed-design h2 { margin: 8px 0 4px; font-size: 18px; }
+  #view-editor .ed-design-head button { min-height: 36px; min-width: 36px; padding: 0; border-color: transparent; color: var(--muted); }
+  .ed-design fieldset { margin: 10px 0; }
+  .ed-design .hint { margin: 8px 0 0; }
+  .ed-design-reset { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; margin: 10px 0; }
+  .ed-design-reset .hint { margin: 0; flex: 1 1 200px; }
+  #view-editor .ed-design input[type=color] { display: block; margin-top: 8px; }
+
+  /* avisos e corpo */
+  .ed-notices { flex: none; padding: 0 max(16px, env(safe-area-inset-right)) 0 max(16px, env(safe-area-inset-left)); }
+  .ed-notices .notice { margin: 8px 0; }
+  .ed-notices [role=status] { margin: 6px 0; color: var(--muted); font-size: 14px; }
+  .ed-body { flex: 1; min-height: 0; display: grid; grid-template-columns: var(--ed-rail-w) minmax(0, 1fr); }
+
+  /* trilho de miniaturas */
+  .ed-rail {
+    position: relative; overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; touch-action: pan-y;
+    padding: 12px 6px 18px max(8px, env(safe-area-inset-left)); border-right: 1px solid var(--faint);
+  }
+  .ed-rail[data-dragging="true"] { cursor: grabbing; }
+  #edThumbs { display: flex; flex-direction: column; gap: 6px; }
+  .ed-thumb {
+    position: relative; display: grid; grid-template-columns: 18px var(--ed-thumb-w); column-gap: 6px; align-items: start;
+    padding: 5px 6px 5px 2px; border-radius: 12px; outline-offset: 0;
+    -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; cursor: pointer;
+    transition: background-color .15s;
+  }
+  .ed-thumb:hover { background: var(--panel); }
+  .ed-thumb.ed-selected { background: var(--panel); }
+  .ed-thumb.ed-dragging { z-index: 5; cursor: grabbing; background: var(--panel); box-shadow: 0 10px 30px rgba(0, 0, 0, .4); }
+  .ed-thumb-num { grid-column: 1; padding-top: 3px; text-align: right; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .ed-thumb-view {
+    grid-column: 2; position: relative; width: var(--ed-thumb-w); aspect-ratio: 16 / 10; overflow: hidden; border-radius: 8px;
+    background: var(--bg); box-shadow: 0 0 0 1px var(--faint); pointer-events: none;
+  }
+  .ed-thumb.ed-selected .ed-thumb-view { box-shadow: 0 0 0 2px var(--accent); }
+  .ed-thumb-view .ed-frame { position: absolute; left: 0; top: 0; transform: scale(var(--ed-thumb-scale)); overflow: hidden; }
+  .ed-thumb-caption { grid-column: 2; display: flex; justify-content: space-between; gap: 8px; margin-top: 4px; font-size: 12px; line-height: 1.3; color: var(--muted); }
+  .ed-thumb-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .ed-thumb.ed-selected .ed-thumb-title { color: var(--fg); }
+  .ed-thumb-time { flex: none; font-variant-numeric: tabular-nums; }
+  #view-editor .ed-thumb-menu {
+    position: absolute; top: 9px; right: 11px; z-index: 3; min-height: 0; width: 26px; height: 22px; padding: 0; border: 0; border-radius: 7px;
+    background: var(--panel); color: var(--fg); font-size: 16px; line-height: 1; opacity: 0; transition: opacity .12s;
+  }
+  .ed-thumb:hover .ed-thumb-menu, .ed-thumb.ed-selected .ed-thumb-menu, .ed-thumb:focus-within .ed-thumb-menu, #view-editor .ed-thumb-menu[aria-expanded="true"] { opacity: 1; }
+  #view-editor .ed-thumb-menu:hover:not(:disabled) { background: var(--faint); }
+  #view-editor .ed-insert {
+    position: absolute; z-index: 4; left: 85px; bottom: -12px; width: 18px; height: 18px; min-height: 0; padding: 0; border: 0; border-radius: 50%;
+    background: var(--accent); color: var(--bg); font-size: 15px; font-weight: 700; line-height: 1; opacity: 0; transition: opacity .12s, transform .12s;
+  }
+  .ed-thumb:hover .ed-insert, .ed-insert:focus-visible { opacity: 1; }
+  #view-editor .ed-insert:hover:not(:disabled) { transform: scale(1.15); }
+  #view-editor .ed-insert:disabled { display: none; }
+  .ed-thumb-menu, .ed-insert { -webkit-user-select: none; user-select: none; }
+  .ed-empty { margin: 14px 4px 8px; font-size: 14px; color: var(--muted); }
+  #view-editor #btnAddSlide {
+    width: 100%; margin-top: 10px; min-height: 40px; border: 1px dashed var(--muted); border-radius: 12px; color: var(--muted); font-size: 14px;
+    transition: color .15s, border-color .15s, background-color .15s;
+  }
+  #view-editor #btnAddSlide:hover:not(:disabled) { color: var(--fg); border-color: var(--fg); background: var(--panel); }
+  #edDropIndicator { position: absolute; z-index: 6; background: var(--accent); border-radius: 3px; pointer-events: none; }
+  #edDropIndicator[data-axis="y"] { height: 3px; left: 8px; right: 8px; }
+  #edDropIndicator[data-axis="x"] { width: 3px; top: 8px; bottom: 8px; }
+
+  /* coluna principal */
+  .ed-main { min-width: 0; overflow-y: auto; overscroll-behavior: contain; padding: 14px var(--ed-pad) 28px; }
+  .ed-main > * { max-width: 1120px; margin-left: auto; margin-right: auto; }
+  .ed-slidebar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-bottom: 10px; }
+  #edSlideName { font-weight: 600; margin-right: 4px; }
+  #view-editor .ed-slidebar button { min-height: 36px; padding: .2em .9em; font-size: 14px; color: var(--muted); border-color: var(--faint); }
+  #view-editor .ed-slidebar button:hover:not(:disabled) { color: var(--fg); border-color: var(--muted); }
+  #view-editor #edDelete:hover:not(:disabled) { color: var(--danger); border-color: var(--danger); }
+  .ed-time { display: flex; align-items: center; gap: 4px; margin-left: auto; font-size: 14px; color: var(--muted); }
+  .ed-time-label { margin-right: 4px; }
+  #view-editor .ed-time button { min-height: 32px; width: 32px; padding: 0; border-radius: 50%; font-size: 18px; line-height: 1; }
+  #view-editor #edMinutes { width: 4.4em; min-height: 32px; padding: 2px 6px; text-align: center; font-variant-numeric: tabular-nums; border-radius: 8px; }
+
+  /* tela do slide */
+  .ed-canvas { margin-bottom: 4px; }
+  .ed-stage {
+    position: relative; width: min(100%, calc(62vh * 1.6)); aspect-ratio: 16 / 10; margin: 0 auto; overflow: hidden;
+    background: var(--bg); border: 1px solid var(--faint); border-radius: 12px;
+  }
+  .ed-frame {
+    width: 1280px; height: 800px; display: flex; align-items: center; justify-content: center; padding: 90px 76.8px 70px;
+    font-family: var(--font-sermon); font-size: 16px; line-height: normal; color: var(--fg); background: var(--bg);
+    transform-origin: 0 0; text-align: left;
+  }
+  .ed-stage .ed-frame { position: absolute; left: 0; top: 0; overflow-y: auto; align-items: safe center; transform: scale(var(--ed-scale, .7)); }
+  .ed-frame .slide { animation: none; }
+  .ed-frame .capa { text-align: center; }
+  .ed-frame .topicos { margin: 1.4em 0 0; }
+  .ed-frame .rotulo { font-size: 20.48px; }
+  .ed-frame .titulo { font-size: 94.72px; }
+  .ed-frame .capa .titulo { font-size: 89.6px; }
+  .ed-frame .topicos li { font-size: 30.72px; }
+  .ed-frame .leitura .titulo { font-size: 56.32px; }
+  .ed-frame .texto { font-size: 29.44px; }
+  .ed-frame .capa .exemplo { margin: 0 0 1.2em; }
+  #view-editor .ed-frame .rotulo [data-field], #view-editor .ed-frame .titulo [data-field] { display: inline; }
+  #edVerses:focus, #edNotesBody p.ed-note-text:focus { white-space: pre-wrap; }
+  #edCanvas .ed-point::before { top: .9em; }
+  #edCanvas .ed-point:empty::before {
+    content: attr(data-placeholder); position: static; display: inline; width: auto; height: auto; background: none; color: var(--muted);
+  }
+  #edCanvas .ed-point:empty::after { content: ""; position: absolute; left: 0; top: .9em; width: .38em; height: 2px; background: var(--accent); }
+  #view-editor #edAddPoint {
+    display: flex; margin: .5em 0 0 .2em; min-height: 0; width: 1.5em; height: 1.5em; padding: 0; border: 1px dashed var(--muted); border-radius: 50%;
+    color: var(--muted); font-size: 30px; line-height: 1; opacity: .75; transition: opacity .15s, color .15s, border-color .15s;
+  }
+  #view-editor #edAddPoint:hover:not(:disabled), #view-editor #edAddPoint:focus-visible { opacity: 1; color: var(--accent); border-color: var(--accent); }
+  #view-editor #edAddPoint:disabled { opacity: .3; }
+
+  /* notas (o painel lateral, editável) */
+  .ed-notes { margin-top: 18px; }
+  .ed-notes-head { margin: 0 !important; font-size: 16px !important; }
+  #view-editor #edNotesToggle { gap: .5em; min-height: 36px; padding: .2em .4em; border: 0; border-radius: 8px; color: var(--fg); font-weight: 600; }
+  #view-editor #edNotesToggle::after {
+    content: ""; width: .45em; height: .45em; border: solid var(--muted); border-width: 0 2px 2px 0; transform: translateY(-.1em) rotate(45deg); transition: transform .15s;
+  }
+  #view-editor #edNotesToggle[aria-expanded="true"]::after { transform: translateY(.1em) rotate(-135deg); }
+  .ed-notes-count { color: var(--muted); font-weight: 400; }
+  #edNotesBody {
+    margin-top: 8px; padding: 6px 22px 22px; background: var(--panel); border: 1px solid var(--faint); border-radius: 12px;
+    font-family: var(--font-sermon); font-size: 18px; line-height: 1.55; color: var(--panel-fg);
+  }
+  #edPanelTitle { margin: 0; padding: 12px 0 10px; border-bottom: 1px solid var(--faint); font-size: 17px; font-weight: 600; line-height: 1.3; color: var(--fg); }
+  .ed-note-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin: 24px 0 6px; }
+  #edNotesBody .ed-note-label {
+    flex: 1; min-width: 0; margin: 0; color: var(--accent); text-transform: uppercase; letter-spacing: .12em; font-size: 12.5px; font-weight: 700;
+  }
+  #view-editor .ed-note-menu { flex: none; min-height: 30px; padding: .1em .7em; border-color: transparent; color: var(--muted); font-size: 13px; letter-spacing: .02em; }
+  #view-editor .ed-note-menu:hover:not(:disabled), #view-editor .ed-note-menu[aria-expanded="true"] { color: var(--fg); border-color: var(--faint); }
+  #edNotesBody p { margin: 0 0 .7em; color: inherit; }
+  #edNotesBody ol { margin: 0; padding-left: 1.4em; list-style: lower-alpha; }
+  #edNotesBody li { margin-bottom: .6em; }
+  #edNotesBody em, #edNotesBody strong { color: var(--fg); }
+  #edNotesBody p.nada { margin: 24px 0 0; color: var(--muted); }
+  #edNotesBody p.ed-note-text { white-space: pre-wrap; }
+  #view-editor #edAddNote { margin-top: 18px; min-height: 36px; border-style: dashed; border-color: var(--muted); color: var(--muted); font-size: 14px; }
+  #view-editor #edAddNote:hover:not(:disabled) { color: var(--fg); border-color: var(--fg); }
+  .ed-foot { margin-top: 20px; }
+  .ed-foot .hint { margin: 0; }
+
+  /* menu (miniatura, layout, nota) */
+  .ed-menu {
+    position: fixed; z-index: 70; min-width: 210px; max-width: calc(100vw - 16px); padding: 6px; background: var(--panel); border: 1px solid var(--faint);
+    border-radius: 12px; box-shadow: 0 14px 40px rgba(0, 0, 0, .38); animation: ed-pop .14s var(--ease);
+  }
+  #view-editor .ed-menu button {
+    display: flex; width: 100%; justify-content: flex-start; gap: .6em; min-height: 38px; padding: .3em .8em .3em .6em; border: 0; border-radius: 8px;
+    font-size: 15px; text-align: left; white-space: nowrap;
+  }
+  #view-editor .ed-menu button::before { content: ""; flex: none; width: .9em; height: .9em; }
+  #view-editor .ed-menu button[aria-checked="true"]::before {
+    width: .4em; height: .75em; margin: 0 .25em 0 .1em; border: solid var(--accent); border-width: 0 2px 2px 0; transform: translateY(-.1em) rotate(45deg);
+  }
+  #view-editor .ed-menu button:hover:not(:disabled), #view-editor .ed-menu button:focus-visible { background: var(--faint); border: 0; }
+  #view-editor .ed-menu button[data-action="delete"] { color: var(--danger); }
+  #view-editor .ed-menu button:disabled { opacity: .4; }
+
+  /* aviso com Desfazer */
+  #edToast { position: fixed; left: 0; right: 0; bottom: max(20px, env(safe-area-inset-bottom)); z-index: 80; display: flex; justify-content: center; pointer-events: none; }
+  .ed-toast-box {
+    pointer-events: auto; display: flex; align-items: center; gap: 10px; max-width: calc(100vw - 24px); padding: 6px 8px 6px 18px; border-radius: 999px;
+    background: var(--fg); color: var(--bg); box-shadow: 0 10px 34px rgba(0, 0, 0, .4); animation: ed-toast .22s var(--ease);
+  }
+  @keyframes ed-toast { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+  .ed-toast-text { font-size: 15px; }
+  #view-editor .ed-toast-undo { min-height: 36px; padding: .2em 1em; border: 0; border-radius: 999px; background: transparent; color: var(--bg); font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
+  #view-editor .ed-toast-undo:hover { background: rgba(127, 127, 127, .25); }
+
+  @media (min-width: 760px) {
+    #edCanvas .ed-frame { position: absolute; }
+  }
+  @media (max-width: 759.98px) {
+    #view-editor {
+      display: block; overflow-y: auto; overflow-x: hidden; --ed-thumb-w: 112px; --ed-thumb-scale: .0875; --ed-pad: 16px;
+    }
+    .ed-top, .ed-notices { position: static; }
+    .ed-body { display: block; }
+    .ed-rail {
+      display: flex; align-items: stretch; gap: 8px; overflow-x: auto; overflow-y: hidden; touch-action: pan-x; border-right: 0; border-bottom: 1px solid var(--faint);
+      padding: 10px max(8px, env(safe-area-inset-left)) 12px; -webkit-overflow-scrolling: touch;
+    }
+    #edThumbs { flex-direction: row; gap: 6px; }
+    .ed-thumb { display: block; flex: none; width: calc(var(--ed-thumb-w) + 12px); padding: 5px 6px; }
+    .ed-thumb-num { position: absolute; top: 9px; left: 11px; z-index: 2; padding: 0 5px; border-radius: 6px; background: var(--panel); text-align: center; }
+    .ed-thumb-caption { margin-top: 4px; }
+    #view-editor .ed-thumb-menu { opacity: 1; top: 5px; right: 6px; }
+    #view-editor .ed-insert { display: none; }
+    .ed-empty { align-self: center; margin: 0 6px; }
+    #view-editor #btnAddSlide { flex: none; width: 96px; margin: 5px 0 0; min-height: 70px; align-self: flex-start; }
+    #edDropIndicator[data-axis="x"] { top: 8px; bottom: 8px; }
+    .ed-main { overflow: visible; padding-bottom: 24px; }
+    .ed-narrow-hide {
+      position: absolute !important; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+    }
+    .ed-top { gap: 6px 8px; }
+    #view-editor .ed-doc-title { flex: 1 1 140px; }
+    .ed-time { margin-left: 0; }
+    .ed-stage { width: 100%; aspect-ratio: auto; min-height: 320px; }
+    .ed-stage .ed-frame { position: static; width: auto; height: auto; min-height: 318px; transform: none; display: block; padding: 28px 20px 32px; overflow: visible; }
+    .ed-frame .capa { padding-top: 10px; }
+    #edCanvas .ed-frame .rotulo { font-size: clamp(14px, 1.6vw, 22px); }
+    #edCanvas .ed-frame .titulo { font-size: clamp(44px, 7.4vw, 120px); }
+    #edCanvas .ed-frame .capa .titulo { font-size: clamp(44px, 7vw, 110px); }
+    #edCanvas .ed-frame .topicos li { font-size: clamp(20px, 2.4vw, 36px); }
+    #edCanvas .ed-frame .leitura .titulo { font-size: clamp(34px, 4.4vw, 64px); }
+    #edCanvas .ed-frame .texto { font-size: clamp(22px, 2.3vw, 32px); overflow: visible; flex: none; }
+    #edCanvas .ed-frame .leitura { height: auto; display: block; }
+    .ed-design {
+      position: fixed; left: 0; right: 0; top: auto; bottom: 0; width: auto; max-height: 82vh; border-radius: 16px 16px 0 0; padding-bottom: max(16px, env(safe-area-inset-bottom));
+      animation: ed-sheet .22s var(--ease);
+    }
+    @keyframes ed-sheet { from { transform: translateY(40px); opacity: 0; } to { transform: none; opacity: 1; } }
+  }
+  @media (max-width: 759.98px) and (orientation: portrait) {
+    #edCanvas .ed-frame .titulo { font-size: clamp(40px, 10vw, 110px); }
+    #edCanvas .ed-frame .capa .titulo { font-size: clamp(44px, 7vw, 110px); }
+    #edCanvas .ed-frame .topicos li { font-size: clamp(20px, 3.6vw, 34px); }
+  }
   @media (max-width: 767px) {
-    .view :is(button, select, textarea, input:not([type=radio]):not([type=checkbox]):not([type=file])) { min-height: 44px; }
-    .view .ed-icon { min-width: 44px; }
-    .view label.choice { min-height: 44px; }
-    .ed-handle { min-height: 44px; min-width: 44px; display: flex; align-items: center; justify-content: center; }
+    #view-editor :is(button, input:not([type=radio]):not([type=checkbox])) { min-height: 44px; }
+    #view-editor .ed-top button, #view-editor .ed-slidebar button, #view-editor .ed-design-head button, #view-editor .ed-time button { min-height: 44px; }
+    #view-editor .ed-history button, #view-editor .ed-time button, #view-editor .ed-design-head button { min-width: 44px; }
+    #view-editor .ed-thumb-menu { width: 44px; height: 44px; }
+    #view-editor #edMinutes { min-height: 44px; }
+    #view-editor #edAddPoint { min-width: 44px; min-height: 44px; }
+    #view-editor input[type=color] { height: 44px; }
   }
 </style>
 </head>
@@ -2389,38 +2638,88 @@ globalThis.PulpitBoot = Object.freeze({ applyAppearance });
 </section>
 
 <!-- Editar sermão -->
-<section class="view view-wide" id="view-editor" aria-labelledby="editorHeading" hidden>
-  <a class="voltar" href="#/">← Voltar à apresentação</a>
-  <h1 id="editorHeading" tabindex="-1">Editar sermão</h1>
-  <p id="editorExampleNotice" class="notice" hidden>Este é o sermão de exemplo. Ao alterar qualquer campo, uma cópia sua será criada e o exemplo original continuará disponível.</p>
-  <div class="toolbar">
-    <button id="btnEditorPresent" class="primary">Apresentar</button>
-    <button id="btnEditorSave">Salvar na biblioteca</button>
-    <button id="btnEditorExport">Salvar JSON</button>
-  </div>
-  <p id="editorStatus" role="status"></p>
-  <p id="editorStorageNotice" class="hint">Os dados ficam apenas neste navegador. Use “Salvar JSON” para guardar uma cópia segura no seu computador.</p>
-  <p id="editorStorageUnavailable" class="notice" role="alert" hidden></p>
-
-  <fieldset id="edSermon">
-    <legend>Sermão</legend>
-    <div class="field"><label for="edTitle">Título do sermão</label><input id="edTitle" maxlength="300" autocomplete="off"></div>
-    <div class="field"><label for="edPassage">Passagem bíblica</label><input id="edPassage" maxlength="200" autocomplete="off"></div>
-    <div class="field"><label for="edReadingRef">Referência da leitura</label><input id="edReadingRef" maxlength="200" autocomplete="off"></div>
-    <div class="field"><label for="edReadingVersion">Versão da Bíblia</label><input id="edReadingVersion" maxlength="50" autocomplete="off"></div>
-    <div class="field">
-      <label for="edVerses">Texto da leitura (um versículo por linha, começando pelo número)</label>
-      <textarea id="edVerses" rows="6" spellcheck="false"></textarea>
-      <p class="hint">Opcional. Se ficar vazio, o texto pode ser colado no próprio slide de leitura.</p>
+<section class="view view-editor" id="view-editor" aria-labelledby="editorHeading" hidden>
+  <header class="ed-top">
+    <a class="voltar" href="#/"><span>←</span><span class="ed-narrow-hide"> Voltar à apresentação</span></a>
+    <h1 id="editorHeading" class="sr-only" tabindex="-1">Editar sermão</h1>
+    <input id="edTitle" class="ed-doc-title" type="text" maxlength="300" autocomplete="off" aria-label="Título do sermão" placeholder="Sermão sem título">
+    <span id="edTotal" class="ed-total"></span>
+    <div class="ed-history">
+      <button id="btnUndo" type="button" aria-label="Desfazer" disabled>↶</button>
+      <button id="btnRedo" type="button" aria-label="Refazer" disabled>↷</button>
     </div>
-  </fieldset>
-
-  <h2 id="edSlidesHeading">Slides</h2>
-  <ol id="edSlides"></ol>
-  <div class="toolbar">
-    <button id="btnAddSlide">Adicionar slide</button>
+    <div class="ed-design-wrap">
+      <button id="btnDesign" type="button" aria-haspopup="dialog" aria-expanded="false" aria-controls="edDesign">Design</button>
+      <div id="edDesign" class="ed-design" role="dialog" aria-labelledby="edDesignHeading" hidden>
+        <div class="ed-design-head">
+          <h2 id="edDesignHeading">Design</h2>
+          <button id="btnDesignClose" type="button" aria-label="Fechar">✕</button>
+        </div>
+        <fieldset id="accentGroup">
+          <legend>Cor de destaque</legend>
+          <div class="choices" id="accentChoices"></div>
+          <input id="accentCustom" type="color" aria-label="Escolher a cor personalizada">
+          <p id="accentNote" class="hint" aria-live="polite"></p>
+        </fieldset>
+        <fieldset id="fontGroup">
+          <legend>Fonte do sermão</legend>
+        </fieldset>
+        <div class="ed-design-reset">
+          <button id="btnAppearanceReset" type="button" disabled>Usar padrão</button>
+          <p class="hint">A cor e a fonte ficam salvas neste sermão, inclusive no arquivo JSON.</p>
+        </div>
+        <fieldset id="themeGroup">
+          <legend>Tema neste aparelho</legend>
+          <label class="choice"><input type="radio" name="theme" value="system"><span>Seguir o sistema</span></label>
+          <label class="choice"><input type="radio" name="theme" value="light"><span>Claro</span></label>
+          <label class="choice"><input type="radio" name="theme" value="dark"><span>Escuro</span></label>
+          <p class="hint">O tema vale para todos os sermões neste aparelho.</p>
+        </fieldset>
+      </div>
+    </div>
+    <button id="btnEditorPresent" class="primary" type="button">Apresentar</button>
+    <button id="btnEditorSave" type="button">Salvar na biblioteca</button>
+    <button id="btnEditorExport" type="button">Salvar JSON</button>
+  </header>
+  <div class="ed-notices">
+    <p id="editorExampleNotice" class="notice" hidden>Este é o sermão de exemplo. Ao alterar qualquer campo, uma cópia sua será criada e o exemplo original continuará disponível.</p>
+    <p id="editorStatus" role="status"></p>
+    <p id="editorStorageUnavailable" class="notice" role="alert" hidden></p>
+  </div>
+  <div class="ed-body">
+    <nav id="edRail" class="ed-rail" aria-label="Slides">
+      <ol id="edThumbs" role="listbox" aria-label="Slides" aria-orientation="vertical"></ol>
+      <p id="edEmpty" class="ed-empty" hidden>Este sermão ainda não tem slides.</p>
+      <button id="btnAddSlide" type="button" aria-label="Adicionar slide">+ Novo slide</button>
+      <div id="edDropIndicator" hidden></div>
+    </nav>
+    <main class="ed-main">
+      <div id="edSlideBar" class="ed-slidebar">
+        <span id="edSlideName"></span>
+        <button id="edLayout" type="button" aria-haspopup="menu" hidden></button>
+        <div class="ed-time" hidden>
+          <span class="ed-time-label">Tempo</span>
+          <button id="edMinutesDec" type="button" aria-label="Menos meio minuto">−</button>
+          <input id="edMinutes" type="text" inputmode="decimal" autocomplete="off" size="4" placeholder="—" aria-label="Minutos previstos">
+          <span>min</span>
+          <button id="edMinutesInc" type="button" aria-label="Mais meio minuto">+</button>
+        </div>
+        <button id="edDuplicate" type="button" hidden>Duplicar</button>
+        <button id="edDelete" type="button" hidden>Excluir</button>
+      </div>
+      <div id="edCanvas" class="ed-canvas" role="group" aria-label="Slide em edição"></div>
+      <section id="edNotes" class="ed-notes">
+        <h2 class="ed-notes-head"><button id="edNotesToggle" type="button" aria-expanded="false" aria-controls="edNotesBody">Notas <span class="ed-notes-count">(0)</span></button></h2>
+        <div id="edNotesBody" hidden></div>
+      </section>
+      <footer class="ed-foot">
+        <p id="editorStorageNotice" class="hint">Os dados ficam apenas neste navegador. Use “Salvar JSON” para guardar uma cópia segura no seu computador.</p>
+      </footer>
+    </main>
   </div>
   <div id="editorLive" class="sr-only" aria-live="polite"></div>
+  <div id="edMenu" class="ed-menu" role="menu" hidden></div>
+  <div id="edToast" role="status" aria-live="polite"></div>
 </section>
 
 <!-- Novo sermão -->
@@ -2464,38 +2763,6 @@ globalThis.PulpitBoot = Object.freeze({ applyAppearance });
   <ul id="libraryList" class="lib-list"></ul>
 </section>
 
-<!-- Aparência -->
-<section class="view" id="view-appearance" aria-labelledby="appearanceHeading" hidden>
-  <a class="voltar" href="#/">← Voltar à apresentação</a>
-  <h1 id="appearanceHeading" tabindex="-1">Aparência</h1>
-
-  <fieldset id="themeGroup">
-    <legend>Tema</legend>
-    <label class="choice"><input type="radio" name="theme" value="system"><span>Seguir o sistema</span></label>
-    <label class="choice"><input type="radio" name="theme" value="light"><span>Claro</span></label>
-    <label class="choice"><input type="radio" name="theme" value="dark"><span>Escuro</span></label>
-  </fieldset>
-
-  <fieldset id="accentGroup">
-    <legend>Cor de destaque</legend>
-    <div class="choices" id="accentChoices"></div>
-    <input id="accentCustom" type="color" aria-label="Escolher a cor personalizada">
-    <p id="accentNote" class="hint" aria-live="polite"></p>
-  </fieldset>
-
-  <fieldset id="fontGroup">
-    <legend>Fonte do sermão</legend>
-  </fieldset>
-
-  <div id="fontPreview" class="preview" role="group" aria-label="Pré-visualização da fonte">
-    <div class="rotulo">Exemplo · 3 min</div>
-    <p class="preview-title">A misericórdia triunfa sobre o juízo</p>
-    <ul class="topicos"><li>Falar e agir diante do Juiz</li></ul>
-    <p class="preview-reading"><sup>1</sup>Exemplo do texto bíblico na fonte escolhida. <sup>2</sup>Ajuste até ficar confortável de ler no púlpito.</p>
-  </div>
-  <p>As escolhas são salvas automaticamente neste navegador.</p>
-</section>
-
 
 <script id="pulpit-ui">
 (function () {
@@ -2519,10 +2786,6 @@ const MSG = {
     `O sermão atual (“${title}”) tem alterações que não foram salvas na biblioteca nem exportadas. Se continuar, elas serão perdidas. Continuar?`,
   deleteEntry: (name) => `Excluir “${name}” da biblioteca? Esta ação não pode ser desfeita.`,
   rename: (name) => `Novo nome para “${name}”:`,
-  removeSlide: (k, title) =>
-    title ? `Remover o slide ${k} (“${title}”)? O conteúdo dele será perdido.` : `Remover o slide ${k}? O conteúdo dele será perdido.`,
-  removeBlock: (label) => (label ? `Remover o bloco “${label}”?` : "Remover este bloco?"),
-  typeToReading: "Mudar para leitura bíblica remove os lembretes deste slide. Continuar?",
   storageUnavailable:
     "O armazenamento deste navegador está indisponível (por exemplo, em uma janela privada). Nada será guardado depois que a página for fechada: use “Salvar JSON” para não perder o trabalho.",
   librarySaveFailed:
@@ -2550,6 +2813,13 @@ const MSG = {
   fileRead: "Não foi possível ler o arquivo.",
   accentAdjusted: (theme, accent) => `Para manter a leitura no tema ${theme === "dark" ? "escuro" : "claro"}, a cor exibida foi ajustada para ${accent}.`,
   moved: (k) => `Slide movido para a posição ${k}.`,
+  added: (k) => `Slide ${k} adicionado.`,
+  duplicated: (k) => `Cópia do slide adicionada na posição ${k}.`,
+  layoutChanged: (name) => `Layout alterado para ${name}.`,
+  slideDeleted: "Slide excluído.",
+  pointsRemoved: "Os lembretes deste slide foram removidos.",
+  undone: "Alteração desfeita.",
+  redone: "Alteração refeita.",
   readingTooLong:
     "Este texto é longo demais para ser guardado: cada versículo pode ter até 100.000 caracteres, e a leitura, até 999 versículos.",
   libraryWriteFailed: "Não foi possível alterar a biblioteca: o armazenamento do navegador está cheio ou indisponível. Nada foi mudado.",
@@ -2663,6 +2933,10 @@ function activate(sermon, fresh = false) {
   session = loadSessionOf(loaded);
   restorePinnedPanel();
   renderLibrary();
+  selected = 0;
+  history = core.createHistory({ sermon: loaded, selected: 0 }, core.EDITOR_HISTORY.limit);
+  hideToast();
+  applyLook();
   return written;
 }
 
@@ -2714,7 +2988,6 @@ const COVER_LINKS = [
   ["linkNew", "Novo sermão", "#/novo"],
   ["linkPrompt", "Gerar com IA", "#/prompt"],
   ["linkLibrary", "Sermões salvos", "#/biblioteca"],
-  ["linkAppearance", "Aparência", "#/aparencia"],
 ];
 
 function keyboardHint() {
@@ -3175,13 +3448,21 @@ function resetNewForm() {
   $("newTitleError").textContent = "";
 }
 
-/* ---------- 13. View: Aparência ---------- */
+/* ---------- 13. Appearance: the look of the working sermon, and the Design popover ---------- */
+
+/** The look in force: this sermon's own accent and font, else the legacy device choice, else the defaults; the theme is per device. */
+const lookOf = (sermon) => ({ theme: settings.theme, ...core.resolveAppearance(sermon, settings) });
+
+function applyLook() {
+  PulpitBoot.applyAppearance(lookOf(working.sermon));
+  refreshDesign();
+}
 
 function radioChoice(name, value, text, ...extra) {
   return el("label", { class: "choice" }, el("input", { type: "radio", name, value }), ...extra, el("span", null, text));
 }
 
-function buildAppearanceChoices() {
+function buildDesign() {
   const swatch = (hex) => {
     const node = el("span", { class: "swatch" });
     node.style.backgroundColor = hex;
@@ -3203,453 +3484,1796 @@ function checkRadio(name, value) {
   if (radio) radio.checked = true;
 }
 
-function refreshAppearanceView() {
+function refreshDesign() {
+  const look = lookOf(working.sermon);
   checkRadio("theme", settings.theme);
-  checkRadio("accent", core.accentPresetId(settings.accent));
-  checkRadio("font", settings.font);
-  $("accentCustom").value = settings.accent;
-  updateAccentNote();
-}
-
-function updateAccentNote() {
+  checkRadio("accent", core.accentPresetId(look.accent));
+  checkRadio("font", look.font);
+  $("accentCustom").value = look.accent;
+  $("btnAppearanceReset").disabled = !working.sermon.appearance;
   const theme = document.documentElement.dataset.theme;
-  const shown = core.effectiveAccent(settings, theme);
-  $("accentNote").textContent = shown === settings.accent ? "" : MSG.accentAdjusted(theme, shown);
+  const shown = core.effectiveAccent(look, theme);
+  $("accentNote").textContent = shown === look.accent ? "" : MSG.accentAdjusted(theme, shown);
 }
 
-function changeSettings(patch) {
-  settings = core.normalizeSettings({ ...settings, ...patch });
+const designOpen = () => !$("edDesign").hidden;
+
+function setDesign(open, { focus = false } = {}) {
+  if (open === designOpen()) return;
+  $("edDesign").hidden = !open;
+  $("btnDesign").setAttribute("aria-expanded", String(open));
+  if (open) {
+    closeMenu();
+    refreshDesign();
+    const checked = $("edDesign").querySelector('input[name="accent"]:checked');
+    if (checked) checked.focus({ preventScroll: true });
+  } else if (focus) {
+    $("btnDesign").focus();
+  }
+}
+
+/** Sets this sermon's accent or font (an edit: forks the example, can be undone). */
+function changeLook(patch, options = {}) {
+  edit((sermon) => core.changeAppearance(sermon, patch), options);
+}
+
+function changeTheme(theme) {
+  settings = core.normalizeSettings({ ...settings, theme });
   core.writeSettings(storage, settings);
-  PulpitBoot.applyAppearance(settings);
-  updateAccentNote();
+  applyLook();
 }
 
-function bindAppearance() {
-  on($("themeGroup"), "change", (e) => changeSettings({ theme: e.target.value }));
-  on($("fontGroup"), "change", (e) => changeSettings({ font: e.target.value }));
+function bindDesign() {
+  buildDesign();
+  on($("btnDesign"), "click", () => setDesign(!designOpen()));
+  on($("btnDesignClose"), "click", () => setDesign(false, { focus: true }));
+  on($("themeGroup"), "change", (e) => changeTheme(e.target.value));
+  on($("fontGroup"), "change", (e) => changeLook({ font: e.target.value }));
   on($("accentChoices"), "change", (e) => {
     const preset = core.ACCENT_PRESETS.find((p) => p.id === e.target.value);
-    changeSettings({ accent: preset ? preset.hex : $("accentCustom").value });
+    changeLook({ accent: preset ? preset.hex : $("accentCustom").value });
   });
   on($("accentCustom"), "input", (e) => {
     checkRadio("accent", "custom");
-    changeSettings({ accent: e.target.value });
+    changeLook({ accent: e.target.value }, { key: "appearance:accent" });
+  });
+  on($("btnAppearanceReset"), "click", () => changeLook({ accent: null, font: null }));
+  on($("edDesign"), "focusout", (e) => {
+    if (e.relatedTarget && !$("edDesign").contains(e.relatedTarget) && e.relatedTarget !== $("btnDesign")) setDesign(false);
+  });
+  on(document, "pointerdown", (e) => {
+    if (designOpen() && !e.target.closest("#edDesign, #btnDesign")) setDesign(false);
   });
   on(matchMedia("(prefers-color-scheme: dark)"), "change", () => {
-    if (settings.theme !== "system") return;
-    PulpitBoot.applyAppearance(settings);
-    updateAccentNote();
+    if (settings.theme === "system") applyLook();
   });
 }
 
 /* ---------- 14. View: Editar sermão ---------- */
+/* The slide is edited where it appears. Text fields are contenteditable elements (plain text only, read and
+   written with textContent); structure changes go through core operations; every change goes through edit(). */
 
-const BLOCK_KINDS = [
-  ["items", "Lista (um item por linha)"],
-  ["text", "Parágrafo"],
-  ["paragraphs", "Parágrafos (separe com uma linha em branco)"],
-];
-const SERMON_FIELDS = {
-  edTitle: (sermon, value) => {
-    sermon.title = value;
-  },
-  edPassage: (sermon, value) => {
-    sermon.passage = value;
-  },
-  edReadingRef: (sermon, value) => {
-    sermon.reading.reference = value;
-  },
-  edReadingVersion: (sermon, value) => {
-    sermon.reading.version = value;
-  },
+/* 14.1 State and small helpers */
+
+let selected = 0; // index of the slide on the canvas (UI state, not stored)
+let history = null; // undo/redo (core.createHistory), in memory only
+let notesOpen = null; // null until the first render decides by screen width
+let quiet = 0; // > 0 while the app itself rebuilds elements (their focus events are ignored)
+
+const LAYOUT_NAMES = { item: "Item do sermão", reading: "Leitura bíblica" };
+const NOTE_KINDS = { items: "Lista", text: "Texto", paragraphs: "Parágrafos" };
+const EDIT_MODE = (() => {
+  try {
+    const probe = document.createElement("div");
+    probe.contentEditable = "plaintext-only";
+    return probe.contentEditable === "plaintext-only" ? "plaintext-only" : "true";
+  } catch (e) {
+    return "true";
+  }
+})();
+
+const wide = () => matchMedia("(min-width: 760px)").matches;
+const reducedMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+const edSlide = () => slides()[selected];
+const thumbList = () => $("edThumbs");
+const thumbEl = (k) => thumbList().children[k] || null;
+const announce = (text) => {
+  const region = $("editorLive");
+  region.textContent = "";
+  region.textContent = text;
+};
+const quietly = (fn) => {
+  quiet += 1;
+  try {
+    return fn();
+  } finally {
+    quiet -= 1;
+  }
+};
+const formatTime = (minutes) => String(minutes).replace(".", ",");
+const clampSelected = () => {
+  selected = Math.max(0, Math.min(selected, slides().length - 1));
 };
 
-/** Applies a change to the working sermon (forking the example first), marks it unsaved and stores it. */
-function edit(change, { verses = false } = {}) {
+/** The text after the slide label: " · 3,5 min" with a label, "3,5 min" alone, or nothing. */
+function labelTimeText(slide) {
+  if (!slide.minutes) return "";
+  return slide.label ? ` · ${core.formatMinutes(slide.minutes)}` : core.formatMinutes(slide.minutes);
+}
+
+function noteKind(block) {
+  return Array.isArray(block.items) ? "items" : Array.isArray(block.paragraphs) ? "paragraphs" : "text";
+}
+
+/* 14.2 edit(): every change to the working copy goes through here */
+
+/** Applies a change to the working sermon (forking the example first), records it for undo, stores it and refreshes what depends on it. */
+function edit(change, { key = null, merge = false, verses = false, select = null, thumbs = "current" } = {}) {
+  hideToast();
   if (core.isExampleSermon(working.sermon)) forkExample();
-  change(working.sermon);
+  const before = selected;
+  const lookBefore = JSON.stringify(working.sermon.appearance || null);
+  const replacement = change(working.sermon);
+  if (replacement && Array.isArray(replacement.slides)) working.sermon = replacement;
+  if (select !== null) selected = select;
   working.dirty = true;
   saveWorking();
   if (verses) core.syncReadingOverride(storage, working.sermon);
+  history = core.historyRecord(history, { sermon: working.sermon, selected }, { key, now: Date.now(), merge, selectedBefore: before });
+  if (JSON.stringify(working.sermon.appearance || null) !== lookBefore) applyLook();
+  refreshAfterEdit(thumbs);
 }
-
-/** edit() for one slide (by its index in the working sermon). */
-const editSlide = (k, change) => edit((sermon) => change(sermon.slides[k]));
 
 function forkExample() {
   const fork = core.forkSermon(working.sermon, takenIds());
   core.removeSermonData(storage, fork.id);
   working = { sermon: fork, dirty: true };
   session = loadSessionOf(fork);
+  history = core.createHistory({ sermon: fork, selected }, core.EDITOR_HISTORY.limit);
   $("editorExampleNotice").hidden = true;
   $("editorStatus").textContent = MSG.fork;
 }
 
-const editorList = () => $("edSlides");
-const announce = (text) => {
-  $("editorLive").textContent = text;
+/** Brings the parts of the editor that depend on the model up to date, without touching the field being typed in. */
+function refreshAfterEdit(thumbs) {
+  refreshHistoryButtons();
+  refreshTotal();
+  syncMirrors();
+  refreshMinutes();
+  $("btnAddSlide").disabled = slides().length >= LIMITS.maxSlides;
+  const cover = 0;
+  if (thumbs === "current") [selected, cover].forEach(refreshThumb);
+  else if (thumbs === "reading") slides().forEach((slide, k) => (slide.type === "reading" || k === cover ? refreshThumb(k) : null));
+  else if (thumbs === "all") slides().forEach((slide, k) => refreshThumb(k));
+}
+
+function refreshHistoryButtons() {
+  $("btnUndo").disabled = !core.canUndo(history);
+  $("btnRedo").disabled = !core.canRedo(history);
+}
+
+function refreshTotal() {
+  $("edTotal").textContent = `Tempo total: ${core.formatMinutes(core.estimatedMinutes(working.sermon))}`;
+}
+
+/** Copies of the same value shown in several places: the title (top bar, cover, panel), the cover estimate, the label time. */
+function syncMirrors() {
+  const sermon = working.sermon;
+  const slide = edSlide();
+  const idle = (node) => node && document.activeElement !== node;
+  if (idle($("edTitle"))) $("edTitle").value = sermon.title;
+  const coverTitle = $("edCoverTitle");
+  if (idle(coverTitle) && coverTitle.textContent !== sermon.title) coverTitle.textContent = sermon.title;
+  const estimate = document.querySelector("#edCanvas .ed-cover-estimate");
+  if (estimate) estimate.textContent = (sermon.passage === "" ? "" : " · ") + "Tempo estimado: " + core.formatMinutes(core.estimatedMinutes(sermon));
+  const labelTime = document.querySelector("#edCanvas .ed-label-time");
+  if (labelTime && slide.type !== "cover") labelTime.textContent = labelTimeText(slide);
+  const panelTitle = $("edPanelTitle");
+  if (panelTitle && !panelTitle.hasAttribute("data-field")) panelTitle.textContent = slide.type === "cover" ? sermon.title : slide.title || "";
+  const count = document.querySelector("#edNotes .ed-notes-count");
+  if (count) count.textContent = `(${(slide.details || []).length})`;
+}
+
+/* 14.3 Toast with Desfazer */
+
+let toastTimer = null;
+
+function armToast() {
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(hideToast, 6000);
+}
+
+function showToast(text) {
+  const root = $("edToast");
+  root.replaceChildren(el("div", { class: "ed-toast-box" }, el("span", { class: "ed-toast-text" }, text), el("button", { type: "button", class: "ed-toast-undo" }, "Desfazer")));
+  root.dataset.state = "shown";
+  armToast();
+}
+
+function hideToast() {
+  clearTimeout(toastTimer);
+  const root = $("edToast");
+  if (!root.firstChild) return;
+  const hadFocus = root.contains(document.activeElement);
+  root.replaceChildren();
+  delete root.dataset.state;
+  if (hadFocus) focusSelectedThumb();
+}
+
+function bindToast() {
+  const root = $("edToast");
+  on(root, "click", (e) => {
+    if (e.target.closest(".ed-toast-undo")) applyHistory(-1);
+  });
+  const pause = () => clearTimeout(toastTimer);
+  const resume = (e) => {
+    if (root.firstChild && !root.contains(e.relatedTarget)) armToast();
+  };
+  on(root, "mouseover", pause);
+  on(root, "mouseout", resume);
+  on(root, "focusin", pause);
+  on(root, "focusout", resume);
+}
+
+/* 14.4 Menus (thumbnail, layout, note): one shared element */
+
+let menuState = null; // { anchor, returnTo, onPick }
+
+const menuOpen = () => menuState !== null;
+
+function openMenu({ anchor, returnTo = anchor, items, onPick }) {
+  closeMenu();
+  const menu = $("edMenu");
+  menu.replaceChildren();
+  for (const item of items) {
+    menu.appendChild(
+      el("button", {
+        type: "button", role: item.radio ? "menuitemradio" : "menuitem", "data-action": item.action, tabindex: "-1",
+        "aria-checked": item.radio ? String(item.checked === true) : null, disabled: item.disabled === true, "aria-disabled": item.disabled ? "true" : null,
+      }, item.text)
+    );
+  }
+  menu.hidden = false;
+  menuState = { anchor, returnTo, onPick };
+  if (anchor.setAttribute && anchor.hasAttribute("aria-haspopup")) anchor.setAttribute("aria-expanded", "true");
+  placeMenu(menu, anchor);
+  const first = menu.querySelector("button:not(:disabled)");
+  if (first) first.focus({ preventScroll: true });
+}
+
+function placeMenu(menu, anchor) {
+  const rect = anchor.getBoundingClientRect();
+  const width = menu.offsetWidth;
+  const height = menu.offsetHeight;
+  let left = Math.min(rect.left, innerWidth - width - 8);
+  let top = rect.bottom + 4;
+  if (top + height > innerHeight - 8) top = Math.max(8, rect.top - height - 4);
+  menu.style.left = `${Math.max(8, left)}px`;
+  menu.style.top = `${top}px`;
+}
+
+/** Closes the menu; with `focus` the focus returns to the element that opened it. */
+function closeMenu({ focus = false } = {}) {
+  if (!menuState) return;
+  const { anchor, returnTo } = menuState;
+  menuState = null;
+  const menu = $("edMenu");
+  menu.hidden = true;
+  menu.replaceChildren();
+  if (anchor.removeAttribute) anchor.removeAttribute("aria-expanded");
+  if (anchor.hasAttribute && anchor.hasAttribute("aria-haspopup")) anchor.setAttribute("aria-expanded", "false");
+  if (focus && returnTo && returnTo.isConnected) returnTo.focus({ preventScroll: true });
+}
+
+function menuKey(e) {
+  const buttons = [...$("edMenu").querySelectorAll("button:not(:disabled)")];
+  const at = buttons.indexOf(document.activeElement);
+  const go = (k) => {
+    e.preventDefault();
+    if (buttons.length) buttons[(k + buttons.length) % buttons.length].focus({ preventScroll: true });
+  };
+  if (e.key === "ArrowDown") go(at + 1);
+  else if (e.key === "ArrowUp") go(at < 0 ? buttons.length - 1 : at - 1);
+  else if (e.key === "Home") go(0);
+  else if (e.key === "End") go(buttons.length - 1);
+  else if (e.key === "Tab") {
+    e.preventDefault();
+    closeMenu({ focus: true });
+  }
+}
+
+function pickMenuItem(button) {
+  const { onPick, returnTo } = menuState;
+  closeMenu();
+  onPick(button.dataset.action);
+  const active = document.activeElement;
+  if (!active || active === document.body || !active.isConnected) {
+    if (returnTo && returnTo.isConnected) returnTo.focus({ preventScroll: true });
+    else focusSelectedThumb();
+  }
+}
+
+function bindMenu() {
+  const menu = $("edMenu");
+  on(menu, "click", (e) => {
+    const button = e.target.closest("button[data-action]");
+    if (button && !button.disabled && menuState) pickMenuItem(button);
+  });
+  on(document, "pointerdown", (e) => {
+    if (!menuState || menu.contains(e.target)) return;
+    const { anchor } = menuState;
+    if (!(anchor.tagName === "BUTTON" && anchor.contains(e.target))) closeMenu();
+  });
+}
+
+/* 14.5 Fields: contenteditable text, shown as the slide shows it and raw while it has focus */
+
+/** Where each editable field lives in the model, and how it behaves (PLAN-editor 1.6). */
+const slideOf = (c) => working.sermon.slides[c.k];
+const blockOf = (sermon, c) => sermon.slides[c.k].details[c.b];
+const entriesOf = (sermon, c) => {
+  const block = blockOf(sermon, c);
+  return block.items || block.paragraphs;
 };
-const cardAt = (k) => editorList().querySelector(`:scope > li[data-index="${k}"]`);
 
-/** Focuses the move button of `item` for the direction just used, or the other one when it is disabled. */
-function focusMover(item, upSelector, downSelector, direction) {
-  const [preferred, other] = direction < 0 ? [upSelector, downSelector] : [downSelector, upSelector];
-  const button = item.querySelector(preferred);
-  (button.disabled ? item.querySelector(other) : button).focus();
+const FIELDS = {
+  title: {
+    max: LIMITS.len.title, ph: () => "Clique para adicionar o título do sermão", label: () => "Título do sermão na capa", key: () => "title",
+    get: () => working.sermon.title, set: (s, c, v) => { s.title = v; },
+  },
+  passage: {
+    max: LIMITS.len.passage, ph: () => "Clique para adicionar a passagem", label: () => "Passagem bíblica", key: () => "passage",
+    get: () => working.sermon.passage, set: (s, c, v) => { s.passage = v; },
+  },
+  label: {
+    max: LIMITS.len.label, ph: () => "Clique para adicionar rótulo", label: () => "Rótulo", key: (c) => `slide:${c.k}:label`,
+    get: (c) => slideOf(c).label, set: (s, c, v) => { s.slides[c.k].label = v; },
+  },
+  slideTitle: {
+    max: LIMITS.len.slideTitle, inline: true, ph: () => "Clique para adicionar título", label: () => "Título do slide", key: (c) => `slide:${c.k}:title`,
+    get: (c) => slideOf(c).title, set: (s, c, v) => { s.slides[c.k].title = v; },
+  },
+  point: {
+    max: LIMITS.len.point, inline: true, list: true, ph: () => "Clique para adicionar lembrete", label: (c) => `Lembrete ${Math.max(c.j, 0) + 1}`,
+    key: (c) => `slide:${c.k}:point:${c.j}`, get: (c) => (slideOf(c).points || [])[c.j] ?? "",
+    set: (s, c, v) => {
+      const slide = s.slides[c.k];
+      if (c.j < 0) slide.points = [v];
+      else slide.points[c.j] = v;
+    },
+  },
+  reference: {
+    max: LIMITS.len.reference, ph: () => "Clique para adicionar a referência", label: () => "Referência da leitura", key: () => "reading:reference", reading: true,
+    get: () => working.sermon.reading.reference, set: (s, c, v) => { s.reading.reference = v; },
+  },
+  version: {
+    max: LIMITS.len.version, ph: () => "versão", label: () => "Versão da Bíblia", key: () => "reading:version", reading: true,
+    get: () => working.sermon.reading.version, set: (s, c, v) => { s.reading.version = v; },
+  },
+  verses: {
+    multi: true, verses: true, reading: true, ph: () => "Clique para digitar ou colar o texto, um versículo por linha, começando pelo número",
+    label: () => "Texto da leitura", key: () => "reading:verses", get: () => core.formatVerseLines(working.sermon.reading.verses),
+    set: (s, c, v) => { s.reading.verses = core.parseVerseLines(v); },
+  },
+  panelTitle: {
+    max: LIMITS.len.slideTitle, ph: () => "Clique para adicionar título", label: () => "Título do slide no painel", key: (c) => `slide:${c.k}:title`,
+    get: (c) => slideOf(c).title, set: (s, c, v) => { s.slides[c.k].title = v; },
+  },
+  noteLabel: {
+    max: LIMITS.len.blockLabel, ph: () => "Clique para adicionar título da nota", label: (c) => `Título da nota ${c.b + 1}`, key: (c) => `slide:${c.k}:note:${c.b}:label`,
+    get: (c) => blockOf(working.sermon, c).label, set: (s, c, v) => { blockOf(s, c).label = v; },
+  },
+  noteEntry: {
+    max: LIMITS.len.blockText, inline: true, list: true,
+    ph: (c) => (c.kind === "items" ? "Clique para adicionar item" : "Clique para adicionar parágrafo"),
+    label: (c) => (c.kind === "items" ? `Item ${Math.max(c.e, 0) + 1} da nota ${c.b + 1}` : `Parágrafo ${Math.max(c.e, 0) + 1} da nota ${c.b + 1}`),
+    key: (c) => `slide:${c.k}:note:${c.b}:entry:${c.e}`, get: (c) => (entriesOf(working.sermon, c) || [])[c.e] ?? "",
+    set: (s, c, v) => {
+      const block = blockOf(s, c);
+      const key = block.items ? "items" : "paragraphs";
+      if (c.e < 0) block[key] = [v];
+      else block[key][c.e] = v;
+    },
+  },
+  noteText: {
+    max: LIMITS.len.blockText, inline: true, multi: true, ph: () => "Clique para adicionar texto", label: (c) => `Texto da nota ${c.b + 1}`,
+    key: (c) => `slide:${c.k}:note:${c.b}:text`, get: (c) => blockOf(working.sermon, c).text ?? "", set: (s, c, v) => { blockOf(s, c).text = v; },
+  },
+};
+
+function ctxOf(node) {
+  const block = node.closest("[data-block]");
+  return {
+    k: selected,
+    j: node.dataset.point === undefined ? -1 : Number(node.dataset.point),
+    b: block ? Number(block.dataset.block) : -1,
+    e: node.dataset.entry === undefined ? -1 : Number(node.dataset.entry),
+    kind: node.tagName === "LI" ? "items" : "paragraphs",
+  };
 }
 
-function iconButton(text, label, className, disabled, action) {
-  const button = el("button", { type: "button", class: `ed-icon ${className}`, "aria-label": label, disabled }, text);
-  on(button, "click", action);
-  return button;
+const defOf = (node) => FIELDS[node.dataset.field];
+
+function appendVerses(parent, verses) {
+  verses.forEach((verse, k) => appendNodes(parent, [el("sup", null, String(verse.n)), k < verses.length - 1 ? verse.text + " " : verse.text]));
 }
 
-function textField(label, id, value, maxLength, input) {
-  const control = el("input", { id, maxlength: maxLength, value, autocomplete: "off" });
-  on(control, "input", () => input(control.value));
-  return el("div", { class: "field" }, el("label", { for: id }, label), control);
-}
-
-function minutesField(slide, k) {
-  const id = `ed-s${k}-minutes`;
-  const control = el("input", {
-    id, type: "text", inputmode: "decimal", autocomplete: "off", value: slide.minutes === undefined ? null : slide.minutes,
+/** Paints the field as the slide shows it (inline markup, verse numbers) or as plain text. */
+function paintField(node, value) {
+  const def = defOf(node);
+  quietly(() => {
+    node.replaceChildren();
+    if (def.verses) appendVerses(node, working.sermon.reading.verses);
+    else if (value !== "" && def.inline) renderInline(node, value);
+    else if (value !== "") node.appendChild(document.createTextNode(value));
   });
-  on(control, "input", () => {
-    const minutes = core.parseMinutesInput(control.value);
-    editSlide(k, (slide) => {
-      if (minutes === null) delete slide.minutes;
-      else slide.minutes = minutes;
+}
+
+/** An editable element. `ctx` says where it lives in the model; `ghost` marks the empty placeholder entry of an empty list. */
+function field(name, ctx, { tag = "div", id, className, ghost = false } = {}) {
+  const def = FIELDS[name];
+  const node = el(tag, {
+    id, class: className, role: "textbox", contenteditable: EDIT_MODE, spellcheck: "true", "aria-label": def.label(ctx),
+    "aria-multiline": def.multi ? "true" : null, "data-field": name, "data-maxlength": def.max === undefined ? null : def.max,
+    "data-placeholder": def.ph(ctx), "data-ghost": ghost ? "true" : null,
+    "data-point": name === "point" && !ghost ? ctx.j : null, "data-entry": name === "noteEntry" && !ghost ? ctx.e : null,
+  });
+  paintField(node, ghost ? "" : def.get(ctx));
+  return node;
+}
+
+/** Plain-text offsets of the selection inside `node` (null when the selection is elsewhere). */
+function selectionOffsets(node) {
+  const sel = getSelection();
+  if (!sel || sel.rangeCount === 0 || !node.contains(sel.anchorNode) || !node.contains(sel.focusNode)) return null;
+  const range = sel.getRangeAt(0);
+  const probe = document.createRange();
+  probe.selectNodeContents(node);
+  probe.setEnd(range.startContainer, range.startOffset);
+  const start = probe.toString().length;
+  probe.setEnd(range.endContainer, range.endOffset);
+  return { start, end: probe.toString().length };
+}
+
+function placeCaret(node, offset) {
+  const sel = getSelection();
+  const range = document.createRange();
+  const text = node.firstChild && node.firstChild.nodeType === 3 ? node.firstChild : null;
+  if (!text) {
+    range.selectNodeContents(node);
+    range.collapse(offset !== "end" && offset === 0);
+  } else {
+    range.setStart(text, offset === "end" ? text.length : Math.min(offset, text.length));
+    range.collapse(true);
+  }
+  sel.removeAllRanges();
+  sel.addRange(range);
+}
+
+/** Focuses an editable (showing its raw text) with the caret at `offset` (a number or "end"). */
+function focusField(node, offset = "end") {
+  if (!node) return;
+  node.focus();
+  if (node.firstElementChild) quietly(() => { node.textContent = defOf(node).get(ctxOf(node)); });
+  placeCaret(node, offset);
+}
+
+/** Offset in `raw` (with * and ** markers) of the caret that was at `shown` in the rendered text. */
+function rawOffset(raw, shown) {
+  const rendered = core.tokenizeInline(raw).map((segment) => segment.text).join("");
+  let r = 0;
+  let i = 0;
+  while (i < raw.length && r < shown) {
+    if (raw[i] === rendered[r]) r += 1;
+    i += 1;
+  }
+  return i;
+}
+
+function renderedOffsetAt(node, x, y) {
+  let container = null;
+  let offset = 0;
+  if (document.caretPositionFromPoint) {
+    const pos = document.caretPositionFromPoint(x, y);
+    if (pos) ({ offsetNode: container, offset } = pos);
+  } else if (document.caretRangeFromPoint) {
+    const range = document.caretRangeFromPoint(x, y);
+    if (range) ({ startContainer: container, startOffset: offset } = range);
+  }
+  if (!container || !node.contains(container)) return null;
+  const probe = document.createRange();
+  probe.selectNodeContents(node);
+  probe.setEnd(container, offset);
+  return probe.toString().length;
+}
+
+/** Plain text of a paste or drop. Only text/plain is ever read. */
+function plainTextOf(transfer) {
+  return transfer ? String(transfer.getData("text/plain") || "").replace(/\r\n?/g, "\n") : "";
+}
+
+/** Inserts plain text at the selection of `node`, cut to what the field still has room for. */
+function insertPlain(node, text) {
+  const def = defOf(node);
+  let clean = def.multi ? text : text.replace(/\s*\n\s*/g, " ");
+  const sel = selectionOffsets(node) || { start: node.textContent.length, end: node.textContent.length };
+  if (def.max) clean = clean.slice(0, Math.max(0, def.max - (node.textContent.length - (sel.end - sel.start))));
+  if (clean === "") return;
+  if (document.activeElement !== node) node.focus();
+  if (!selectionOffsets(node)) placeCaret(node, "end");
+  const range = getSelection().getRangeAt(0);
+  range.deleteContents();
+  let { startContainer: target, startOffset: at } = range;
+  if (target.nodeType !== 3) {
+    const piece = document.createTextNode("");
+    range.insertNode(piece);
+    target = piece;
+    at = 0;
+  }
+  target.insertData(at, clean);
+  getSelection().collapse(target, at + clean.length);
+  node.dispatchEvent(new Event("input", { bubbles: true }));
+}
+
+
+/* 14.6 What a slide looks like (static, for thumbnails) and the editable canvas */
+
+/** The slide as the presenter draws it, without ids, h1 or any control. */
+function staticSlide(slide) {
+  const sermon = working.sermon;
+  if (slide.type === "cover") {
+    return el(
+      "section", { class: "slide capa" },
+      core.isExampleSermon(sermon) && el("p", { class: "exemplo" }, "Sermão de exemplo"),
+      el("div", { class: "rotulo" }, core.coverLabelLine(sermon)),
+      el("div", { class: "titulo" }, sermon.title)
+    );
+  }
+  if (slide.type === "reading") {
+    const { reference, version, verses } = sermon.reading;
+    const text = el("div", { class: "texto" });
+    appendVerses(text, verses);
+    return el(
+      "section", { class: "slide leitura" },
+      el("div", { class: "head" }, el("div", { class: "rotulo" }, core.slideLabelLine(slide)), el("div", { class: "titulo" }, reference, el("span", { class: "versao" }, version))),
+      verses.length > 0 && text
+    );
+  }
+  const line = core.slideLabelLine(slide);
+  return el(
+    "section", { class: "slide" },
+    line && el("div", { class: "rotulo" }, line),
+    inlineElement("div", { class: "titulo" }, slide.title),
+    slide.points.length > 0 && el("ul", { class: "topicos" }, slide.points.map((point) => inlineElement("li", null, point)))
+  );
+}
+
+function pointNode(j) {
+  const points = edSlide().points;
+  const ghost = points.length === 0;
+  const node = field("point", { k: selected, j: ghost ? -1 : j }, { tag: "li", className: ghost ? "ed-point ed-ghost" : "ed-point", ghost });
+  return node;
+}
+
+function renderPoints() {
+  const list = $("edPoints");
+  if (!list) return;
+  const points = edSlide().points;
+  quietly(() => {
+    list.replaceChildren(...(points.length === 0 ? [pointNode(0)] : points.map((point, j) => pointNode(j))));
+  });
+  refreshPointsControls();
+}
+
+function refreshPointsControls() {
+  const add = $("edAddPoint");
+  if (add) add.disabled = edSlide().points.length >= LIMITS.maxPoints;
+}
+
+function labelLine(slide) {
+  return el(
+    "div", { class: "rotulo" },
+    field("label", { k: selected }, { tag: "span", id: "edLabel" }),
+    el("span", { class: "ed-label-time" }, labelTimeText(slide))
+  );
+}
+
+/** The slide on the canvas: the same markup as the presenter, with every text editable in place. */
+function canvasSlide(slide) {
+  const sermon = working.sermon;
+  if (slide.type === "cover") {
+    const estimate = (sermon.passage === "" ? "" : " · ") + "Tempo estimado: " + core.formatMinutes(core.estimatedMinutes(sermon));
+    return el(
+      "section", { class: "slide capa" },
+      core.isExampleSermon(sermon) && el("p", { class: "exemplo" }, "Sermão de exemplo"),
+      el("div", { class: "rotulo" }, field("passage", { k: 0 }, { tag: "span", id: "edPassage" }), el("span", { class: "ed-cover-estimate" }, estimate)),
+      field("title", { k: 0 }, { id: "edCoverTitle", className: "titulo" })
+    );
+  }
+  if (slide.type === "reading") {
+    return el(
+      "section", { class: "slide leitura" },
+      el(
+        "div", { class: "head" }, labelLine(slide),
+        el(
+          "div", { class: "titulo" },
+          field("reference", { k: selected }, { tag: "span", id: "edReadingRef" }),
+          field("version", { k: selected }, { tag: "span", id: "edReadingVersion", className: "versao" })
+        )
+      ),
+      field("verses", { k: selected }, { id: "edVerses", className: "texto" })
+    );
+  }
+  const add = el("button", { type: "button", id: "edAddPoint", "aria-label": "Adicionar lembrete" }, "+");
+  const list = el("ul", { class: "topicos", id: "edPoints" });
+  const section = el("section", { class: "slide" }, labelLine(slide), field("slideTitle", { k: selected }, { id: "edSlideTitle", className: "titulo" }), list, add);
+  list.append(...(slide.points.length === 0 ? [pointNode(0)] : slide.points.map((point, j) => pointNode(j))));
+  return section;
+}
+
+function renderCanvas() {
+  const slide = edSlide();
+  const canvas = $("edCanvas");
+  quietly(() => {
+    canvas.replaceChildren(el("div", { class: "ed-stage" }, el("div", { class: "ed-frame" }, canvasSlide(slide))));
+  });
+  canvas.dataset.index = String(selected);
+  canvas.dataset.type = slide.type;
+  refreshPointsControls();
+  fitCanvas();
+}
+
+/** The canvas frame is 1280 x 800 and scaled to the width of its column (narrow screens show the phone layout unscaled). */
+function fitCanvas() {
+  const stage = document.querySelector("#edCanvas .ed-stage");
+  if (!stage || stage.clientWidth === 0) return;
+  $("edCanvas").style.setProperty("--ed-scale", String(stage.clientWidth / 1280));
+}
+
+/* 14.7 Slide bar and time */
+
+function refreshSlideBar() {
+  const slide = edSlide();
+  const cover = slide.type === "cover";
+  $("edSlideName").textContent = cover ? "Capa" : `Slide ${selected} de ${slides().length - 1}`;
+  const layout = $("edLayout");
+  layout.hidden = cover;
+  if (!cover) layout.textContent = `Layout: ${LAYOUT_NAMES[slide.type]}`;
+  for (const id of ["edDuplicate", "edDelete"]) $(id).hidden = cover;
+  $("edDuplicate").disabled = slides().length >= LIMITS.maxSlides;
+  document.querySelector("#edSlideBar .ed-time").hidden = cover;
+  refreshMinutes(true);
+}
+
+/** The stepper state, and (unless it is being typed in) the minutes field. */
+function refreshMinutes(force = false) {
+  const slide = edSlide();
+  if (!slide || slide.type === "cover") return;
+  const input = $("edMinutes");
+  if (force || document.activeElement !== input) input.value = slide.minutes ? formatTime(slide.minutes) : "";
+  $("edMinutesDec").disabled = !slide.minutes;
+  $("edMinutesInc").disabled = (slide.minutes || 0) >= LIMITS.maxMinutes;
+}
+
+function setMinutes(minutes, key) {
+  const k = selected;
+  edit((sermon) => {
+    if (minutes === null) delete sermon.slides[k].minutes;
+    else sermon.slides[k].minutes = minutes;
+  }, { key: key ? `slide:${k}:minutes` : null });
+}
+
+function stepMinutes(direction) {
+  const minutes = core.stepMinutes(edSlide().minutes, direction);
+  setMinutes(minutes, false);
+  const input = $("edMinutes");
+  input.value = minutes === null ? "" : formatTime(minutes);
+}
+
+/** Typing "2,5" or "2.5": the text "2," counts as 2 while the next digit is on its way. */
+function typedMinutes(text) {
+  return core.parseMinutesInput(/^\s*\d+[.,]\s*$/.test(text) ? text.replace(/[.,]\s*$/, "") : text);
+}
+
+function bindTime() {
+  const input = $("edMinutes");
+  on($("edMinutesDec"), "click", () => stepMinutes(-1));
+  on($("edMinutesInc"), "click", () => stepMinutes(1));
+  on(input, "beforeinput", (e) => {
+    if (e.inputType === "insertText" && e.data && !/^[\d.,]+$/.test(e.data)) e.preventDefault();
+  });
+  on(input, "input", () => setMinutes(typedMinutes(input.value), true));
+  on(input, "keydown", (e) => {
+    if (e.key === "ArrowUp" || e.key === "ArrowDown") {
+      e.preventDefault();
+      stepMinutes(e.key === "ArrowUp" ? 1 : -1);
+    } else if (e.key === "Enter") {
+      e.preventDefault();
+      refreshMinutes(true);
+    }
+  });
+  on(input, "blur", () => refreshMinutes(true));
+}
+
+/* 14.8 Thumbnails */
+
+function thumbCaption(slide) {
+  return slide.type === "cover" ? "Capa" : slide.title || "Sem título";
+}
+
+function thumbLabel(slide, k) {
+  if (slide.type === "cover") return `Capa: ${working.sermon.title}`;
+  return `Slide ${k}: ${slide.title || "Sem título"}` + (slide.minutes ? `, ${core.formatMinutes(slide.minutes)}` : "");
+}
+
+/** Fills (or refreshes) a thumbnail with the slide at index k. */
+function fillThumb(li, slide, k) {
+  li.dataset.type = slide.type;
+  li.setAttribute("aria-label", thumbLabel(slide, k));
+  li.querySelector(".ed-thumb-view").replaceChildren(el("div", { class: "ed-frame" }, staticSlide(slide)));
+  li.querySelector(".ed-thumb-title").textContent = thumbCaption(slide);
+  li.querySelector(".ed-thumb-time").textContent = slide.type !== "cover" && slide.minutes ? core.formatMinutes(slide.minutes) : "";
+}
+
+function buildThumb(slide, k) {
+  const li = el(
+    "li", { class: "ed-thumb", role: "option", "data-index": k, tabindex: "-1", "aria-selected": "false" },
+    el("span", { class: "ed-thumb-num", "aria-hidden": "true" }),
+    el("div", { class: "ed-thumb-view", "aria-hidden": "true" }),
+    el("span", { class: "ed-thumb-caption" }, el("span", { class: "ed-thumb-title" }), el("span", { class: "ed-thumb-time" })),
+    slide.type !== "cover" && el("button", { type: "button", class: "ed-thumb-menu", tabindex: "-1", "aria-haspopup": "menu" }, "⋯"),
+    el("button", { type: "button", class: "ed-insert", tabindex: "-1" }, "+")
+  );
+  fillThumb(li, slide, k);
+  return li;
+}
+
+/** Re-numbers every thumbnail (index, number, names) and marks the selected one; cheap enough to run after any structural change. */
+function renumberThumbs() {
+  [...thumbList().children].forEach((li, k) => {
+    const slide = slides()[k];
+    li.dataset.index = String(k);
+    li.querySelector(".ed-thumb-num").textContent = k === 0 ? "" : String(k);
+    li.setAttribute("aria-label", thumbLabel(slide, k));
+    const menu = li.querySelector(".ed-thumb-menu");
+    if (menu) menu.setAttribute("aria-label", `Opções do slide ${k}`);
+    const insert = li.querySelector(".ed-insert");
+    insert.dataset.after = String(k);
+    insert.setAttribute("aria-label", k === 0 ? "Adicionar slide depois da capa" : `Adicionar slide depois do slide ${k}`);
+    const on = k === selected;
+    li.setAttribute("aria-selected", String(on));
+    li.classList.toggle("ed-selected", on);
+    li.tabIndex = on ? 0 : -1;
+  });
+  $("edEmpty").hidden = slides().length > 1;
+  $("btnAddSlide").disabled = slides().length >= LIMITS.maxSlides;
+}
+
+function renderThumbs() {
+  const rail = $("edRail");
+  const { scrollTop, scrollLeft } = rail;
+  quietly(() => thumbList().replaceChildren(...slides().map(buildThumb)));
+  renumberThumbs();
+  rail.scrollTop = scrollTop;
+  rail.scrollLeft = scrollLeft;
+  thumbList().setAttribute("aria-orientation", wide() ? "vertical" : "horizontal");
+}
+
+function refreshThumb(k) {
+  const li = thumbEl(k);
+  if (li && slides()[k]) fillThumb(li, slides()[k], k);
+}
+
+function focusSelectedThumb() {
+  const li = thumbEl(selected);
+  if (li) li.focus({ preventScroll: true });
+  if (li) li.scrollIntoView({ block: "nearest", inline: "nearest" });
+}
+
+/** Selects the slide at index k: thumbnails, slide bar, canvas and notes. */
+function selectSlide(k, { focus = false } = {}) {
+  selected = Math.max(0, Math.min(k, slides().length - 1));
+  closeMenu();
+  renumberThumbs();
+  renderSlideArea();
+  if (focus) focusSelectedThumb();
+}
+
+function renderSlideArea() {
+  refreshSlideBar();
+  renderCanvas();
+  renderNotes();
+}
+
+/* 14.9 Notes */
+
+function panelTitleNode(slide) {
+  if (slide.type === "reading") return field("panelTitle", { k: selected }, { id: "edPanelTitle" });
+  return el("div", { id: "edPanelTitle" }, slide.type === "cover" ? working.sermon.title : slide.title || "");
+}
+
+function noteNode(block, b) {
+  const kind = noteKind(block);
+  const name = NOTE_KINDS[kind];
+  const ctx = { k: selected, b };
+  const entries = kind === "items" ? block.items : block.paragraphs;
+  const entry = (text, e) => field("noteEntry", { ...ctx, e, kind: kind === "items" ? "items" : "paragraphs" }, { tag: kind === "items" ? "li" : "p", className: "ed-note-entry" });
+  const ghost = () => field("noteEntry", { ...ctx, e: -1, kind: kind === "items" ? "items" : "paragraphs" }, { tag: kind === "items" ? "li" : "p", className: "ed-note-entry ed-ghost", ghost: true });
+  let body;
+  if (kind === "text") body = field("noteText", ctx, { tag: "p", className: "ed-note-text" });
+  else if (kind === "items") body = el("ol", { class: "ed-note-items" }, entries.length ? entries.map(entry) : [ghost()]);
+  else body = entries.length ? entries.map(entry) : [ghost()];
+  return el(
+    "article", { class: "ed-note", "data-block": b, "data-kind": kind },
+    el(
+      "div", { class: "ed-note-head" },
+      field("noteLabel", ctx, { tag: "h3", className: "ed-note-label" }),
+      el("button", { type: "button", class: "ed-note-menu", "aria-haspopup": "menu", "aria-label": `${name} · opções da nota ${b + 1}` }, `${name} ▾`)
+    ),
+    body
+  );
+}
+
+function renderNotes() {
+  const slide = edSlide();
+  const blocks = slide.details || [];
+  const body = $("edNotesBody");
+  const empty = el("p", { class: "nada", id: "edNotesEmpty" }, slide.type === "reading" ? "Ler o texto em voz alta." : "Sem detalhes para este item.");
+  const add = el("button", { type: "button", id: "edAddNote", "aria-label": "Adicionar nota", disabled: blocks.length >= LIMITS.maxBlocks }, "+ Adicionar nota");
+  quietly(() => {
+    body.replaceChildren();
+    appendNodes(body, [panelTitleNode(slide), blocks.map(noteNode), blocks.length === 0 && empty, add]);
+  });
+  refreshNotesToggle();
+}
+
+function refreshNotesToggle() {
+  if (notesOpen === null) notesOpen = wide();
+  $("edNotesToggle").setAttribute("aria-expanded", String(notesOpen));
+  $("edNotesBody").hidden = !notesOpen;
+  document.querySelector("#edNotes .ed-notes-count").textContent = `(${(edSlide().details || []).length})`;
+}
+
+/* 14.10 Lists of entries: reminders (points) and note entries */
+
+const listMax = (name) => (name === "point" ? LIMITS.maxPoints : LIMITS.maxBlockEntries);
+const listLength = (name) => (name === "point" ? LIMITS.len.point : LIMITS.len.blockText);
+const listOf = (sermon, name, c) => (name === "point" ? sermon.slides[c.k].points : entriesOf(sermon, c));
+const indexOfEntry = (name, c) => (name === "point" ? c.j : c.e);
+const withIndex = (name, c, index) => (name === "point" ? { ...c, j: index } : { ...c, e: index });
+
+function entryNodes(name, c) {
+  return name === "point"
+    ? [...document.querySelectorAll("#edPoints > li")]
+    : [...document.querySelectorAll(`#edNotesBody article[data-block="${c.b}"] .ed-note-entry`)];
+}
+
+/** Rebuilds the list after a structural change. */
+function renderList(name, c) {
+  if (name === "point") renderPoints();
+  else renderNotes();
+}
+
+function focusEntry(name, c, index, offset) {
+  const nodes = entryNodes(name, c);
+  focusField(nodes[Math.min(Math.max(index, 0), nodes.length - 1)], offset);
+}
+
+/** Writes a whole list back into the model (points, or the items/paragraphs of a note). */
+function assignList(sermon, name, c, list) {
+  if (name === "point") sermon.slides[c.k].points = list;
+  else {
+    const block = blockOf(sermon, c);
+    block[block.items ? "items" : "paragraphs"] = list;
+  }
+}
+
+function splitAtCaret(node) {
+  if (node.dataset.ghost === "true") return;
+  const name = node.dataset.field;
+  const c = ctxOf(node);
+  const j = indexOfEntry(name, c);
+  const text = node.textContent;
+  const sel = selectionOffsets(node) || { start: text.length, end: text.length };
+  const list = listOf(working.sermon, name, c).slice();
+  list[j] = text.slice(0, sel.start) + text.slice(sel.end);
+  const result = core.splitEntry(list, j, sel.start, listMax(name));
+  if (result.index === j || result.index < 0) return;
+  edit((s) => assignList(s, name, c, result.list));
+  renderList(name, c);
+  focusEntry(name, c, result.index, result.offset);
+}
+
+/** Backspace with the caret at the very start of an entry: join with the previous one, or delete an empty first one. Returns true when handled. */
+function backspaceInEntry(node) {
+  const sel = selectionOffsets(node);
+  if (!sel || sel.start !== 0 || sel.end !== 0) return false;
+  const name = node.dataset.field;
+  const c = ctxOf(node);
+  const j = node.dataset.ghost === "true" ? -1 : indexOfEntry(name, c);
+  if (j >= 1) {
+    const result = core.joinEntry(listOf(working.sermon, name, c), j, listLength(name));
+    if (result.index === j) return true;
+    edit((s) => assignList(s, name, c, result.list));
+    renderList(name, c);
+    focusEntry(name, c, result.index, result.offset);
+    return true;
+  }
+  if (node.textContent !== "") return false;
+  if (j === 0) {
+    edit((s) => listOf(s, name, c).splice(0, 1));
+    renderList(name, c);
+  }
+  focusField(name === "point" ? $("edSlideTitle") : noteLabelOf(c.b), "end");
+  return true;
+}
+
+const noteLabelOf = (b) => document.querySelector(`#edNotesBody article[data-block="${b}"] .ed-note-label`);
+
+function moveEntry(node, delta) {
+  const name = node.dataset.field;
+  const c = ctxOf(node);
+  const j = indexOfEntry(name, c);
+  const to = j + delta;
+  const length = listOf(working.sermon, name, c).length;
+  if (node.dataset.ghost === "true" || to < 0 || to >= length) return;
+  const sel = selectionOffsets(node);
+  edit((s) => assignList(s, name, c, core.moveItem(listOf(s, name, c), j, to)));
+  renderList(name, c);
+  focusEntry(name, c, to, sel ? sel.start : "end");
+}
+
+/** An entry left empty when focus leaves it is dropped from the list (merged into the step that created it). */
+function dropEmptyEntry(node) {
+  const name = node.dataset.field;
+  const c = ctxOf(node);
+  const j = indexOfEntry(name, c);
+  if (j < 0 || listOf(working.sermon, name, c)[j] !== "") return;
+  edit((s) => listOf(s, name, c).splice(j, 1), { merge: true, thumbs: "none" });
+  quietly(() => {
+    const parent = node.parentElement;
+    node.remove();
+    const rest = name === "point" ? [...parent.querySelectorAll(":scope > li.ed-point")] : [...parent.querySelectorAll(":scope > .ed-note-entry")];
+    rest.forEach((item, n) => {
+      const next = withIndex(name, c, n);
+      item.dataset[name === "point" ? "point" : "entry"] = String(n);
+      item.setAttribute("aria-label", FIELDS[name].label(next));
     });
+    if (rest.length === 0) parent.appendChild(name === "point" ? pointNode(0) : emptyEntryGhost(c));
   });
-  return el("div", { class: "field" }, el("label", { for: id }, "Minutos previstos"), control);
+  refreshPointsControls();
 }
 
-function typeField(slide, k) {
-  const id = `ed-s${k}-type`;
-  const options = [["item", "Item do sermão"], ["reading", "Leitura bíblica"]];
-  const control = el("select", { id }, options.map(([value, text]) => el("option", { value, selected: value === slide.type }, text)));
-  on(control, "change", () => changeSlideType(k, control));
-  return el("div", { class: "field" }, el("label", { for: id }, "Tipo do slide"), control);
+function emptyEntryGhost(c) {
+  const block = blockOf(working.sermon, c);
+  const kind = noteKind(block);
+  return field("noteEntry", { ...c, e: -1, kind }, { tag: kind === "items" ? "li" : "p", className: "ed-note-entry ed-ghost", ghost: true });
 }
 
-function changeSlideType(k, select) {
-  const slide = slides()[k];
-  const loseReminders = select.value === "reading" && (slide.points || []).some((point) => point.trim() !== "");
-  if (loseReminders && !window.confirm(MSG.typeToReading)) {
-    select.value = slide.type;
+function addPoint() {
+  const k = selected;
+  edit((s) => s.slides[k].points.push(""));
+  renderPoints();
+  focusEntry("point", { k }, edSlide().points.length - 1, 0);
+}
+
+function addNote() {
+  const k = selected;
+  edit((s) => {
+    s.slides[k].details = [...(s.slides[k].details || []), { label: "", text: "" }];
+  });
+  renderNotes();
+  focusField(noteLabelOf(edSlide().details.length - 1), 0);
+}
+
+function noteBodyEmpty(block) {
+  const kind = noteKind(block);
+  return kind === "text" ? block.text === "" : block[kind].every((entry) => entry === "");
+}
+
+/** The last editable of note b (an entry or its text), else its label. */
+function lastEditableOf(b) {
+  const article = document.querySelector(`#edNotesBody article[data-block="${b}"]`);
+  const nodes = article ? [...article.querySelectorAll("[data-field]")] : [];
+  return nodes[nodes.length - 1] || null;
+}
+
+function deleteNote(b, { toast = true } = {}) {
+  const k = selected;
+  const block = edSlide().details[b];
+  const content = core.blockHasContent(block);
+  edit((s) => {
+    s.slides[k].details.splice(b, 1);
+    if (s.slides[k].details.length === 0) delete s.slides[k].details;
+  });
+  renderNotes();
+  const target = b > 0 ? lastEditableOf(b - 1) : null;
+  if (target) focusField(target, "end");
+  else $("edAddNote").focus();
+  if (content && toast) showToast("Nota excluída.");
+}
+
+function moveNote(b, delta, caret = "end") {
+  const k = selected;
+  const to = b + delta;
+  const details = edSlide().details || [];
+  if (to < 0 || to >= details.length) return;
+  edit((s) => {
+    s.slides[k].details = core.moveItem(s.slides[k].details, b, to);
+  });
+  renderNotes();
+  focusField(noteLabelOf(to), caret);
+}
+
+function changeNoteKind(b, kind) {
+  const k = selected;
+  if (noteKind(edSlide().details[b]) === kind) return;
+  edit((s) => {
+    s.slides[k].details[b] = core.changeBlockKind(s.slides[k].details[b], kind);
+  });
+  renderNotes();
+  const button = document.querySelector(`#edNotesBody article[data-block="${b}"] .ed-note-menu`);
+  if (button) button.focus();
+}
+
+function openNoteMenu(button) {
+  const article = button.closest("article");
+  const b = Number(article.dataset.block);
+  const kind = article.dataset.kind;
+  const total = (edSlide().details || []).length;
+  const kinds = [["kind-items", "items"], ["kind-text", "text"], ["kind-paragraphs", "paragraphs"]];
+  openMenu({
+    anchor: button,
+    items: [
+      ...kinds.map(([action, value]) => ({ action, text: NOTE_KINDS[value], radio: true, checked: value === kind })),
+      { action: "up", text: "Mover para cima", disabled: b === 0 },
+      { action: "down", text: "Mover para baixo", disabled: b === total - 1 },
+      { action: "delete", text: "Excluir nota" },
+    ],
+    onPick(action) {
+      if (action.startsWith("kind-")) changeNoteKind(b, action.slice(5));
+      else if (action === "up") moveNote(b, -1);
+      else if (action === "down") moveNote(b, 1);
+      else if (action === "delete") deleteNote(b);
+    },
+  });
+}
+
+/* 14.11 Field events: input, keys, paste, drop, focus */
+
+/** What Enter does in a single-line field: where focus goes next, and where the caret lands there. */
+function enterTarget(node) {
+  switch (node.dataset.field) {
+    case "label": return [$("edSlideTitle") || $("edReadingRef"), "end"];
+    case "slideTitle": return [document.querySelector("#edPoints > li"), 0];
+    case "passage": return [$("edCoverTitle"), "end"];
+    case "reference":
+    case "version": return [$("edVerses"), 0];
+    case "panelTitle": return [document.querySelector("#edNotesBody .ed-note-label") || $("edAddNote"), 0];
+    case "noteLabel": return [noteBodyFirst(node.closest("article")), 0];
+    default: return [null, 0];
+  }
+}
+
+const noteBodyFirst = (article) => article.querySelector(".ed-note-entry, .ed-note-text");
+
+let ownBreak = false;
+
+/** A new line inside a multi-line field: the browser's own line break in plain-text mode (it keeps the caret on the new line), else a typed "\n". */
+function insertBreak(node) {
+  if (EDIT_MODE === "plaintext-only") {
+    ownBreak = true;
+    try {
+      if (document.execCommand("insertLineBreak")) return;
+    } finally {
+      ownBreak = false;
+    }
+  }
+  insertPlain(node, "\n");
+}
+
+function enterPressed(node) {
+  const def = defOf(node);
+  if (def.list) return splitAtCaret(node);
+  if (def.multi) return insertBreak(node);
+  const [target, offset] = enterTarget(node);
+  if (target && target.hasAttribute("data-field")) focusField(target, offset);
+  else if (target) target.focus();
+}
+
+function commitField(node, def, c, value) {
+  const ghost = node.dataset.ghost === "true";
+  const where = ghost ? { ...c, j: 0, e: 0 } : c;
+  edit((s) => def.set(s, c, value), { key: def.key(where), verses: def.verses === true, thumbs: def.reading ? "reading" : "current" });
+  if (ghost) {
+    node.removeAttribute("data-ghost");
+    node.classList.remove("ed-ghost");
+    node.dataset[node.dataset.field === "point" ? "point" : "entry"] = "0";
+    node.setAttribute("aria-label", def.label(where));
+  }
+}
+
+function onFieldInput(node, e) {
+  const def = defOf(node);
+  let text = node.textContent;
+  let fixed = def.multi ? text : text.replace(/\s*\n\s*/g, " ");
+  if (!e.isComposing && def.max && fixed.length > def.max) fixed = fixed.slice(0, def.max);
+  if (fixed !== text) {
+    node.textContent = fixed;
+    placeCaret(node, "end");
+    text = fixed;
+  } else if (text === "" && node.firstChild) {
+    node.replaceChildren();
+  }
+  commitField(node, def, ctxOf(node), text);
+}
+
+function onFieldBeforeInput(node, e) {
+  const type = e.inputType || "";
+  const def = defOf(node);
+  if (type.startsWith("format")) return e.preventDefault();
+  if (type === "historyUndo" || type === "historyRedo") {
+    e.preventDefault();
+    return applyHistory(type === "historyUndo" ? -1 : 1);
+  }
+  if (type === "insertParagraph" || type === "insertLineBreak") {
+    const sel = selectionOffsets(node) || { start: 0, end: 0 };
+    const full = def.max && node.textContent.length - (sel.end - sel.start) >= def.max;
+    if (!ownBreak || full) e.preventDefault();
+    return ownBreak || full ? undefined : enterPressed(node);
+  }
+  if (type === "deleteContentBackward" && def.list && backspaceInEntry(node)) return e.preventDefault();
+  if (type === "deleteContentBackward" && node.dataset.field === "noteLabel" && backspaceInLabel(node)) return e.preventDefault();
+  if (def.max && type.startsWith("insert") && !e.isComposing) {
+    const data = typeof e.data === "string" ? e.data : e.dataTransfer ? plainTextOf(e.dataTransfer) : "";
+    const sel = selectionOffsets(node) || { start: 0, end: 0 };
+    if (data.length > def.max - (node.textContent.length - (sel.end - sel.start))) e.preventDefault();
+  }
+}
+
+/** Backspace in an empty note label of an empty note deletes the note. */
+function backspaceInLabel(node) {
+  const sel = selectionOffsets(node);
+  const b = ctxOf(node).b;
+  const block = (edSlide().details || [])[b];
+  if (!block || !sel || sel.start !== 0 || sel.end !== 0 || node.textContent !== "" || !noteBodyEmpty(block)) return false;
+  deleteNote(b, { toast: false });
+  return true;
+}
+
+function onFieldKeydown(node, e) {
+  if (e.isComposing || e.keyCode === 229) return;
+  const def = defOf(node);
+  const mod = e.ctrlKey || e.metaKey;
+  if (mod && !e.altKey && ["b", "i", "u", "B", "I", "U"].includes(e.key)) return e.preventDefault();
+  if (e.key === "Escape") {
+    e.preventDefault();
+    node.blur();
+    return focusSelectedThumb();
+  }
+  if (e.altKey && !mod && !e.shiftKey && (e.key === "ArrowUp" || e.key === "ArrowDown")) {
+    e.preventDefault();
+    const delta = e.key === "ArrowUp" ? -1 : 1;
+    if (def.list) moveEntry(node, delta);
+    else if (node.dataset.field === "noteLabel") {
+      const sel = selectionOffsets(node);
+      moveNote(ctxOf(node).b, delta, sel ? sel.start : "end");
+    }
     return;
   }
-  edit((sermon) => {
-    sermon.slides[k] = core.changeSlideType(sermon.slides[k], select.value);
-  });
-  renderSlides(() => $(`ed-s${k}-type`).focus());
+  if (e.key === "Enter" && !mod && !e.altKey) {
+    e.preventDefault();
+    return enterPressed(node);
+  }
+  if (e.key === "Backspace" && !mod && !e.altKey) {
+    if (def.list && backspaceInEntry(node)) return e.preventDefault();
+    if (node.dataset.field === "noteLabel" && backspaceInLabel(node)) return e.preventDefault();
+  }
 }
 
-/* 14.1 Reminders (points) */
-
-function pointRow(text, k, j, count) {
-  const n = j + 1;
-  const input = el("input", { id: `ed-s${k}-p${n}`, "aria-label": `Lembrete ${n}`, maxlength: LIMITS.len.point, value: text, autocomplete: "off" });
-  on(input, "input", () => {
-    editSlide(k, (slide) => {
-      slide.points[j] = input.value;
-    });
-  });
-  const move = (delta) => movePoint(k, j, j + delta);
-  return el(
-    "li", null, input,
-    iconButton("↑", `Mover lembrete ${n} para cima`, "ed-point-up", j === 0, () => move(-1)),
-    iconButton("↓", `Mover lembrete ${n} para baixo`, "ed-point-down", j === count - 1, () => move(1)),
-    iconButton("✕", `Remover lembrete ${n}`, "ed-point-remove", false, () => removePoint(k, j))
-  );
+function onFieldPaste(node, e) {
+  e.preventDefault();
+  const text = plainTextOf(e.clipboardData);
+  if (text === "") return;
+  const def = defOf(node);
+  if (def.list && /\n/.test(text.replace(/\n+$/, ""))) pasteIntoList(node, text);
+  else insertPlain(node, text);
 }
 
-function pointsFieldset(slide, k) {
-  const list = el("ul", { class: "ed-points" }, slide.points.map((point, j) => pointRow(point, k, j, slide.points.length)));
-  const add = el("button", { type: "button", class: "ed-add-point", disabled: slide.points.length >= LIMITS.maxPoints }, "Adicionar lembrete");
-  on(add, "click", () => {
-    editSlide(k, (slide) => {
-      slide.points.push("");
-    });
-    renderSlides(() => cardAt(k).querySelector(".ed-points li:last-child input").focus());
-  });
-  return el("fieldset", null, el("legend", null, "Lembretes (até 3)"), list, add);
+/** A multi-line paste into a list entry becomes several entries (blank lines dropped). */
+function pasteIntoList(node, text) {
+  const name = node.dataset.field;
+  const c = ctxOf(node);
+  const lines = text.split("\n").filter((line) => line.trim() !== "");
+  if (lines.length === 0) return;
+  const ghost = node.dataset.ghost === "true";
+  const value = node.textContent;
+  const sel = selectionOffsets(node) || { start: value.length, end: value.length };
+  const entries = lines.map((line, n) => (n === 0 ? value.slice(0, sel.start) + line : line));
+  const caretAt = entries[entries.length - 1].length;
+  entries[entries.length - 1] += value.slice(sel.end);
+  const j = ghost ? 0 : indexOfEntry(name, c);
+  const count = listOf(working.sermon, name, c).length;
+  const room = Math.max(1, listMax(name) - count + (ghost ? 0 : 1));
+  const cap = FIELDS[name].max;
+  const inserted = entries.slice(0, room).map((entry) => entry.slice(0, cap));
+  edit((s) => listOf(s, name, c).splice(j, ghost ? 0 : 1, ...inserted));
+  renderList(name, c);
+  focusEntry(name, c, j + inserted.length - 1, Math.min(caretAt, inserted[inserted.length - 1].length));
 }
 
-function movePoint(k, from, to) {
-  editSlide(k, (slide) => {
-    slide.points = core.moveItem(slide.points, from, to);
-  });
-  renderSlides(() => focusMover(cardAt(k).querySelectorAll(".ed-points li")[to], ".ed-point-up", ".ed-point-down", to - from));
+function onFieldDrop(node, e) {
+  e.preventDefault();
+  const text = plainTextOf(e.dataTransfer);
+  if (text === "") return;
+  let range = null;
+  if (document.caretPositionFromPoint) {
+    const pos = document.caretPositionFromPoint(e.clientX, e.clientY);
+    if (pos && node.contains(pos.offsetNode)) {
+      range = document.createRange();
+      range.setStart(pos.offsetNode, pos.offset);
+    }
+  } else if (document.caretRangeFromPoint) {
+    range = document.caretRangeFromPoint(e.clientX, e.clientY);
+    if (range && !node.contains(range.startContainer)) range = null;
+  }
+  node.focus();
+  if (range) {
+    range.collapse(true);
+    getSelection().removeAllRanges();
+    getSelection().addRange(range);
+  }
+  insertPlain(node, text);
 }
 
-function removePoint(k, j) {
-  editSlide(k, (slide) => {
-    slide.points.splice(j, 1);
-  });
-  renderSlides(() => {
-    const rows = cardAt(k).querySelectorAll(".ed-points li input");
-    (rows[Math.min(j, rows.length - 1)] || cardAt(k).querySelector(".ed-add-point")).focus();
-  });
-}
-
-/* 14.2 Detail blocks */
-
-function blockItem(block, k, j, count) {
-  const n = j + 1;
-  const id = (name) => `ed-s${k}-b${n}-${name}`;
-  const editable = core.blockToEditor(block);
-  const label = el("input", { id: id("label"), maxlength: LIMITS.len.blockLabel, value: editable.label, autocomplete: "off" });
-  const kind = el("select", { id: id("kind") }, BLOCK_KINDS.map(([value, text]) => el("option", { value, selected: value === editable.kind }, text)));
-  const content = el("textarea", { id: id("value"), rows: 4 }, editable.value);
-  const sync = () =>
-    editSlide(k, (slide) => {
-      slide.details[j] = core.editorToBlock({ label: label.value, kind: kind.value, value: content.value });
-    });
-  on(label, "input", sync);
-  on(content, "input", sync);
-  on(kind, "change", sync);
-  const move = (delta) => moveBlock(k, j, j + delta);
-  return el(
-    "li", { class: "ed-block" },
-    el("div", { class: "field" }, el("label", { for: id("label") }, "Título do bloco"), label),
-    el("div", { class: "field" }, el("label", { for: id("kind") }, "Formato"), kind),
-    el("div", { class: "field" }, el("label", { for: id("value") }, "Conteúdo"), content),
-    el(
-      "div", { class: "ed-actions" },
-      iconButton("↑", `Mover bloco ${n} para cima`, "ed-block-up", j === 0, () => move(-1)),
-      iconButton("↓", `Mover bloco ${n} para baixo`, "ed-block-down", j === count - 1, () => move(1)),
-      iconButton("✕", `Remover bloco ${n}`, "ed-block-remove", false, () => removeBlock(k, j))
-    )
-  );
-}
-
-function detailsFieldset(slide, k) {
-  const blocks = slide.details || [];
-  const list = el("ol", { class: "ed-blocks" }, blocks.map((block, j) => blockItem(block, k, j, blocks.length)));
-  const add = el("button", { type: "button", class: "ed-add-block", disabled: blocks.length >= LIMITS.maxBlocks }, "Adicionar bloco");
-  on(add, "click", () => {
-    editSlide(k, (slide) => {
-      slide.details = [...(slide.details || []), { label: "", text: "" }];
-    });
-    renderSlides(() => $(`ed-s${k}-b${blocks.length + 1}-label`).focus());
-  });
-  return el("fieldset", null, el("legend", null, "Detalhes (painel lateral)"), list, add);
-}
-
-function moveBlock(k, from, to) {
-  editSlide(k, (slide) => {
-    slide.details = core.moveItem(slide.details, from, to);
-  });
-  renderSlides(() => focusMover(cardAt(k).querySelectorAll(".ed-blocks > li")[to], ".ed-block-up", ".ed-block-down", to - from));
-}
-
-function removeBlock(k, j) {
-  const block = slides()[k].details[j];
-  const label = block.label.trim();
-  if (core.blockHasContent(block) && !window.confirm(MSG.removeBlock(label))) return;
-  editSlide(k, (slide) => {
-    slide.details.splice(j, 1);
-    if (slide.details.length === 0) delete slide.details;
-  });
-  renderSlides(() => {
-    const labels = cardAt(k).querySelectorAll(".ed-blocks > li .field:first-child input");
-    (labels[Math.min(j, labels.length - 1)] || cardAt(k).querySelector(".ed-add-block")).focus();
+/** Focus shows the raw text (markers visible); blur shows the slide's rendering again and drops an empty entry. */
+function onFieldFocusIn(node) {
+  if (quiet || !node.firstElementChild) return;
+  const def = defOf(node);
+  quietly(() => {
+    node.textContent = def.get(ctxOf(node));
   });
 }
 
-/* 14.3 Slides */
-
-function slideCard(slide, k) {
-  const move = (delta) => relocateSlide(k, k + delta, delta);
-  return el(
-    "li", { class: "ed-slide", "data-index": k },
-    el("div", { class: "ed-handle", "aria-hidden": "true" }, "⠿"),
-    el("h3", { class: "ed-slide-heading", tabindex: "-1" }, `Slide ${k}`),
-    typeField(slide, k),
-    textField("Rótulo", `ed-s${k}-label`, slide.label, LIMITS.len.label, (value) => {
-      editSlide(k, (changed) => {
-        changed.label = value;
-      });
-    }),
-    textField("Título", `ed-s${k}-title`, slide.title, LIMITS.len.slideTitle, (value) => {
-      editSlide(k, (changed) => {
-        changed.title = value;
-      });
-    }),
-    minutesField(slide, k),
-    slide.type === "item" && pointsFieldset(slide, k),
-    detailsFieldset(slide, k),
-    el(
-      "div", { class: "ed-actions" },
-      iconButton("↑", `Mover slide ${k} para cima`, "ed-up", k === 1, () => move(-1)),
-      iconButton("↓", `Mover slide ${k} para baixo`, "ed-down", k === slides().length - 1, () => move(1)),
-      iconButton("✕", `Remover slide ${k}`, "ed-remove", false, () => removeSlide(k))
-    )
-  );
+function onFieldFocusOut(node) {
+  if (quiet || !node.isConnected) return;
+  const def = defOf(node);
+  const c = ctxOf(node);
+  if (def.inline || def.verses) paintField(node, def.get(c));
+  if (def.list && node.dataset.ghost !== "true" && node.textContent === "") dropEmptyEntry(node);
 }
 
-function coverCard() {
-  return el(
-    "li", { class: "ed-slide ed-cover", "data-index": 0 },
-    el("h3", null, "Capa"),
-    el("p", null, "Mostra o título, a passagem e o tempo estimado.")
-  );
+/** A click on a rendered field with markup: show the raw text and keep the caret where the click was. */
+function onFieldMouseDown(node, e) {
+  if (e.button !== 0 || document.activeElement === node || !node.firstElementChild) return;
+  const shown = renderedOffsetAt(node, e.clientX, e.clientY);
+  e.preventDefault();
+  node.focus();
+  const raw = defOf(node).get(ctxOf(node));
+  if (node.firstElementChild) quietly(() => { node.textContent = raw; });
+  placeCaret(node, shown === null ? "end" : rawOffset(raw, shown));
 }
 
-/** Rebuilds the slide list (structural changes only: text inputs never re-render it). */
-function renderSlides(afterRender) {
-  const list = editorList();
-  list.replaceChildren();
-  appendNodes(list, [coverCard(), slides().slice(1).map((slide, i) => slideCard(slide, i + 1))]);
-  $("btnAddSlide").disabled = slides().length >= LIMITS.maxSlides;
-  if (afterRender) afterRender();
-}
-
-/** Moves slide `from` to position `to`. `direction` (-1 up, 1 down, 0 drag) decides which button keeps focus. */
-function relocateSlide(from, to, direction) {
-  edit((sermon) => {
-    sermon.slides = core.moveSlide(sermon.slides, from, to);
+function bindFields() {
+  const view = $("view-editor");
+  const fieldOf = (e) => (e.target instanceof Element ? e.target.closest("[data-field]") : null);
+  on(view, "input", (e) => {
+    const node = fieldOf(e);
+    if (node) onFieldInput(node, e);
   });
-  renderSlides(() => {
-    if (direction !== 0) focusMover(cardAt(to), ".ed-up", ".ed-down", direction);
+  on(view, "beforeinput", (e) => {
+    const node = fieldOf(e);
+    if (node) onFieldBeforeInput(node, e);
   });
+  on(view, "compositionend", (e) => {
+    const node = fieldOf(e);
+    if (node) onFieldInput(node, { isComposing: false });
+  });
+  on(view, "paste", (e) => {
+    const node = fieldOf(e);
+    if (node) onFieldPaste(node, e);
+  });
+  on(view, "dragover", (e) => {
+    if (fieldOf(e)) e.preventDefault();
+  });
+  on(view, "drop", (e) => {
+    const node = fieldOf(e);
+    if (node) onFieldDrop(node, e);
+  });
+  on(view, "focusin", (e) => {
+    const node = fieldOf(e);
+    if (node) onFieldFocusIn(node);
+  });
+  on(view, "focusout", (e) => {
+    const node = fieldOf(e);
+    if (node) onFieldFocusOut(node);
+  });
+  on(view, "mousedown", (e) => {
+    const node = fieldOf(e);
+    if (node) onFieldMouseDown(node, e);
+  });
+  on($("edTitle"), "input", (e) => edit((sermon) => { sermon.title = e.target.value; }, { key: "title" }));
+  on($("edTitle"), "keydown", (e) => {
+    if (e.key === "Enter") {
+      e.preventDefault();
+      focusSelectedThumb();
+    }
+  });
+}
+
+/* 14.12 Slide actions: add, duplicate, delete, move, layout */
+
+function addSlideAfter(k) {
+  if (slides().length >= LIMITS.maxSlides) return;
+  const position = Math.max(0, Math.min(k, slides().length - 1)) + 1;
+  edit((s) => {
+    s.slides = core.insertSlideAfter(s.slides, k, core.createEmptySlide("item"));
+  }, { select: position, thumbs: "none" });
+  thumbList().insertBefore(buildThumb(slides()[position], position), thumbList().children[position] || null);
+  selectSlide(position);
+  refreshThumb(0);
+  thumbEl(position).scrollIntoView({ block: "nearest", inline: "nearest" });
+  focusField($("edSlideTitle"), 0);
+  announce(MSG.added(position));
+}
+
+function duplicateAt(k) {
+  if (k < 1 || k >= slides().length || slides().length >= LIMITS.maxSlides) return;
+  edit((s) => {
+    s.slides = core.duplicateSlide(s.slides, k);
+  }, { select: k + 1, thumbs: "none" });
+  thumbList().insertBefore(buildThumb(slides()[k + 1], k + 1), thumbList().children[k + 1] || null);
+  selectSlide(k + 1, { focus: true });
+  refreshThumb(0);
+  announce(MSG.duplicated(k + 1));
+}
+
+function deleteAt(k) {
+  if (k < 1 || k >= slides().length) return;
+  const next = Math.min(k, slides().length - 2);
+  edit((s) => {
+    s.slides = core.deleteSlide(s.slides, k);
+  }, { select: next, thumbs: "none" });
+  thumbEl(k).remove();
+  selectSlide(next, { focus: true });
+  refreshThumb(0);
+  showToast(MSG.slideDeleted);
+}
+
+/** Moves slide `from` to position `to`: the thumbnail nodes move in the DOM and glide there (FLIP). */
+function moveSlideTo(from, to, { keepFocus = true } = {}) {
+  const last = slides().length - 1;
+  if (from < 1 || to < 1 || to > last || from === to) return;
+  const list = thumbList();
+  const first = new Map([...list.children].map((li) => [li, li.getBoundingClientRect()]));
+  edit((s) => {
+    s.slides = core.moveSlide(s.slides, from, to);
+  }, { select: to, thumbs: "none" });
+  const li = list.children[from];
+  li.classList.remove("ed-dragging");
+  li.style.transform = "";
+  list.removeChild(li);
+  list.insertBefore(li, list.children[to] || null);
+  renumberThumbs();
+  flip(first);
+  renderSlideArea();
+  if (keepFocus) li.focus({ preventScroll: true });
+  li.scrollIntoView({ block: "nearest", inline: "nearest" });
   announce(MSG.moved(to));
 }
 
-function removeSlide(k) {
+/** First, Last, Invert, Play: each thumbnail slides from where it was to where it is. */
+function flip(first) {
+  if (reducedMotion()) return;
+  const moving = [];
+  for (const li of thumbList().children) {
+    const before = first.get(li);
+    const after = li.getBoundingClientRect();
+    const dx = before.left - after.left;
+    const dy = before.top - after.top;
+    if (Math.abs(dx) < 0.5 && Math.abs(dy) < 0.5) continue;
+    li.style.transition = "none";
+    li.style.transform = `translate(${dx}px, ${dy}px)`;
+    moving.push(li);
+  }
+  if (moving.length === 0) return;
+  thumbList().getBoundingClientRect();
+  for (const li of moving) {
+    li.style.transition = "transform .18s var(--ease)";
+    li.style.transform = "";
+    on(li, "transitionend", () => {
+      li.style.transition = "";
+    }, { once: true });
+  }
+}
+
+function changeLayout(k, type) {
   const slide = slides()[k];
-  if (core.slideHasContent(slide) && !window.confirm(MSG.removeSlide(k, slide.title.trim()))) return;
-  edit((sermon) => {
-    sermon.slides.splice(k, 1);
+  if (!slide || slide.type === type || slide.type === "cover") return;
+  const dropsPoints = type === "reading" && (slide.points || []).some((point) => point.trim() !== "");
+  edit((s) => {
+    s.slides[k] = core.changeSlideType(s.slides[k], type);
+  }, { thumbs: "none", select: k });
+  refreshThumb(k);
+  refreshSlideBar();
+  renderCanvas();
+  renderNotes();
+  announce(MSG.layoutChanged(LAYOUT_NAMES[type]));
+  if (dropsPoints) showToast(MSG.pointsRemoved);
+}
+
+function openLayoutMenu(button, k, returnTo = button) {
+  const type = slides()[k].type;
+  openMenu({
+    anchor: button, returnTo,
+    items: [
+      { action: "layout-item", text: LAYOUT_NAMES.item, radio: true, checked: type === "item" },
+      { action: "layout-reading", text: LAYOUT_NAMES.reading, radio: true, checked: type === "reading" },
+    ],
+    onPick: (action) => changeLayout(k, action.slice(7)),
   });
-  renderSlides(() => {
-    const next = cardAt(k);
-    (next ? next.querySelector(".ed-slide-heading") : $("btnAddSlide")).focus();
+}
+
+function openThumbMenu(anchor, li) {
+  const k = Number(li.dataset.index);
+  if (k === 0) return;
+  const last = slides().length - 1;
+  const type = slides()[k].type;
+  openMenu({
+    anchor, returnTo: li,
+    items: [
+      { action: "duplicate", text: "Duplicar", disabled: slides().length >= LIMITS.maxSlides },
+      { action: "up", text: "Mover para cima", disabled: k === 1 },
+      { action: "down", text: "Mover para baixo", disabled: k === last },
+      { action: "layout-item", text: LAYOUT_NAMES.item, radio: true, checked: type === "item" },
+      { action: "layout-reading", text: LAYOUT_NAMES.reading, radio: true, checked: type === "reading" },
+      { action: "delete", text: "Excluir slide" },
+    ],
+    onPick(action) {
+      if (action === "duplicate") duplicateAt(k);
+      else if (action === "up") moveSlideTo(k, k - 1);
+      else if (action === "down") moveSlideTo(k, k + 1);
+      else if (action === "delete") deleteAt(k);
+      else changeLayout(k, action.slice(7));
+    },
   });
 }
 
-function addSlide() {
-  edit((sermon) => {
-    sermon.slides.push(core.createEmptySlide("item"));
+/* 14.13 Undo and redo */
+
+function applyHistory(direction) {
+  hideToast();
+  closeMenu();
+  if (direction < 0 ? !core.canUndo(history) : !core.canRedo(history)) return;
+  const active = document.activeElement;
+  const inside = (id) => $(id).contains(active);
+  const keepFocus = active && active !== document.body && !inside("edCanvas") && !inside("edNotes") && !inside("edThumbs");
+  history = direction < 0 ? core.historyUndo(history) : core.historyRedo(history);
+  working.sermon = JSON.parse(JSON.stringify(history.present.sermon));
+  selected = history.present.selected;
+  working.dirty = true;
+  saveWorking();
+  core.syncReadingOverride(storage, working.sermon);
+  clampSelected();
+  applyLook();
+  renderEditor();
+  if (!keepFocus || !active.isConnected) focusSelectedThumb();
+  announce(direction < 0 ? MSG.undone : MSG.redone);
+}
+
+/* 14.14 Dragging thumbnails (pointer events: mouse, touch and pen) */
+
+const DRAG = { mouse: 4, hold: 300, slop: 8, edge: 40, step: 12 };
+let drag = null; // { phase: "pending" | "active", li, from, to, id, type, x0, y0, x, y, scroll0, timer, frame }
+let swallowClick = false;
+let lastPointer = "mouse";
+
+const railAxis = () => (wide() ? "y" : "x");
+
+function startPending(e) {
+  lastPointer = e.pointerType;
+  const li = e.target.closest("li.ed-thumb");
+  if (!li || drag || e.target.closest("button") || (e.pointerType === "mouse" && e.button !== 0)) return;
+  swallowClick = false;
+  const from = Number(li.dataset.index);
+  if (from === 0) return;
+  const rail = $("edRail");
+  drag = {
+    phase: "pending", li, from, to: from, id: e.pointerId, type: e.pointerType, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY,
+    scroll0: railAxis() === "y" ? rail.scrollTop : rail.scrollLeft, timer: null, frame: 0,
+  };
+  if (e.pointerType !== "mouse") drag.timer = setTimeout(activateDrag, DRAG.hold);
+}
+
+function activateDrag() {
+  if (!drag || drag.phase !== "pending") return;
+  closeMenu();
+  drag.phase = "active";
+  clearTimeout(drag.timer);
+  swallowClick = true;
+  try {
+    drag.li.setPointerCapture(drag.id);
+  } catch (e) {
+    // the pointer is already gone: the next pointer event ends the drag
+  }
+  drag.li.classList.add("ed-dragging");
+  $("edRail").dataset.dragging = "true";
+  $("edDropIndicator").hidden = false;
+  updateDrag();
+  drag.frame = requestAnimationFrame(autoScroll);
+}
+
+/** The position the dragged slide would take: 1 + the other slides whose middle is before the pointer. */
+function dropTarget() {
+  const axis = railAxis();
+  const point = axis === "y" ? drag.y : drag.x;
+  const others = [...thumbList().children].filter((li) => li !== drag.li && li.dataset.index !== "0");
+  const before = others.filter((li) => {
+    const r = li.getBoundingClientRect();
+    return (axis === "y" ? r.top + r.height / 2 : r.left + r.width / 2) < point;
   });
-  renderSlides(() => {
-    const title = $(`ed-s${slides().length - 1}-title`);
-    title.focus();
-    title.scrollIntoView({ block: "center" });
-  });
+  return { to: 1 + before.length, others };
 }
 
-/* 14.4 Drag and drop (pointer events: mouse, touch and pen) */
-
-const AUTOSCROLL_EDGE = 48;
-let drag = null; // { from, to, card, pointerId, y }
-
-/** The position the dragged slide would take: 1 + the other slides whose middle is above the pointer. */
-function dropPosition(y) {
-  const others = dragTargets();
-  return 1 + others.filter((card) => card.getBoundingClientRect().top + card.offsetHeight / 2 < y).length;
-}
-
-const dragTargets = () => [...editorList().querySelectorAll(":scope > li.ed-slide:not(.ed-cover)")].filter((card) => card !== drag.card);
-
-function clearDropPoint() {
-  editorList().querySelectorAll(".ed-drop-before, .ed-drop-after").forEach((card) => card.classList.remove("ed-drop-before", "ed-drop-after"));
-}
-
-function markDropPoint() {
-  const others = dragTargets();
-  clearDropPoint();
-  if (others.length === 0) return;
-  const following = others[drag.to - 1];
-  if (following) following.classList.add("ed-drop-before");
-  else others[others.length - 1].classList.add("ed-drop-after");
-}
-
-function dragTo(y) {
-  drag.y = y;
-  drag.to = dropPosition(y);
-  markDropPoint();
+function updateDrag() {
+  const axis = railAxis();
+  const rail = $("edRail");
+  const scrolled = (axis === "y" ? rail.scrollTop : rail.scrollLeft) - drag.scroll0;
+  const delta = (axis === "y" ? drag.y - drag.y0 : drag.x - drag.x0) + scrolled;
+  drag.li.style.transform = axis === "y" ? `translateY(${delta}px)` : `translateX(${delta}px)`;
+  const { to, others } = dropTarget();
+  drag.to = to;
+  const indicator = $("edDropIndicator");
+  indicator.dataset.position = String(to);
+  indicator.dataset.axis = axis;
+  const box = rail.getBoundingClientRect();
+  const following = others[to - 1];
+  const edge = following || others[others.length - 1];
+  if (!edge) return;
+  const r = edge.getBoundingClientRect();
+  if (axis === "y") indicator.style.top = `${(following ? r.top - 4 : r.bottom + 4) - box.top + rail.scrollTop - 1}px`;
+  else indicator.style.left = `${(following ? r.left - 4 : r.right + 4) - box.left + rail.scrollLeft - 1}px`;
 }
 
 function autoScroll() {
-  if (!drag) return;
-  const view = $("view-editor");
-  const box = view.getBoundingClientRect();
-  if (drag.y < box.top + AUTOSCROLL_EDGE) view.scrollTop -= 12;
-  else if (drag.y > box.bottom - AUTOSCROLL_EDGE) view.scrollTop += 12;
-  dragTo(drag.y);
-  requestAnimationFrame(autoScroll);
+  if (!drag || drag.phase !== "active") return;
+  const axis = railAxis();
+  const rail = $("edRail");
+  const box = rail.getBoundingClientRect();
+  const point = axis === "y" ? drag.y : drag.x;
+  const [start, end] = axis === "y" ? [box.top, box.bottom] : [box.left, box.right];
+  const depth = (distance) => Math.min(1, (DRAG.edge - distance) / (DRAG.edge / 2));
+  let step = 0;
+  if (point < start + DRAG.edge) step = -Math.ceil(DRAG.step * depth(Math.max(0, point - start)));
+  else if (point > end - DRAG.edge) step = Math.ceil(DRAG.step * depth(Math.max(0, end - point)));
+  if (step !== 0) {
+    if (axis === "y") rail.scrollTop += step;
+    else rail.scrollLeft += step;
+    updateDrag();
+  }
+  drag.frame = requestAnimationFrame(autoScroll);
 }
 
-function startDrag(e) {
-  const handle = e.target.closest(".ed-handle");
-  if (!handle || drag || e.button > 0) return;
-  const card = handle.closest("li.ed-slide");
-  const from = Number(card.dataset.index);
-  drag = { from, to: from, card, pointerId: e.pointerId, y: e.clientY };
-  handle.setPointerCapture(e.pointerId);
-  card.classList.add("ed-dragging");
-  e.preventDefault();
-  dragTo(e.clientY);
-  requestAnimationFrame(autoScroll);
-}
-
-function endDrag(drop) {
-  const finished = drag;
+function endDrag(commit) {
+  const d = drag;
+  if (!d) return;
   drag = null;
-  finished.card.classList.remove("ed-dragging");
-  clearDropPoint();
-  if (drop && finished.to !== finished.from) relocateSlide(finished.from, finished.to, 0);
+  clearTimeout(d.timer);
+  cancelAnimationFrame(d.frame);
+  if (d.phase !== "active") return;
+  try {
+    d.li.releasePointerCapture(d.id);
+  } catch (e) {
+    // already released
+  }
+  $("edRail").removeAttribute("data-dragging");
+  $("edDropIndicator").hidden = true;
+  if (commit && d.to !== d.from) {
+    moveSlideTo(d.from, d.to);
+    return;
+  }
+  d.li.classList.remove("ed-dragging");
+  if (reducedMotion()) {
+    d.li.style.transform = "";
+  } else {
+    d.li.style.transition = "transform .18s var(--ease)";
+    d.li.style.transform = "";
+    on(d.li, "transitionend", () => {
+      d.li.style.transition = "";
+    }, { once: true });
+  }
 }
 
 function bindDrag() {
-  const list = editorList();
-  on(list, "pointerdown", startDrag);
-  on(list, "pointermove", (e) => {
-    if (drag && e.pointerId === drag.pointerId) dragTo(e.clientY);
+  const list = thumbList();
+  on(list, "pointerdown", startPending);
+  on(document, "pointermove", (e) => {
+    if (!drag || e.pointerId !== drag.id) return;
+    drag.x = e.clientX;
+    drag.y = e.clientY;
+    if (drag.phase === "pending") {
+      const moved = Math.hypot(e.clientX - drag.x0, e.clientY - drag.y0);
+      if (drag.type === "mouse" ? moved >= DRAG.mouse : moved >= DRAG.slop) {
+        if (drag.type === "mouse") activateDrag();
+        else endDrag(false);
+      }
+    } else if (drag.phase === "active") {
+      updateDrag();
+    }
   });
-  on(list, "pointerup", (e) => {
-    if (drag && e.pointerId === drag.pointerId) endDrag(true);
+  on(document, "pointerup", (e) => {
+    if (drag && e.pointerId === drag.id) endDrag(true);
   });
-  on(list, "pointercancel", (e) => {
-    if (drag && e.pointerId === drag.pointerId) endDrag(false);
+  on(document, "pointercancel", (e) => {
+    if (drag && e.pointerId === drag.id) endDrag(false);
   });
+  on(document, "lostpointercapture", (e) => {
+    if (drag && drag.phase === "active" && e.pointerId === drag.id) endDrag(false);
+  });
+  on($("edRail"), "touchmove", (e) => {
+    if (drag && drag.phase === "active") e.preventDefault();
+  }, { passive: false });
 }
 
-/* 14.5 The editor view as a whole */
+/* 14.15 Clicks and keys on the rail, the slide bar and the whole view */
 
-function refreshEditor() {
-  const { sermon } = working;
-  $("edTitle").value = sermon.title;
-  $("edPassage").value = sermon.passage;
-  $("edReadingRef").value = sermon.reading.reference;
-  $("edReadingVersion").value = sermon.reading.version;
-  $("edVerses").value = core.formatVerseLines(sermon.reading.verses);
-  $("editorExampleNotice").hidden = !core.isExampleSermon(sermon);
-  const status = $("editorStatus");
-  if (!status.textContent.includes(MSG.workingSaveFailed)) status.textContent = "";
-  renderSlides();
+function onRailClick(e) {
+  const insert = e.target.closest(".ed-insert");
+  if (insert) return addSlideAfter(Number(insert.dataset.after));
+  if (swallowClick) {
+    swallowClick = false;
+    return;
+  }
+  const menu = e.target.closest(".ed-thumb-menu");
+  const li = e.target.closest("li.ed-thumb");
+  if (!li) return;
+  if (menu) {
+    if (menuState && menuState.anchor === menu) return closeMenu({ focus: true });
+    return openThumbMenu(menu, li);
+  }
+  const k = Number(li.dataset.index);
+  if (k !== selected) selectSlide(k);
+  li.focus({ preventScroll: true });
+}
+
+function onThumbKey(e, li) {
+  const k = Number(li.dataset.index);
+  const last = slides().length - 1;
+  const alt = e.altKey && !e.ctrlKey && !e.metaKey;
+  const go = (to) => {
+    e.preventDefault();
+    selectSlide(Math.max(0, Math.min(to, last)), { focus: true });
+  };
+  if (alt && ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(e.key)) {
+    e.preventDefault();
+    return moveSlideTo(k, k + (e.key === "ArrowUp" || e.key === "ArrowLeft" ? -1 : 1));
+  }
+  if (e.altKey || e.ctrlKey || e.metaKey) return;
+  if (e.key === "ArrowUp" || e.key === "ArrowLeft") go(k - 1);
+  else if (e.key === "ArrowDown" || e.key === "ArrowRight") go(k + 1);
+  else if (e.key === "Home") go(0);
+  else if (e.key === "End") go(last);
+  else if (e.key === "Enter" || e.key === "F2") {
+    e.preventDefault();
+    if (k !== selected) selectSlide(k);
+    const first = $("edCoverTitle") || $("edSlideTitle") || $("edReadingRef");
+    focusField(first, "end");
+  } else if (e.key === "Delete" || e.key === "Backspace") {
+    e.preventDefault();
+    deleteAt(k);
+  } else if ((e.key === "F10" && e.shiftKey) || e.key === "ContextMenu") {
+    e.preventDefault();
+    openThumbMenu(li, li);
+  }
+}
+
+function onViewKey(e) {
+  const target = e.target instanceof Element ? e.target : document.body;
+  const mod = e.ctrlKey || e.metaKey;
+  const key = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+  if (e.key === "Escape") {
+    if (menuOpen()) {
+      e.preventDefault();
+      return closeMenu({ focus: true });
+    }
+    if (designOpen()) {
+      e.preventDefault();
+      return setDesign(false, { focus: true });
+    }
+    if (drag && drag.phase === "active") {
+      e.preventDefault();
+      return endDrag(false);
+    }
+  }
+  if (mod && !e.altKey && key === "z") {
+    e.preventDefault();
+    return applyHistory(e.shiftKey ? 1 : -1);
+  }
+  if (e.ctrlKey && !e.altKey && !e.metaKey && key === "y") {
+    e.preventDefault();
+    return applyHistory(1);
+  }
+  if (mod && !e.altKey && !e.shiftKey && key === "d") {
+    e.preventDefault();
+    return duplicateAt(selected);
+  }
+  if (menuOpen() && target.closest("#edMenu")) return menuKey(e);
+  const field = target.closest("[data-field]");
+  if (field) return onFieldKeydown(field, e);
+  const li = target.closest("li.ed-thumb");
+  if (li && target === li) onThumbKey(e, li);
 }
 
 function bindEditor() {
-  for (const [id, apply] of Object.entries(SERMON_FIELDS)) {
-    on($(id), "input", (e) => edit((sermon) => apply(sermon, e.target.value)));
-  }
-  on($("edVerses"), "input", (e) => {
-    const verses = core.parseVerseLines(e.target.value);
-    edit((sermon) => {
-      sermon.reading.verses = verses;
-    }, { verses: true });
+  const view = $("view-editor");
+  bindFields();
+  bindDrag();
+  bindTime();
+  bindToast();
+  bindMenu();
+  bindDesign();
+  on(view, "keydown", onViewKey);
+  on($("edThumbs"), "click", onRailClick);
+  on($("edThumbs"), "contextmenu", (e) => {
+    const li = e.target.closest("li.ed-thumb");
+    if (!li) return;
+    e.preventDefault();
+    if (lastPointer !== "touch" && lastPointer !== "pen") openThumbMenu(li, li);
   });
-  on($("btnAddSlide"), "click", addSlide);
+  on($("btnAddSlide"), "click", () => addSlideAfter(selected));
+  const apple = /Mac|iPhone|iPad|iPod/.test(navigator.platform || navigator.userAgent || "");
+  $("btnUndo").title = apple ? "Desfazer (⌘Z)" : "Desfazer (Ctrl+Z)";
+  $("btnRedo").title = apple ? "Refazer (⇧⌘Z)" : "Refazer (Ctrl+Shift+Z)";
+  on($("btnUndo"), "click", () => applyHistory(-1));
+  on($("btnRedo"), "click", () => applyHistory(1));
   on($("btnEditorPresent"), "click", () => {
     location.hash = "#/";
   });
   on($("btnEditorSave"), "click", () => saveToLibrary($("editorStatus")));
   on($("btnEditorExport"), "click", () => exportWorking($("editorStatus")));
-  bindDrag();
+  on($("edDuplicate"), "click", () => duplicateAt(selected));
+  on($("edDelete"), "click", () => deleteAt(selected));
+  on($("edLayout"), "click", (e) => (menuState && menuState.anchor === e.currentTarget ? closeMenu({ focus: true }) : openLayoutMenu(e.currentTarget, selected)));
+  on($("edNotesToggle"), "click", () => {
+    notesOpen = !notesOpen;
+    refreshNotesToggle();
+  });
+  on($("edNotesBody"), "click", (e) => {
+    if (e.target.closest("#edAddNote")) return addNote();
+    const menu = e.target.closest(".ed-note-menu");
+    if (menu) return menuState && menuState.anchor === menu ? closeMenu({ focus: true }) : openNoteMenu(menu);
+  });
+  on($("edCanvas"), "click", (e) => {
+    if (e.target.closest("#edAddPoint")) addPoint();
+  });
+  on(matchMedia("(min-width: 760px)"), "change", () => {
+    thumbList().setAttribute("aria-orientation", wide() ? "vertical" : "horizontal");
+    fitCanvas();
+  });
+  if (typeof ResizeObserver === "function") new ResizeObserver(fitCanvas).observe($("edCanvas"));
+  on(window, "resize", () => body.dataset.view === "editor" && fitCanvas());
+}
+
+/** Fills the editor from the working copy (entering the view, undo and redo). */
+function renderEditor() {
+  clampSelected();
+  const sermon = working.sermon;
+  $("editorExampleNotice").hidden = !core.isExampleSermon(sermon);
+  quietly(() => {
+    $("edTitle").value = sermon.title;
+    renderThumbs();
+    renderSlideArea();
+  });
+  refreshTotal();
+  refreshHistoryButtons();
+  refreshDesign();
+}
+
+function refreshEditor() {
+  if (!core.sermonsEqual(history.present.sermon, working.sermon)) history = core.createHistory({ sermon: working.sermon, selected }, core.EDITOR_HISTORY.limit);
+  const status = $("editorStatus");
+  if (!status.textContent.includes(MSG.workingSaveFailed)) status.textContent = "";
+  renderEditor();
 }
 
 /* ---------- 15. Routes ---------- */
@@ -3659,7 +5283,6 @@ const ROUTES = {
   "#/editar": { view: "editor", title: "Editar sermão", enter: refreshEditor },
   "#/novo": { view: "new", title: "Novo sermão", enter: resetNewForm },
   "#/biblioteca": { view: "library", title: "Sermões salvos", enter: renderLibrary },
-  "#/aparencia": { view: "appearance", title: "Aparência", enter: refreshAppearanceView },
 };
 const PRESENTER_ROUTE = { view: "presenter", title: "", enter: render };
 
@@ -3667,6 +5290,9 @@ function route() {
   const target = ROUTES[location.hash] || PRESENTER_ROUTE;
   body.dataset.view = target.view;
   document.title = target.title ? `${target.title} · ${APP_TITLE}` : APP_TITLE;
+  hideToast();
+  closeMenu();
+  setDesign(false);
   document.querySelectorAll(".view").forEach((section) => (section.hidden = section.id !== `view-${target.view}`));
   target.enter();
   if (target === PRESENTER_ROUTE) return;
@@ -3712,8 +5338,6 @@ function bindViews() {
     if (entry) libraryActions[button.dataset.action](entry);
   });
   on($("newSermonForm"), "submit", createSermon);
-  buildAppearanceChoices();
-  bindAppearance();
   bindEditor();
 }
 
@@ -3725,6 +5349,7 @@ function main() {
   core.syncReadingOverride(storage, working.sermon);
   session = loadSessionOf(working.sermon);
   settings = core.readSettings(storage);
+  history = core.createHistory({ sermon: working.sermon, selected: 0 }, core.EDITOR_HISTORY.limit);
   restorePinnedPanel();
   for (const id of ["storageUnavailable", "editorStorageUnavailable"]) {
     $(id).textContent = MSG.storageUnavailable;
@@ -3732,6 +5357,7 @@ function main() {
   }
   bindPresenter();
   bindViews();
+  applyLook();
   on(window, "hashchange", route);
   route();
   setInterval(tick, 250);

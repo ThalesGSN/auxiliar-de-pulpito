@@ -2305,7 +2305,7 @@ globalThis.PulpitBoot = Object.freeze({ applyAppearance });
     padding: 0; display: flex; flex-direction: column; overflow: hidden; line-height: 1.4;
     --ed-tap: 36px; --ed-rail-w: 220px; --ed-thumb-w: 160px; --ed-thumb-scale: .125; --ed-pad: 24px;
   }
-  #view-editor [data-field] { cursor: text; border-radius: 4px; -webkit-user-select: text; user-select: text; }
+  #view-editor [data-field] { cursor: text; border-radius: 4px; caret-color: var(--accent); -webkit-user-select: text; user-select: text; }
   #view-editor [data-field]:hover:not(:focus) { outline: 1px dashed var(--muted); outline-offset: 4px; }
   #view-editor [data-field]:focus { outline: 2px solid var(--accent); outline-offset: 4px; }
   #view-editor [data-placeholder]:empty::before {
@@ -2337,7 +2337,7 @@ globalThis.PulpitBoot = Object.freeze({ applyAppearance });
   /* Design (popover) */
   .ed-design-wrap { position: relative; }
   .ed-design {
-    position: absolute; top: calc(100% + 8px); right: 0; z-index: 60; width: min(380px, 92vw); max-height: min(78vh, 680px); overflow-y: auto;
+    position: absolute; top: calc(100% + 8px); right: 0; z-index: 60; width: min(380px, 92vw); max-height: min(86vh, 780px); overflow-y: auto;
     background: var(--panel); border: 1px solid var(--faint); border-radius: 14px; padding: 6px 16px 14px;
     box-shadow: 0 14px 44px rgba(0, 0, 0, .35); animation: ed-pop .16s var(--ease);
   }
@@ -2345,11 +2345,13 @@ globalThis.PulpitBoot = Object.freeze({ applyAppearance });
   .ed-design-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
   .ed-design h2 { margin: 8px 0 4px; font-size: 18px; }
   #view-editor .ed-design-head button { min-height: var(--ed-tap); min-width: var(--ed-tap); padding: 0; border-color: transparent; color: var(--muted); }
-  .ed-design fieldset { margin: 10px 0; }
+  .ed-design fieldset { margin: 14px 0 0; padding: 0; border: 0; }
+  .ed-design legend { padding: 0; margin-bottom: 4px; font-size: 12px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+  .ed-design .choices { gap: 0 16px; }
   .ed-design .hint { margin: 8px 0 0; }
-  .ed-design-reset { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; margin: 10px 0; }
+  .ed-design-reset { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; margin: 16px 0 4px; }
   .ed-design-reset .hint { margin: 0; flex: 1 1 200px; }
-  #view-editor .ed-design input[type=color] { display: block; margin-top: 8px; }
+  #view-editor .ed-design input[type=color] { display: block; width: 52px; height: 34px; margin-top: 6px; border-radius: 8px; }
 
   /* avisos e corpo */
   .ed-notices { flex: none; padding: 0 max(16px, env(safe-area-inset-right)) 0 max(16px, env(safe-area-inset-left)); }
@@ -2405,7 +2407,10 @@ globalThis.PulpitBoot = Object.freeze({ applyAppearance });
     transition: color .15s, border-color .15s, background-color .15s;
   }
   #view-editor #btnAddSlide:hover:not(:disabled) { color: var(--fg); border-color: var(--fg); background: var(--panel); }
-  #edDropIndicator { position: absolute; z-index: 6; background: var(--accent); border-radius: 3px; pointer-events: none; }
+  #edDropIndicator {
+    position: absolute; z-index: 6; background: var(--accent); border-radius: 3px; pointer-events: none;
+    transition: top .12s var(--ease), left .12s var(--ease);
+  }
   #edDropIndicator[data-axis="y"] { height: 3px; left: 8px; right: 8px; }
   #edDropIndicator[data-axis="x"] { width: 3px; top: 8px; bottom: 8px; }
 
@@ -2517,14 +2522,10 @@ globalThis.PulpitBoot = Object.freeze({ applyAppearance });
   #view-editor .ed-toast-undo { min-height: 36px; padding: .2em 1em; border: 0; border-radius: 999px; background: transparent; color: var(--bg); font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
   #view-editor .ed-toast-undo:hover { background: rgba(127, 127, 127, .25); }
 
-  @media (min-width: 760px) {
-    #edCanvas .ed-frame { position: absolute; }
-  }
   @media (max-width: 759.98px) {
     #view-editor {
       display: block; overflow-y: auto; overflow-x: hidden; --ed-thumb-w: 112px; --ed-thumb-scale: .0875; --ed-pad: 16px;
     }
-    .ed-top, .ed-notices { position: static; }
     .ed-body { display: block; }
     .ed-rail {
       display: flex; align-items: stretch; gap: 8px; overflow-x: auto; overflow-y: hidden; touch-action: pan-x; border-right: 0; border-bottom: 1px solid var(--faint);
@@ -2538,7 +2539,6 @@ globalThis.PulpitBoot = Object.freeze({ applyAppearance });
     #view-editor .ed-insert { display: none; }
     .ed-empty { align-self: center; margin: 0 6px; }
     #view-editor #btnAddSlide { flex: none; width: 96px; margin: 5px 0 0; min-height: 70px; align-self: flex-start; }
-    #edDropIndicator[data-axis="x"] { top: 8px; bottom: 8px; }
     .ed-main { overflow: visible; padding-bottom: 24px; }
     .ed-narrow-hide {
       position: absolute !important; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
@@ -4335,10 +4335,13 @@ function renderNotes() {
   refreshNotesToggle();
 }
 
+/** Open by default on wide screens and closed on narrow ones, until the user chooses (kept for the page session, not stored). */
+const notesShown = () => (notesOpen === null ? wide() : notesOpen);
+
 function refreshNotesToggle() {
-  if (notesOpen === null) notesOpen = wide();
-  $("edNotesToggle").setAttribute("aria-expanded", String(notesOpen));
-  $("edNotesBody").hidden = !notesOpen;
+  const open = notesShown();
+  $("edNotesToggle").setAttribute("aria-expanded", String(open));
+  $("edNotesBody").hidden = !open;
   document.querySelector("#edNotes .ed-notes-count").textContent = `(${(edSlide().details || []).length})`;
 }
 
@@ -5006,8 +5009,12 @@ function activateDrag() {
   }
   drag.li.classList.add("ed-dragging");
   $("edRail").dataset.dragging = "true";
-  $("edDropIndicator").hidden = false;
+  const indicator = $("edDropIndicator");
+  indicator.style.transition = "none"; // it appears where it belongs, then glides between positions
+  indicator.hidden = false;
   updateDrag();
+  indicator.getBoundingClientRect();
+  indicator.style.transition = "";
   drag.frame = requestAnimationFrame(autoScroll);
 }
 
@@ -5244,7 +5251,7 @@ function bindEditor() {
   on($("edDelete"), "click", () => deleteAt(selected));
   on($("edLayout"), "click", (e) => (menuState && menuState.anchor === e.currentTarget ? closeMenu({ focus: true }) : openLayoutMenu(e.currentTarget, selected)));
   on($("edNotesToggle"), "click", () => {
-    notesOpen = !notesOpen;
+    notesOpen = !notesShown();
     refreshNotesToggle();
   });
   on($("edNotesBody"), "click", (e) => {
@@ -5257,6 +5264,7 @@ function bindEditor() {
   });
   on(matchMedia("(min-width: 760px)"), "change", () => {
     thumbList().setAttribute("aria-orientation", wide() ? "vertical" : "horizontal");
+    refreshNotesToggle();
     fitCanvas();
   });
   if (typeof ResizeObserver === "function") new ResizeObserver(fitCanvas).observe($("edCanvas"));

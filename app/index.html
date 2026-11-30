@@ -3355,8 +3355,8 @@ globalThis.PulpitBoot = Object.freeze({ applyAppearance });
   body.library-open .lib-panel { transform: none; visibility: visible; transition: transform .3s var(--ease), visibility 0s; }
   .lib-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 14px 12px 12px 20px; border-bottom: 1px solid var(--faint); }
   .lib-head h2 { margin: 0; font-size: 20px; line-height: 1.3; }
-  .lib-panel .lib-close { min-height: 44px; min-width: 44px; padding: 0; border: 0; border-radius: 10px; color: var(--muted); font-size: 18px; }
-  .lib-panel .lib-close:hover { color: var(--fg); background: var(--faint); }
+  .lib-panel button.lib-close { min-height: 44px; min-width: 44px; padding: 0; border: 0; border-radius: 10px; color: var(--muted); font-size: 18px; }
+  .lib-panel button.lib-close:hover:not(:disabled) { color: var(--fg); background: var(--faint); }
   .lib-body { flex: 1; overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; padding: 16px 20px max(32px, env(safe-area-inset-bottom)); }
   .lib-body h3 { font-size: 17px; margin: 26px 0 10px; }
   body:not([data-view="presenter"]) :is(.home-bar, .lib-panel, .lib-scrim) { display: none; }

@@ -51,8 +51,8 @@ async function openView(page, hash) {
   await page.locator('body[data-view]:not([data-view="presenter"])').waitFor();
 }
 
-async function shot(browser, name, { device = DESKTOP, colorScheme = "dark", settings, run }) {
-  const context = await browser.newContext({ ...device, colorScheme, locale: "pt-BR", timezoneId: "America/Sao_Paulo" });
+async function shot(browser, name, { device = DESKTOP, colorScheme = "dark", locale = "pt-BR", settings, run }) {
+  const context = await browser.newContext({ ...device, colorScheme, locale, timezoneId: "America/Sao_Paulo" });
   const page = await context.newPage();
   await page.clock.install({ time: T0 });
   if (settings) {
@@ -203,14 +203,32 @@ async function demo(browser) {
   console.log(`wrote docs/screenshots/demo.png (${frames.length} frames)`);
 }
 
+// Two saved sermons (the prompt's example and a copy of the built-in example) and the panel opened over the cover.
+async function openPanelWithSermons(page) {
+  await page.evaluate(() => {
+    const core = globalThis.PulpitCore;
+    const english = core.getLocale() === "en";
+    const first = structuredClone(english ? core.PROMPT_EXAMPLE_EN : core.PROMPT_EXAMPLE);
+    const second = JSON.parse(document.getElementById(english ? "example-sermon-en" : "example-sermon").textContent);
+    second.id = english ? "copy-of-the-example" : "copia-do-exemplo";
+    second.title = english ? "Copy of the example sermon" : "Cópia do sermão de exemplo";
+    const entries = [
+      { id: first.id, name: first.title, savedAt: "2026-02-22T18:40:00-03:00", sermon: first },
+      { id: second.id, name: second.title, savedAt: "2026-02-15T10:05:00-03:00", sermon: second },
+    ];
+    localStorage.setItem("pulpito-app:library", JSON.stringify({ version: 1, entries }));
+  });
+  await page.reload();
+  await page.click("#btnLibrary");
+  await page.waitForTimeout(400); // the slide-in (CSS runs on real time)
+}
+
 const invalidSermon = await readFile(path.join(root, "test", "fixtures", "invalid-schema.json"), "utf8");
 
 await mkdir(outDir, { recursive: true });
 const server = await startServer();
 const browser = await chromium.launch();
 try {
-  await shot(browser, "cover-dark", {});
-
   await shot(browser, "slide-pinned-dark", {
     run: async (page) => {
       await presentTo(page, 6, 95);
@@ -259,17 +277,6 @@ try {
 
   await shot(browser, "editor-mobile", { device: PHONE, run: editorOn(4) });
 
-  await shot(browser, "library", {
-    run: async (page) => {
-      await openView(page, "#/prompt");
-      const json = await page.evaluate(() => JSON.stringify(globalThis.PulpitCore.PROMPT_EXAMPLE, null, 2));
-      await page.fill("#jsonInput", json);
-      await page.click("#btnLoadJson");
-      await openView(page, "#/biblioteca");
-      await page.click("#btnLibSave");
-    },
-  });
-
   // Appearance now lives in each sermon: the editor's Design popover.
   await shot(browser, "appearance", {
     run: async (page) => {
@@ -278,6 +285,21 @@ try {
       await page.locator("#edDesign").waitFor();
     },
   });
+
+  // The cover with its action bar, and the Sermões salvos side panel, in both languages and themes, on desktop and phone.
+  for (const [lang, locale] of [["pt", "pt-BR"], ["en", "en-US"]]) {
+    for (const theme of ["dark", "light"]) {
+      for (const [kind, device] of [["desktop", DESKTOP], ["mobile", PHONE]]) {
+        const common = { device, colorScheme: theme, locale };
+        await shot(browser, `home-${lang}-${theme}-${kind}`, common);
+        await shot(browser, `panel-${lang}-${theme}-${kind}`, { ...common, run: openPanelWithSermons });
+      }
+    }
+  }
+
+  // Still used by the landing page, its social preview and the PWA manifest: the same two shots, Portuguese, dark, desktop.
+  await shot(browser, "cover-dark", {});
+  await shot(browser, "library", { run: openPanelWithSermons });
 
   await demo(browser);
 } finally {

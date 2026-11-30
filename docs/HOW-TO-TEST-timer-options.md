@@ -38,7 +38,7 @@ Start the app with `npm run serve`, then open http://127.0.0.1:4173/app/ → **E
 - [ ] **Cores** grid: four checkboxes (general/item × **Aviso (amarelo)** / **Atraso (vermelho)**), all checked. Hiding a timer greys out its mode select and its two colour checkboxes; they keep their values.
 - [ ] Uncheck the warn checkbox of every visible timer (or hide the ones that still have it): the % field and gradual checkbox grey out, and the "no visible timer uses the warn colour" note appears. The late checkboxes do not matter here.
 - [ ] Check **Transição gradual para a cor de aviso**: the % field greys out and its note appears.
-- [ ] The labels say "Aviso" / "warn" and "Atraso" / "late"; no "amarelo" wording is left in the field labels. On a phone the grid fits and each checkbox is a 44 px tap target.
+- [ ] The labels say "Aviso" / "warn" and "Atraso" / "late"; no "amarelo" wording is left in the field labels (the column headings name the colours on purpose). On a phone the grid fits and each checkbox is a 44 px tap target.
 - [ ] Type `80` in % and leave the field: it becomes `50`.
 - [ ] Type `1`: it becomes `5`.
 - [ ] `Ctrl/Cmd+Z` and redo: the controls and the preview follow.

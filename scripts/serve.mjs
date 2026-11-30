@@ -44,6 +44,8 @@ const server = http.createServer((req, res) => {
   }
 
   fs.stat(target, (err, stat) => {
+    // A folder without the trailing slash redirects to it, as GitHub Pages does (/app -> /app/).
+    if (!err && stat.isDirectory()) return send(res, 301, "Moved Permanently", { Location: encodeURI(pathname) + "/" });
     if (err || !stat.isFile()) return send(res, 404, "Not Found");
     const type = TYPES[path.extname(target).toLowerCase()] || "application/octet-stream";
     const headers = { "Content-Type": type, "Content-Length": stat.size };

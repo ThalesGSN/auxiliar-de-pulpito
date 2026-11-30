@@ -61,3 +61,22 @@ test("[D-4] buildMultipartBody: metadata part, then the content part, then the c
       '--B0\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n{"x":1}\n\r\n--B0--\r\n'
   );
 });
+
+test("[D-10] driveErrorKind reads Google's error reasons, in both error shapes, and never throws", () => {
+  const legacy = (reason, code = 403) => ({ error: { code, errors: [{ domain: "global", reason }] } });
+  const modern = (reason, code = 403) => ({ error: { code, status: "PERMISSION_DENIED", details: [{ "@type": "type.googleapis.com/google.rpc.ErrorInfo", reason }] } });
+  assert.equal(C.driveErrorKind(401, null), "expired");
+  assert.equal(C.driveErrorKind(403, legacy("insufficientPermissions")), "scope");
+  assert.equal(C.driveErrorKind(403, modern("ACCESS_TOKEN_SCOPE_INSUFFICIENT")), "scope");
+  assert.equal(C.driveErrorKind(403, legacy("accessNotConfigured")), "api-disabled");
+  assert.equal(C.driveErrorKind(403, modern("SERVICE_DISABLED")), "api-disabled");
+  assert.equal(C.driveErrorKind(403, legacy("storageQuotaExceeded")), "storage-full");
+  assert.equal(C.driveErrorKind(403, legacy("userRateLimitExceeded")), "rate-limit");
+  assert.equal(C.driveErrorKind(429, null), "rate-limit");
+  assert.equal(C.driveErrorKind(403, legacy("forbidden")), "forbidden");
+  assert.equal(C.driveErrorKind(404, legacy("notFound", 404)), "not-found");
+  assert.equal(C.driveErrorKind(500, null), "server");
+  for (const body of [null, undefined, "x", 42, [], { error: null }, { error: { errors: "x", details: [null, 3] } }]) {
+    assert.equal(C.driveErrorKind(403, body), "forbidden", JSON.stringify(body));
+  }
+});

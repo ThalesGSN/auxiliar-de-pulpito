@@ -18,7 +18,7 @@ const FUNCTION_NAMES = [
   "formatVerseLines", "formatClock", "formatMinutes", "estimatedMinutes", "slideLabelLine",
   "coverLabelLine", "itemTimerState", "parseMinutesInput", "parseDurationInput", "formatDateTimeBR",
   "createSession", "normalizeSession", "sessionStart", "sessionGo", "sessionTogglePause", "sessionReset",
-  "sessionElapsed", "sessionSlideElapsed", "createMemoryStorage", "sessionKey", "readingKey",
+  "sessionElapsed", "sessionSlideElapsed", "presentationLength", "fitSession", "createMemoryStorage", "sessionKey", "readingKey",
   "readSession", "writeSession", "readReadingOverride", "hasReadingOverride", "writeReadingOverride",
   "removeReadingOverride", "applyReadingOverride", "syncReadingOverride", "removeSermonData",
   "normalizeSettings", "readSettings", "writeSettings", "readWorkingCopy", "writeWorkingCopy",

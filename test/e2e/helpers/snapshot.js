@@ -55,7 +55,6 @@ const STYLE_TARGETS = {
   "#stage .dica": ["color", "font-size"],
   "#stage kbd": ["border-top-color", "color"],
   "#stage .start": ["background-color", "color", "font-size"],
-  "#stage .editar-txt": ["color"],
   "#count": ["color", "font-size"],
   "#timer": ["color", "font-family", "font-size"],
   ".panel": ["background-color", "border-left-color", "width"],

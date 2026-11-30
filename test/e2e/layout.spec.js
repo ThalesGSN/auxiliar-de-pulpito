@@ -189,7 +189,11 @@ const topBarGeometry = (page) =>
   });
 
 function assertTopBar(g, where) {
-  const parts = { "#slideTimerBox": g.timerBox, "#count": g.count, "#btnDet": g.det, "#timer": g.total };
+  // on the phone the counter is not in the top bar: it sits in the bottom left corner
+  const parts = { "#slideTimerBox": g.timerBox, "#btnDet": g.det, "#timer": g.total };
+  expect(g.count.x, `${where}: #count is on the left`).toBeLessThan(g.vw / 2);
+  expect(g.count.y, `${where}: #count is at the bottom`).toBeGreaterThan(g.vh - 80);
+  expect(g.count.y + g.count.h, `${where}: #count bottom edge within ${g.vh}`).toBeLessThanOrEqual(g.vh + 0.5);
   for (const [name, b] of Object.entries(parts)) {
     expect(b.x, `${where}: ${name} left edge`).toBeGreaterThanOrEqual(-0.5);
     expect(b.y, `${where}: ${name} top edge`).toBeGreaterThanOrEqual(-0.5);
@@ -235,7 +239,6 @@ for (const [width, height] of [[360, 740], [393, 851]]) {
     await expect(page.locator("#timer")).toHaveText("1:13:34");
     const g = await topBarGeometry(page);
     assertTopBar(g, `${width}px, item overrun`);
-    expect(g.count.y, "the counter sits under the item timer").toBeGreaterThanOrEqual(g.timerBox.y + g.timerBox.h - 1);
     expect(g.vw).toBe(width);
   });
 }

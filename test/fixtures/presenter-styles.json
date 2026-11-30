@@ -308,9 +308,6 @@
           "font-size": "27.0468px",
           "font-weight": "500"
         },
-        "#stage .editar-txt": {
-          "color": "rgb(85, 85, 79)"
-        },
         "#count": {
           "color": "rgb(139, 138, 134)",
           "font-size": "15px"
@@ -1279,9 +1276,6 @@
           "color": "rgb(99, 98, 92)",
           "font-size": "27.0468px",
           "font-weight": "500"
-        },
-        "#stage .editar-txt": {
-          "color": "rgb(107, 106, 99)"
         },
         "#count": {
           "color": "rgb(99, 98, 92)",

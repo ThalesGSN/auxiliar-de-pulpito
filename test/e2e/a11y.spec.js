@@ -2,7 +2,7 @@ const { test, expect } = require("@playwright/test");
 const { openApp, go, toSlide } = require("./helpers/app");
 const { colorInfo, nameInfo } = require("./helpers/snippets");
 const { contrast } = require("./helpers/style");
-const { sermon, cover, item } = require("./helpers/sermons");
+const { sermon, cover, item, emptyReadingExample } = require("./helpers/sermons");
 
 const VIEWS = [
   ["#/prompt", "prompt", "promptHeading"],
@@ -51,6 +51,7 @@ test("[N-14.1] the presenter's own new controls are named too: the cover links a
   const links = await page.locator("#coverNav a").evaluateAll((els) => els.map((e) => e.textContent.trim()));
   expect(links).toHaveLength(1); // PLAN-home H-1.5
   expect(links.every(Boolean)).toBe(true);
+  await openApp(page, { sermon: emptyReadingExample() });
   await toSlide(page, 3);
   await page.locator("#btnEdit").click();
   await expect(page.locator("#txtIn")).toHaveAttribute("placeholder", /.+/);
@@ -175,7 +176,7 @@ test.describe("light theme contrast", () => {
 
     await page.keyboard.press("ArrowRight");
     await expect(page.locator("#count")).toHaveText("3 / 10");
-    expect(await check(page, "#texto, #stage .leitura .rotulo, #stage .leitura h1, #btnEdit", "reading slide")).toBeGreaterThan(2);
+    expect(await check(page, "#texto, #stage .leitura .rotulo, #stage .leitura h1", "reading slide")).toBeGreaterThan(2);
   });
 
   test("[N-14.4] in the light theme the text of every new view meets 4.5:1 (3:1 for large text)", async ({ page }) => {

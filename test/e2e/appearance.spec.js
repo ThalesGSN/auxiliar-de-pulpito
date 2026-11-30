@@ -3,7 +3,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const { openApp, go, toSlide, readKey, rawKey, trackErrors, workingCopy, importText, KEYS } = require("./helpers/app");
 const { fixtureJson, fixtureText, exampleJson, EXPECTED } = require("./helpers/fixtures");
-const { sermon, cover, item, richSermon } = require("./helpers/sermons");
+const { sermon, cover, item, richSermon, emptyReadingExample } = require("./helpers/sermons");
 const { openDesign, design, selectSlide, thumb, FORK_ID, MSG } = require("./helpers/editor");
 const { fontList, contrast, toRgbString } = require("./helpers/style");
 
@@ -106,7 +106,7 @@ test.describe("dark theme oracle", () => {
     await expect(page.locator("#count")).toHaveText("3 / 10");
     await expect(page.locator(".texto")).toHaveCSS("color", "rgb(231, 228, 219)");
     expect(fontList(await page.locator(".texto").evaluate((el) => getComputedStyle(el).fontFamily))).toEqual(DEFAULT_READING_FONTS);
-    await expect(page.locator(".editar-txt")).toHaveCSS("color", "rgb(85, 85, 79)");
+    await expect(page.locator("#btnEdit"), "no replace button while the text is there").toHaveCount(0);
   });
 
   test("[N-6.1][N-7.1] in the dark theme the default accent is the stored gold and no adjustment note is shown", async ({ page }) => {
@@ -411,7 +411,7 @@ test("[A-3][N-8.1][N-8.2] the font group: six radios with exact labels, each in 
 });
 
 test("[N-8.1][N-8.2] the font does not reach the top bar, the timers or the paste textarea", async ({ page }) => {
-  await openApp(page, { seed: { [KEYS.settings]: { theme: "dark", accent: "#e3b35b", font: "verdana" } } });
+  await openApp(page, { sermon: emptyReadingExample(), seed: { [KEYS.settings]: { theme: "dark", accent: "#e3b35b", font: "verdana" } } });
   await toSlide(page, 3);
   await page.locator("#btnEdit").click();
   const fonts = (sel) => page.locator(sel).first().evaluate((el) => getComputedStyle(el).fontFamily);

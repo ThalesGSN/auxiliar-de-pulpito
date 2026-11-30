@@ -2693,7 +2693,6 @@ const EN = deepFreeze({
   "Mais opções": "More options",
   "Colar texto {version}": "Paste {version} text",
   "Colar texto": "Paste text",
-  "substituir texto": "replace text",
   "Cole aqui o texto com os números dos versículos (ex.: 1 Meus irmãos... 2 Porque, se...)": "Paste the text here with the verse numbers (e.g. 1 My brothers... 2 For if...)",
   "Salvar": "Save",
   "Cancelar": "Cancel",
@@ -3111,7 +3110,6 @@ globalThis.PulpitBoot = Object.freeze({ applyAppearance });
   .colar .acoes { display: flex; gap: 12px; margin-top: 10px; }
   .colar .acoes button { padding: .5em 1.3em; border-radius: 999px; border: 1px solid var(--muted); }
   .colar .acoes .ok { background: var(--fg); color: var(--bg); border-color: var(--fg); }
-  .editar-txt { color: var(--hint); font-size: 13px; margin-top: 10px; text-decoration: underline; align-self: flex-start; }
 
   /* ---------- painel lateral ---------- */
   .panel {
@@ -3179,11 +3177,13 @@ globalThis.PulpitBoot = Object.freeze({ applyAppearance });
     .topicos li { font-size: clamp(20px, 3.6vw, 34px); }
   }
 
-  /* barra superior em telas de celular: o contador desce para baixo do cronômetro do item */
+  /* barra superior em telas de celular: o contador vai para o canto inferior esquerdo */
   @media (max-width: 480px) {
     .top { padding-left: max(12px, env(safe-area-inset-left)); padding-right: max(12px, env(safe-area-inset-right)); }
-    .top-left { flex-direction: column; align-items: flex-start; gap: 0; }
-    .count { padding-left: 6px; }
+    .count {
+      position: fixed; z-index: 11; pointer-events: none;
+      left: max(16px, env(safe-area-inset-left)); bottom: calc(10px + env(safe-area-inset-bottom));
+    }
     .slide-timer, .timer { padding-left: 6px; padding-right: 6px; }
     .slide-timer { gap: 6px; }
     .top-right { gap: 4px; }
@@ -4290,7 +4290,15 @@ function readingSlide(slide) {
   const { reference, version, verses } = working.sermon.reading;
   const hasText = verses.length > 0;
   const pasteLabel = version ? t("Colar texto {version}", { version }) : t("Colar texto");
-  const openPaste = el("button", { id: "btnEdit", class: hasText ? "editar-txt" : null }, hasText ? t("substituir texto") : pasteLabel);
+  if (hasText) {
+    /* com o texto já colado, nada além dele: trocar o texto fica no editor */
+    return el(
+      "section", { class: "slide leitura" },
+      el("div", { class: "head" }, el("div", { class: "rotulo" }, core.slideLabelLine(slide)), el("h1", { class: "titulo" }, reference, el("span", { class: "versao" }, version))),
+      verseText(verses)
+    );
+  }
+  const openPaste = el("button", { id: "btnEdit" }, pasteLabel);
   const paste = el("textarea", { id: "txtIn", placeholder: t("Cole aqui o texto com os números dos versículos (ex.: 1 Meus irmãos... 2 Porque, se...)") });
   const save = el("button", { class: "ok", id: "btnOk" }, t("Salvar"));
   const cancel = el("button", { id: "btnCancel" }, t("Cancelar"));
@@ -4313,7 +4321,7 @@ function readingSlide(slide) {
   return el(
     "section", { class: "slide leitura" },
     el("div", { class: "head" }, el("div", { class: "rotulo" }, core.slideLabelLine(slide)), el("h1", { class: "titulo" }, reference, el("span", { class: "versao" }, version))),
-    hasText ? [verseText(verses), openPaste] : missing,
+    missing,
     form
   );
 }

@@ -1,7 +1,7 @@
 const { test, expect } = require("@playwright/test");
 const { openApp, toSlide, go, readKey, trackErrors } = require("./helpers/app");
 const { fixtureJson } = require("./helpers/fixtures");
-const { sermon, cover, item } = require("./helpers/sermons");
+const { sermon, cover, item, emptyReadingExample } = require("./helpers/sermons");
 
 const count = (page) => page.locator("#count");
 const widthPct = (page) => page.locator("#bar").evaluate((el) => parseFloat(el.style.width));
@@ -156,7 +156,7 @@ test("[R-9.3][R-9.5][R-9.4] fade animation, selection rules and a page that does
 });
 
 test("[R-6.2] shortcuts are ignored while typing in the paste textarea", async ({ page }) => {
-  await openApp(page);
+  await openApp(page, { sermon: emptyReadingExample() });
   await toSlide(page, 3);
   await page.locator("#btnEdit").click();
   await expect(page.locator("#txtIn")).toBeFocused();

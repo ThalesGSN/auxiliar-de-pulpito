@@ -1,4 +1,5 @@
 const { test, expect } = require("@playwright/test");
+const { emptyReadingExample } = require("./helpers/sermons");
 const { openApp, toSlide, go, workingCopy } = require("./helpers/app");
 const { exampleJson } = require("./helpers/fixtures");
 const { swipe } = require("./helpers/swipe");
@@ -66,7 +67,7 @@ test("[R-6.3] swiping left from the rightmost 30 px opens the details panel, on 
 });
 
 test("[R-6.3] swipes that start in the panel or in the paste textarea, and swipes on the cover, do nothing", MOBILE, async ({ page }) => {
-  await openApp(page, { clock: true });
+  await openApp(page, { sermon: emptyReadingExample(), clock: true });
   await swipe(page, 300, 300, 180, 300, { durationMs: 100 });
   await expect(body(page), "a swipe on the cover does nothing").toHaveClass(/on-capa/);
   await expect(page.locator("#btnStart")).toHaveText("Start");

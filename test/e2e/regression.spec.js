@@ -9,7 +9,8 @@ const { domTree, presenterStyles, readSnapshot, writeSnapshot } = require("./hel
 // app at commit e40635c (before any implementation) by the RECORD=1 test below:
 //   RECORD=1 npx playwright test test/e2e/regression.spec.js --project=desktop -g "record"
 // The hand edits are dropping #linkAppearance (A-4) and #linkNew, #linkLibrary, #btnLang (PLAN-home H-1.5)
-// from the cover nav; the recorder does it.
+// from the cover nav; the recorder does it. Also dropped by hand: #btnEdit and #colar on the reading slide
+// (with the text present there is no replace button), and the .editar-txt style row.
 
 const SLIDE_COUNT = exampleJson().slides.length; // 11: the cover + 10
 

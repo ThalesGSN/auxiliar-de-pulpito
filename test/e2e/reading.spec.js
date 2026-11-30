@@ -61,7 +61,7 @@ test("[R-4.3.2][R-4.3.3][R-4.3.4][R-4.3.5] paste: open, cancel, save; verse numb
   await expect(page.locator("#texto")).toBeVisible();
   await expect(page.locator("#texto sup")).toHaveText(["1", "2", "3"]);
   await expect(page.locator("#texto")).toHaveText(PASTED_TEXT);
-  await expect(page.locator("#btnEdit")).toHaveText("substituir texto");
+  await expect(page.locator("#btnEdit")).toHaveCount(0);
   await expect(page.locator("#stage .vazio")).toHaveCount(0);
   expect(await page.locator("#texto").evaluate((el) => {
     const cs = getComputedStyle(el);
@@ -69,20 +69,6 @@ test("[R-4.3.2][R-4.3.3][R-4.3.4][R-4.3.5] paste: open, cancel, save; verse numb
   })).toMatchObject({ select: "text" });
   const overflowY = await page.locator("#texto").evaluate((el) => getComputedStyle(el).overflowY);
   expect(["auto", "scroll"]).toContain(overflowY);
-});
-
-test("[R-4.3.4][R-4.3.5] substituir texto replaces the text", async ({ page }) => {
-  await openApp(page, { sermon: EX });
-  await toSlide(page, 3);
-  await page.locator("#btnEdit").click();
-  await page.locator("#txtIn").fill(PASTE);
-  await page.locator("#btnOk").click();
-  await page.locator("#btnEdit").click();
-  await expect(page.locator("#colar")).toHaveClass(/on/);
-  await page.locator("#txtIn").fill("1 Texto novo de teste. 2 Mais um versículo de teste.");
-  await page.locator("#btnOk").click();
-  await expect(page.locator("#texto")).toHaveText("1Texto novo de teste. 2Mais um versículo de teste.");
-  await expect(page.locator("#texto sup")).toHaveCount(2);
 });
 
 test("[R-4.3.5][R-4.3.6][R-8.3][R-8.5] a saved paste is stored as [{n,text}], survives reload and Reset", async ({ page }) => {
@@ -134,7 +120,7 @@ test("[R-4.3.5] a legacy {n,t} text stored for the sermon is shown", async ({ pa
   });
   await toSlide(page, 3);
   await expect(page.locator("#texto")).toHaveText("1Texto legado um. 2Texto legado dois.");
-  await expect(page.locator("#btnEdit")).toHaveText("substituir texto");
+  await expect(page.locator("#btnEdit")).toHaveCount(0);
 });
 
 test("[N-15.3] with an empty version the reading slide says O texto ainda não foi inserido. and Colar texto", async ({ page }) => {
@@ -145,32 +131,14 @@ test("[N-15.3] with an empty version the reading slide says O texto ainda não f
   await expect(page.locator("#btnEdit")).toHaveText("Colar texto");
 });
 
-test("[N-3.4][N-12.4][N-10.1] pasting on the example does not fork it, and the export contains the pasted verses", async ({ page }) => {
-  await openApp(page);
+test("[N-9.5][N-12.4] editing the verses in the editor updates the reading slide and the override key; clearing removes both", async ({ page }) => {
+  await openApp(page, { sermon: EX });
   await toSlide(page, 3);
   await page.locator("#btnEdit").click();
   await page.locator("#txtIn").fill(PASTE);
   await page.locator("#btnOk").click();
-  await page.keyboard.press("Home");
-  await expect(page.locator("#exampleBadge")).toHaveText("Sermão de exemplo");
-
-  await go(page, "#/biblioteca");
-  const [download] = await Promise.all([page.waitForEvent("download"), page.locator("#btnLibExport").click()]);
-  expect(download.suggestedFilename()).toBe("sem-area-vip-na-casa-do-rei.srm");
-  const exported = JSON.parse(fs.readFileSync(await download.path(), "utf8"));
-  expect(exported.id).toBe("sermao-exemplo");
-  expect(exported.reading.verses).toEqual(PASTED);
-});
-
-test("[N-9.5][N-12.4] editing the verses in the editor updates the reading slide and the override key; clearing removes both", async ({ page }) => {
-  await openApp(page, { sermon: fixtureJson("timer-sermon.json") });
-  await toSlide(page, 4);
-  await expect(page.locator("#texto")).toHaveText("1Primeiro versículo de teste. 2Segundo versículo de teste.");
-
-  await page.locator("#btnEdit").click();
-  await page.locator("#txtIn").fill(PASTE);
-  await page.locator("#btnOk").click();
-  expect(await readKey(page, "pulpito:timer-teste:leitura")).toEqual(PASTED);
+  expect(await readKey(page, KEY)).toEqual(PASTED);
+  await expect(page.locator("#btnEdit"), "no replace button once the text is there").toHaveCount(0);
 
   // PLAN-editor 5.5: #edVerses is now an in-place editable on the reading slide's canvas.
   const openReading = async () => {
@@ -182,7 +150,7 @@ test("[N-9.5][N-12.4] editing the verses in the editor updates the reading slide
   await page.locator("#edVerses").focus();
   expect(await page.locator("#edVerses").evaluate((el) => el.textContent)).toBe(PASTED.map((v) => `${v.n} ${v.text}`).join("\n"));
   await page.locator("#edVerses").fill("1 Do editor um.\n2 Do editor dois.");
-  await expect.poll(() => readKey(page, "pulpito:timer-teste:leitura")).toEqual([
+  await expect.poll(() => readKey(page, KEY)).toEqual([
     { n: 1, text: "Do editor um." },
     { n: 2, text: "Do editor dois." },
   ]);
@@ -193,10 +161,10 @@ test("[N-9.5][N-12.4] editing the verses in the editor updates the reading slide
 
   await openReading();
   await page.locator("#edVerses").fill("");
-  await expect.poll(() => readKey(page, "pulpito:timer-teste:leitura")).toBeNull();
+  await expect.poll(() => readKey(page, KEY)).toBeNull();
   await page.locator("#btnEditorPresent").click();
   await expect(page.locator("#texto")).toHaveCount(0);
-  await expect(page.locator("#btnEdit")).toHaveText("Colar texto TST");
+  await expect(page.locator("#btnEdit")).toHaveText("Colar texto NAA");
 });
 
 // ---------------------------------------------------------------------------
@@ -259,15 +227,18 @@ test("[14.3] a verse longer than 100,000 characters is not saved either", async 
   expect(await readKey(page, KEY)).toBeNull();
 });
 
-test("[14.3] exactly 999 verses, and a verse of exactly 100,000 characters, are saved whole", async ({ page }) => {
+test("[14.3] exactly 999 verses are saved whole", async ({ page }) => {
   const many = Array.from({ length: 999 }, (_, k) => `${k + 1} v${k + 1}`).join(" ");
   await openPasteBox(page);
   await page.locator("#txtIn").fill(many);
   await page.locator("#btnOk").click();
   await expect(page.locator("#texto sup")).toHaveCount(999);
   expect(await readKey(page, KEY)).toHaveLength(999);
+  await expect(page.locator("#btnEdit")).toHaveCount(0);
+});
 
-  await page.locator("#btnEdit").click();
+test("[14.3] a verse of exactly 100,000 characters is saved whole", async ({ page }) => {
+  await openPasteBox(page);
   await page.locator("#txtIn").fill("1 " + "a".repeat(100_000));
   await page.locator("#btnOk").click();
   await expect(page.locator("#texto sup")).toHaveCount(1);
@@ -310,6 +281,12 @@ test("[14.8][R-4.3.5] typing a text, Tab to Salvar and Enter saves the verses wi
   await openApp(page, { sermon: EX });
   await toSlide(page, 3);
   await page.locator("#btnEdit").click();
+  await page.locator("#btnCancel").focus();
+  await page.keyboard.press("Space");
+  await expect(page.locator("#colar")).not.toHaveClass(/on/);
+  await expect(page.locator("#count")).toHaveText("3 / 10");
+
+  await page.locator("#btnEdit").click();
   await page.locator("#txtIn").fill(PASTE);
   await page.keyboard.press("Tab");
   await expect(page.locator("#btnOk")).toBeFocused();
@@ -317,12 +294,6 @@ test("[14.8][R-4.3.5] typing a text, Tab to Salvar and Enter saves the verses wi
   await expect(page.locator("#texto")).toHaveText(PASTED_TEXT);
   await expect(page.locator("#count")).toHaveText("3 / 10");
   expect(await readKey(page, KEY)).toEqual(PASTED);
-
-  await page.locator("#btnEdit").click();
-  await page.locator("#btnCancel").focus();
-  await page.keyboard.press("Space");
-  await expect(page.locator("#colar")).not.toHaveClass(/on/);
-  await expect(page.locator("#count")).toHaveText("3 / 10");
 });
 
 test("[14.8] the other shortcuts are unchanged while a stage button has focus: arrows still navigate", async ({ page }) => {
@@ -360,7 +331,8 @@ test("[15.1][N-3.1][R-4.3.2] the example's reading slide shows the 13 BLT verses
   await expect(slide.locator(".vazio")).toHaveCount(0);
   await expect(page.getByText("Colar texto")).toHaveCount(0);
   await expect(page.getByText("ainda não foi inserido")).toHaveCount(0);
-  await expect(page.locator("#colar")).not.toHaveClass(/on/);
+  await expect(page.locator("#btnEdit")).toHaveCount(0);
+  await expect(page.locator("#colar")).toHaveCount(0);
 });
 
 test("[15.1][R-7.2] the panel of the example's reading slide shows the Texto bíblico block, not a placeholder", async ({ page }) => {
@@ -385,22 +357,6 @@ test("[15.1][N-3.3] Carregar sermão de exemplo shows the BLT text again, and th
   await toSlide(page, 3);
   await expect(page.locator("#texto sup")).toHaveCount(13);
   await page.reload();
-  await expect(page.locator("#count")).toHaveText("3 / 10");
-  await expect(page.locator("#texto")).toHaveText(BLT_TEXT);
-});
-
-test("[15.1][R-4.3.4][N-3.4] replacing the example's BLT text is not an edit (no fork); loading the example again brings the BLT text back", async ({ page }) => {
-  await openApp(page);
-  await toSlide(page, 3);
-  await page.locator("#btnEdit").click();
-  await page.locator("#txtIn").fill(PASTE);
-  await page.locator("#btnOk").click();
-  await expect(page.locator("#texto")).toHaveText(PASTED_TEXT);
-  expect((await readKey(page, "pulpito-app:current")).sermon.id).toBe("sermao-exemplo");
-
-  await go(page, "#/biblioteca");
-  await page.locator("#btnLoadExample").click();
-  await expect(page.locator("body")).toHaveAttribute("data-view", "presenter");
   await expect(page.locator("#count")).toHaveText("3 / 10");
   await expect(page.locator("#texto")).toHaveText(BLT_TEXT);
 });

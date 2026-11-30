@@ -1023,61 +1023,6 @@
                     "text": "13"
                   }
                 ]
-              },
-              {
-                "tag": "button",
-                "attrs": {
-                  "class": "editar-txt",
-                  "id": "btnEdit"
-                },
-                "text": "substituir texto"
-              },
-              {
-                "tag": "div",
-                "attrs": {
-                  "class": "colar",
-                  "id": "colar"
-                },
-                "children": [
-                  {
-                    "tag": "textarea",
-                    "attrs": {
-                      "id": "txtIn"
-                    }
-                  },
-                  {
-                    "tag": "p",
-                    "attrs": {
-                      "class": "erro",
-                      "hidden": "",
-                      "id": "pasteError",
-                      "role": "alert"
-                    }
-                  },
-                  {
-                    "tag": "div",
-                    "attrs": {
-                      "class": "acoes"
-                    },
-                    "children": [
-                      {
-                        "tag": "button",
-                        "attrs": {
-                          "class": "ok",
-                          "id": "btnOk"
-                        },
-                        "text": "Salvar"
-                      },
-                      {
-                        "tag": "button",
-                        "attrs": {
-                          "id": "btnCancel"
-                        },
-                        "text": "Cancelar"
-                      }
-                    ]
-                  }
-                ]
               }
             ]
           }
@@ -1268,61 +1213,6 @@
                     "tag": "sup",
                     "attrs": {},
                     "text": "13"
-                  }
-                ]
-              },
-              {
-                "tag": "button",
-                "attrs": {
-                  "class": "editar-txt",
-                  "id": "btnEdit"
-                },
-                "text": "substituir texto"
-              },
-              {
-                "tag": "div",
-                "attrs": {
-                  "class": "colar",
-                  "id": "colar"
-                },
-                "children": [
-                  {
-                    "tag": "textarea",
-                    "attrs": {
-                      "id": "txtIn"
-                    }
-                  },
-                  {
-                    "tag": "p",
-                    "attrs": {
-                      "class": "erro",
-                      "hidden": "",
-                      "id": "pasteError",
-                      "role": "alert"
-                    }
-                  },
-                  {
-                    "tag": "div",
-                    "attrs": {
-                      "class": "acoes"
-                    },
-                    "children": [
-                      {
-                        "tag": "button",
-                        "attrs": {
-                          "class": "ok",
-                          "id": "btnOk"
-                        },
-                        "text": "Salvar"
-                      },
-                      {
-                        "tag": "button",
-                        "attrs": {
-                          "id": "btnCancel"
-                        },
-                        "text": "Cancelar"
-                      }
-                    ]
                   }
                 ]
               }

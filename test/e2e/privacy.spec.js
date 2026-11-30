@@ -1,6 +1,7 @@
 const { test, expect } = require("@playwright/test");
 const { openApp, go, importText } = require("./helpers/app");
 const { promptExampleText } = require("./helpers/fixtures");
+const { emptyReadingExample } = require("./helpers/sermons");
 
 const ORIGIN = "http://127.0.0.1:4173/";
 const ALLOWED_SCHEMES = ["data:", "blob:", "about:"];
@@ -11,7 +12,7 @@ test(
   async ({ page }) => {
     const urls = [];
     page.on("request", (r) => urls.push(r.url()));
-    await openApp(page);
+    await openApp(page, { sermon: emptyReadingExample() }); // the paste box only shows while the reading has no text
 
     await page.locator("#btnStart").click();
     await expect(page.locator("#count")).toHaveText("1 / 10");

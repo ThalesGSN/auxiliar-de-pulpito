@@ -1,0 +1,24 @@
+{
+  "id": "./",
+  "name": "Lighthouse app",
+  "short_name": "Lighthouse",
+  "description": "Apresentador sem distrações para pregar: uma parte do sermão por vez em letras grandes, com cronômetro e anotações à mão.",
+  "lang": "pt-BR",
+  "dir": "ltr",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#0e0f11",
+  "theme_color": "#0e0f11",
+  "categories": ["productivity", "utilities"],
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "screenshots": [
+    { "src": "../docs/screenshots/cover-dark.png", "sizes": "1280x800", "type": "image/png", "form_factor": "wide", "label": "Capa de um sermão, tema escuro" },
+    { "src": "../docs/screenshots/editor-mobile.png", "sizes": "786x1704", "type": "image/png", "form_factor": "narrow", "label": "O editor no celular" }
+  ]
+}

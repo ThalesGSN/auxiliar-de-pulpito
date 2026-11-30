@@ -34,6 +34,8 @@ module.exports = defineConfig({
     locale: "pt-BR",
     timezoneId: "America/Sao_Paulo",
     trace: "retain-on-failure",
+    // The service worker would hide requests from page.route; pwa.spec.js turns it back on.
+    serviceWorkers: "block",
   },
   webServer: {
     command: "node scripts/serve.mjs",

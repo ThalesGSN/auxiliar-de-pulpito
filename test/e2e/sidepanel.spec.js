@@ -311,7 +311,7 @@ test("[H-2.7] the empty state says so, and goes away once a sermon is saved", as
 test("[H-2.5] every feature of the old page lives in the panel, with Google Drive last; #libNew is gone", async ({ page }) => {
   await openApp(page);
   await openLibraryPanel(page);
-  await expect(page.locator("#libraryPanel h3:visible")).toHaveText(["Sermão atual", "Biblioteca"]);
+  await expect(page.locator("#libraryPanel h3:visible")).toHaveText(["Sermão atual", "Biblioteca", "Google Drive"]);
   for (const id of ["btnLibSave", "btnLibExport", "btnLibOpen", "btnLoadExample", "libCurrentTitle"]) {
     await expect(page.locator(`#libraryPanel #${id}`), id).toBeVisible();
   }
@@ -543,7 +543,7 @@ test.describe("an English browser", () => {
     await expect(page.locator("#libraryEmpty")).toHaveText("No saved sermons yet.");
     await expect(page.locator("#btnLibraryClose")).toHaveAttribute("aria-label", "Close");
     await expect(page.locator("#btnLibraryClose")).toHaveAttribute("title", "Close (Esc)");
-    await expect(page.locator("#libraryPanel h3:visible")).toHaveText(["Current sermon", "Library"]);
+    await expect(page.locator("#libraryPanel h3:visible")).toHaveText(["Current sermon", "Library", "Google Drive"]);
     await expect(page.locator("#btnLibOpen")).toHaveText("Open file");
     await expect(burger(page)).toHaveAttribute("aria-label", "Saved sermons");
   });

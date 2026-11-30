@@ -1249,7 +1249,7 @@ test("[E-6.1] autoscroll: holding near the rail's bottom edge scrolls it; the dr
   expect(await rail.evaluate((el) => el.scrollTop)).toBe(0);
   const s2 = await center(thumb(page, 2));
   await mouseDragThumb(page, 2, { x: s2.x, y: box.y + box.height - 10 }, { release: false });
-  await expect.poll(() => rail.evaluate((el) => el.scrollTop), { timeout: 5000 }).toBeGreaterThan(200);
+  await expect.poll(() => rail.evaluate((el) => el.scrollTop), { timeout: 8000 }).toBeGreaterThan(800); // ~135 px per thumbnail: past position 10 needs ~800 px
   await page.mouse.move(s2.x, box.y + box.height - 12);
   await page.mouse.up();
   await expect.poll(async () => (await storedTitles(page)).indexOf("S2") + 1).toBeGreaterThan(10);

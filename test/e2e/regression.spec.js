@@ -144,6 +144,8 @@ test("[A-4][N-1.5] #/aparencia is an unknown route: opened directly or by a hash
   await go(page, "#/aparencia");
   await expect(page.locator("body")).toHaveAttribute("data-view", "presenter");
   await expect(page).toHaveTitle("Auxiliar de púlpito");
-  expect(await page.evaluate(() => localStorage.getItem("pulpito-app:current"))).toBeNull();
+  // Boot stores the example as the working copy on a first visit (cover.spec [N-3.3]); #/aparencia must not store anything else.
+  const stored = await page.evaluate(() => localStorage.getItem("pulpito-app:current"));
+  expect(stored === null || JSON.parse(stored).sermon.id === "sermao-exemplo").toBe(true);
   void KEYS;
 });

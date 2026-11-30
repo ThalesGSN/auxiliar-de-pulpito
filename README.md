@@ -35,6 +35,8 @@ Before Sunday, save a copy: **Sermões salvos → Salvar arquivo no computador**
 
 ## Features
 
+The app speaks **Portuguese and English**. It follows the browser's language (Portuguese for `pt`, English otherwise); the **English** / **Português** button on the cover switches and remembers the choice on that device, and `?lang=en` or `?lang=pt` in a link picks one. The chatbot prompt comes in the same language as the app, and the chatbot always writes the slides in the sermon's own language.
+
 ### While preaching
 - One sermon part per screen: a short title you can read at a glance and up to three reminders.
 - A countdown for each part that turns **yellow** in its last 20% and **red** when time runs out, then counts the overrun (`+00:42`).
@@ -46,7 +48,7 @@ Before Sunday, save a copy: **Sermões salvos → Salvar arquivo no computador**
 
 ### Preparing
 - **Prompt generator** for any chatbot: plain text, no plugins, no special syntax.
-- **JSON import** that tolerates chatbot habits (code fences, text around the JSON, `"2,5"` minutes) and explains every problem in plain Portuguese, naming the slide and the field.
+- **JSON import** that tolerates chatbot habits (code fences, text around the JSON, `"2,5"` minutes) and explains every problem in plain language, naming the slide and the field.
 - **Slide editor** to write a sermon from scratch or adjust an imported one. See [The slide editor](#the-slide-editor).
 - **Saved sermons** in the browser (save, open, rename, delete), plus **Salvar arquivo** and **Abrir arquivo** to keep real `.srm` files, and optional **Google Drive** save and open.
 - A **Sermão de exemplo** that is always available, so the app is never empty.

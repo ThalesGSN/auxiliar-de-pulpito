@@ -6,9 +6,9 @@ const { EXPECTED } = require("./helpers/fixtures");
 
 const C = loadCore();
 
-test("[N-8.1] exactly five fonts, in order, with the documented ids, labels and stacks", () => {
-  assert.equal(C.FONTS.length, 5);
-  assert.deepEqual(C.FONTS.map((f) => f.id), ["padrao", "charter", "georgia", "humanista", "verdana"]);
+test("[N-8.1] exactly six fonts, in order, with the documented ids, labels and stacks", () => {
+  assert.equal(C.FONTS.length, 6);
+  assert.deepEqual(C.FONTS.map((f) => f.id), ["padrao", "charter", "georgia", "humanista", "verdana", "opendyslexic"]);
   assert.deepEqual(C.FONTS, EXPECTED.FONTS);
   for (const f of C.FONTS) assert.deepEqual(Object.keys(f).sort(), ["id", "label", "reading", "sermon"]);
 });

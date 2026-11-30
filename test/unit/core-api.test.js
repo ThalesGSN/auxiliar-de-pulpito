@@ -58,7 +58,7 @@ test("[N-1.2][N-7.1][N-8.1][N-12.2] constants equal PLAN 4.1", () => {
   assert.deepEqual(C.DEFAULT_SETTINGS, EXPECTED.DEFAULT_SETTINGS);
   assert.deepEqual(C.THEME_COLORS, EXPECTED.THEME_COLORS);
   assert.deepEqual(C.ACCENT_PRESETS, EXPECTED.ACCENT_PRESETS);
-  assert.deepEqual(C.FONTS.map((f) => f.id), ["padrao", "charter", "georgia", "humanista", "verdana"]);
+  assert.deepEqual(C.FONTS.map((f) => f.id), ["padrao", "charter", "georgia", "humanista", "verdana", "opendyslexic"]);
 });
 
 test("[E-7.1] EDITOR_HISTORY equals PLAN-editor 3.3 and is deep-frozen", () => {

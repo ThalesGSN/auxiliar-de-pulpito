@@ -160,28 +160,22 @@ test.describe("theme switch, light system", () => {
     expect((await readKey(page, KEYS.settings)).theme).toBe("light");
   });
 
-  test("[H-1.3] the switches and the editor's Tema neste aparelho radios stay in sync; with Seguir o sistema the switch follows the OS", async ({ page }) => {
+  test("[H-1.3] the home and editor switches stay in sync; with the system setting the switch follows the OS", async ({ page }) => {
     await openApp(page);
     await page.locator("#btnTheme").click();
     await expect(html(page)).toHaveAttribute("data-theme", "dark");
 
     await go(page, "#/editar");
     await expect(body(page)).toHaveAttribute("data-view", "editor");
-    await openDesign(page);
-    await expect(page.locator('#themeGroup input[name="theme"][value="dark"]')).toBeChecked();
     await expect(page.locator("#edTheme")).toHaveAttribute("aria-checked", "true");
 
     await page.locator("#edTheme").click();
     await expect(html(page)).toHaveAttribute("data-theme", "light");
-    await expect(page.locator('#themeGroup input[name="theme"][value="light"]')).toBeChecked();
     await expect(page.locator("#edTheme")).toHaveAttribute("aria-checked", "false");
 
-    await openDesign(page);
-    await page.locator("#themeGroup").getByText("Seguir o sistema", { exact: true }).click();
-    await expect(html(page)).toHaveAttribute("data-theme-setting", "system");
-    await expect(page.locator("#edTheme")).toHaveAttribute("aria-checked", "false");
-
-    await page.keyboard.press("Escape");
+    // The theme setting has no "system" control any more: put it back as a fresh device would have it.
+    await page.evaluate((key) => localStorage.removeItem(key), KEYS.settings);
+    await page.reload();
     await go(page, "#/");
     await expect(body(page)).toHaveAttribute("data-view", "presenter");
     await expect(page.locator("#btnTheme")).toHaveAttribute("aria-checked", "false");

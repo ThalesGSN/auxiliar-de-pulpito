@@ -43,8 +43,8 @@ test(
 
     // PLAN-editor 5.5: the appearance controls live in the editor's Design popover.
     await go(page, "#/editar");
+    await page.locator("#edTheme").click();
     await page.locator("#btnDesign").click();
-    await page.locator("#themeGroup").getByText("Escuro", { exact: true }).click();
     await page.locator("#accentGroup").getByText("Azul", { exact: true }).click();
     await page.locator("#fontGroup").getByText("Georgia (serifada)", { exact: true }).click();
     await go(page, "#/");
@@ -54,11 +54,12 @@ test(
     const offenders = urls.filter((u) => !u.startsWith(ORIGIN) && !ALLOWED_SCHEMES.some((s) => u.startsWith(s)));
     expect(offenders, "requests to other origins").toEqual([]);
     // Besides the page, the browser may fetch the app's own manifest and icons (N-1.7).
-    const PWA = /^app\/(manifest\.webmanifest|sw\.js|icons\/icon-[a-z0-9-]+\.png)$/;
+    // The Design dialog shows each font in itself, so opening it fetches the OpenDyslexic file (same origin).
+    const PWA = /^app\/(manifest\.webmanifest|sw\.js|icons\/icon-[a-z0-9-]+\.png|fonts\/opendyslexic-(400|700)\.woff2)$/;
     const sameOrigin = [...new Set(urls.filter((u) => u.startsWith(ORIGIN)))];
     expect(sameOrigin, "the page itself is requested").toContain(ORIGIN + "app/index.html");
     const others = sameOrigin.filter((u) => u !== ORIGIN + "app/index.html" && !PWA.test(u.slice(ORIGIN.length)));
-    expect(others, "the only other same-origin requests are the app's manifest, worker and icons").toEqual([]);
+    expect(others, "the only other same-origin requests are the app's manifest, worker, icons and OpenDyslexic").toEqual([]);
   }
 );
 
@@ -109,7 +110,7 @@ test("[N-13.4][N-1.3] the page declares the exact policy and a data: favicon (no
   await openApp(page);
   await expect(page.locator('meta[http-equiv="Content-Security-Policy"]')).toHaveAttribute(
     "content",
-    "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: 'self'; connect-src https://www.googleapis.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'"
+    "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; font-src 'self'; img-src data: 'self'; connect-src https://www.googleapis.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'"
   );
   await expect(page.locator('link[rel="icon"]')).toHaveAttribute("href", /^data:image\/png;base64,/);
   expect(urls.some((u) => u.endsWith("/favicon.ico"))).toBe(false);

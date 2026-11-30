@@ -1463,9 +1463,9 @@ test("[E-9.1][N-3.2][N-3.4] navigating, selecting and changing the theme never f
   await openEditor(page, { seed: { [`pulpito:${FORK_ID}`]: stale } });
   for (const k of [1, 3, 2, 0]) await selectSlide(page, k);
   await openDesign(page);
-  await page.locator("#themeGroup").getByText("Escuro", { exact: true }).click();
-  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
   await page.keyboard.press("Escape");
+  await page.locator("#edTheme").click();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
   await present(page);
   await expect(page.locator("#exampleBadge")).toBeVisible();
   await back(page);

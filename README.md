@@ -71,8 +71,8 @@ Open it with **Editar** on the cover. It works like a presentation program, not 
 ### Making it yours
 Open **Design** in the editor's top bar:
 
-- **Accent color and font belong to the sermon.** Each sermon keeps its own, and they travel in its `.srm` file. Choose one of five presets or any custom color; it is adjusted automatically so labels keep a contrast of at least 4.5:1. Five sermon fonts suited to reading from the pulpit are available; all are system fonts, so they work offline. **Usar padrão** goes back to the default.
-- **Light and dark themes belong to the device.** The app follows your device's setting until you choose one. The sun/moon switch at the top right of the cover (and in the editor) picks light or dark for this device; **Design → Tema neste aparelho → Seguir o sistema** goes back to following the device.
+- **Accent color and font belong to the sermon.** Each sermon keeps its own, and they travel in its `.srm` file. Choose one of five presets or any custom color; it is adjusted automatically so labels keep a contrast of at least 4.5:1. Six sermon fonts suited to reading from the pulpit are available: five system fonts and OpenDyslexic (SIL Open Font License 1.1, files in `app/fonts/`). The system fonts work everywhere; OpenDyslexic is downloaded from the site the first time a sermon uses it and then works offline. A copy of `app/index.html` opened from disk shows Verdana in its place. **Usar padrão** goes back to the default.
+- **Light and dark themes belong to the device.** The app follows your device's setting until you choose one. The sun/moon switch at the top right of the cover (and in the editor) picks light or dark for this device.
 
 ### Keyboard and touch
 
@@ -118,7 +118,7 @@ Drive needs the page served over `http(s)`. A copy opened from disk (`file://`) 
 
 ## Using it offline
 
-The app is one self-contained file. Download [`app/index.html`](app/index.html) and open it in any modern browser: it works from disk, without internet. On an iPad or iPhone, open the live site in Safari and choose **Share → Add to Home Screen** to get a full-screen app.
+The app is one self-contained file. Download [`app/index.html`](app/index.html) and open it in any modern browser: it works from disk, without internet (only the OpenDyslexic font needs the site; from disk it shows Verdana instead). On an iPad or iPhone, open the live site in Safari and choose **Share → Add to Home Screen** to get a full-screen app.
 
 ## Sermon file format (schema v1)
 
@@ -268,7 +268,7 @@ lighthouse-app-requirements.md   requirements (R-x existing, N-x new)
 
 Issues and pull requests are welcome. For a larger change, open an issue first to discuss it.
 
-- Keep the app a single file, with no dependencies and no network access beyond the opt-in Google Drive calls in `driveFetch`.
+- Keep the app a single file (plus the optional OpenDyslexic files in `app/fonts/`), with no dependencies and no network access beyond the opt-in Google Drive calls in `driveFetch`.
 - Never use `innerHTML` or similar APIs. Build elements with `createElement` and set text with `textContent`. A test scans for forbidden APIs.
 - Write interface strings in Brazilian Portuguese (the source text) and give each one an English entry; a test checks both.
 - Work test-first: add or update the tests for the requirement, then the code. `npm test` must pass.

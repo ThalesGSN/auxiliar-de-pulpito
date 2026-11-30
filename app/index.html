@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: 'self'; connect-src https://www.googleapis.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; font-src 'self'; img-src data: 'self'; connect-src https://www.googleapis.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -748,8 +748,9 @@ const CHARTER_STACK = 'Charter, "Bitstream Charter", "Sitka Text", Cambria, Geor
 const GEORGIA_STACK = 'Georgia, "Times New Roman", Times, "Noto Serif", serif';
 const HUMANIST_STACK = 'Seravek, "Gill Sans Nova", Ubuntu, Calibri, "DejaVu Sans", "Noto Sans", sans-serif';
 const VERDANA_STACK = 'Verdana, Geneva, Tahoma, "DejaVu Sans", "Noto Sans", sans-serif';
+const DYSLEXIC_STACK = '"OpenDyslexic", Verdana, "DejaVu Sans", sans-serif';
 
-// System-installed families only: no web fonts, no requests.
+// System-installed families, plus OpenDyslexic served from fonts/ next to the page (same origin only).
 const FONTS = deepFreeze([
   {
     id: "padrao", label: "Padrão (sistema + Iowan)",
@@ -760,6 +761,7 @@ const FONTS = deepFreeze([
   { id: "georgia", label: "Georgia (serifada)", sermon: GEORGIA_STACK, reading: GEORGIA_STACK },
   { id: "humanista", label: "Humanista (sem serifa)", sermon: HUMANIST_STACK, reading: HUMANIST_STACK },
   { id: "verdana", label: "Verdana (sem serifa, larga)", sermon: VERDANA_STACK, reading: VERDANA_STACK },
+  { id: "opendyslexic", label: "OpenDyslexic (para dislexia)", sermon: DYSLEXIC_STACK, reading: DYSLEXIC_STACK },
 ]);
 
 /* ---------- 1b. Language: Portuguese (the source text) and English ----------
@@ -2606,6 +2608,7 @@ const EN = deepFreeze({
   "Georgia (serifada)": "Georgia (serif)",
   "Humanista (sem serifa)": "Humanist (sans serif)",
   "Verdana (sem serifa, larga)": "Verdana (sans serif, wide)",
+  "OpenDyslexic (para dislexia)": "OpenDyslexic (for dyslexia)",
   "O sermão atual (“{title}”) tem alterações que não foram salvas na biblioteca nem exportadas. Se continuar, elas serão perdidas. Continuar?": "The current sermon (“{title}”) has changes that were neither saved to the library nor exported. If you continue, they will be lost. Continue?",
   "Excluir “{name}” da biblioteca? Esta ação não pode ser desfeita.": "Delete “{name}” from the library? This cannot be undone.",
   "Novo nome para “{name}”:": "New name for “{name}”:",
@@ -2799,14 +2802,9 @@ const EN = deepFreeze({
   "Fonte do sermão": "Sermon font",
   "Usar padrão": "Use default",
   "A cor e a fonte ficam salvas neste sermão, inclusive no arquivo .srm.": "The color and the font are saved in this sermon, including in the .srm file.",
-  "Tema neste aparelho": "Theme on this device",
   "Idioma: {current} ({code}). Mudar para {other}": "Language: {current} ({code}). Switch to {other}",
   "Tema escuro": "Dark theme",
   "Tema claro ou escuro, neste aparelho": "Light or dark theme, on this device",
-  "Seguir o sistema": "Follow the system",
-  "Claro": "Light",
-  "Escuro": "Dark",
-  "O tema vale para todos os sermões neste aparelho.": "The theme applies to every sermon on this device.",
   "Apresentar": "Present",
   "Salvar na biblioteca": "Save to library",
   "Salvar arquivo": "Save file",
@@ -2947,6 +2945,11 @@ globalThis.PulpitBoot = Object.freeze({ applyAppearance });
 </script>
 
 <style>
+  /* OpenDyslexic, Latin subset, regular and bold. Copyright (c) 2019 Abbie Gonzalez, Reserved Font Name OpenDyslexic.
+     SIL Open Font License 1.1 (fonts/OpenDyslexic-OFL.txt). Served next to this page, so it is fetched only when a sermon uses it and the
+     service worker keeps it for offline use. A copy opened from disk (file://) falls back to Verdana. */
+  @font-face { font-family: "OpenDyslexic"; font-style: normal; font-weight: 400; font-display: swap; src: url(fonts/opendyslexic-400.woff2) format("woff2"); }
+  @font-face { font-family: "OpenDyslexic"; font-style: normal; font-weight: 700; font-display: swap; src: url(fonts/opendyslexic-700.woff2) format("woff2"); }
   /* ---------- cores e fontes (escuro = o visual original; claro = :root[data-theme="light"]) ---------- */
   :root {
     --bg: #0e0f11;
@@ -3848,13 +3851,6 @@ globalThis.PulpitBoot = Object.freeze({ applyAppearance });
           <button id="btnAppearanceReset" type="button" disabled>Usar padrão</button>
           <p class="hint">A cor e a fonte ficam salvas neste sermão, inclusive no arquivo .srm.</p>
         </div>
-        <fieldset id="themeGroup">
-          <legend>Tema neste aparelho</legend>
-          <label class="choice"><input type="radio" name="theme" value="system"><span>Seguir o sistema</span></label>
-          <label class="choice"><input type="radio" name="theme" value="light"><span>Claro</span></label>
-          <label class="choice"><input type="radio" name="theme" value="dark"><span>Escuro</span></label>
-          <p class="hint">O tema vale para todos os sermões neste aparelho.</p>
-        </fieldset>
       </div>
     </div>
     <div class="ed-prefs">
@@ -5163,7 +5159,6 @@ let customAccent = false; // "Personalizada" was chosen in this session: keep it
 
 function refreshDesign() {
   const look = lookOf(working.sermon);
-  checkRadio("theme", settings.theme);
   checkRadio("accent", customAccent ? "custom" : core.accentPresetId(look.accent));
   checkRadio("font", look.font);
   $("accentCustom").value = look.accent;
@@ -5204,7 +5199,6 @@ function bindDesign() {
   buildDesign();
   on($("btnDesign"), "click", () => setDesign(!designOpen()));
   on($("btnDesignClose"), "click", () => setDesign(false, { focus: true }));
-  on($("themeGroup"), "change", (e) => changeTheme(e.target.value));
   on($("fontGroup"), "change", (e) => changeLook({ font: e.target.value }));
   on($("accentChoices"), "change", (e) => {
     const preset = core.ACCENT_PRESETS.find((p) => p.id === e.target.value);

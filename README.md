@@ -6,7 +6,7 @@ The whole app is a single HTML file. It runs entirely in your browser: no server
 
 **[Open the app](https://thalesgsn.github.io/auxiliar-de-pulpito/)** · [Generate slides with AI](https://thalesgsn.github.io/auxiliar-de-pulpito/#/prompt) · [Resumo em português](#resumo-em-português)
 
-![Demo: presenting the example sermon with its timers and notes, copying the prompt, pasting a chatbot's JSON reply, presenting the new sermon, and switching to the light theme](docs/screenshots/demo.png)
+![Demo: presenting the example sermon with its timers and notes, copying the prompt, pasting a chatbot's JSON reply, presenting the new sermon, editing a slide in the editor, and switching to the light theme](docs/screenshots/demo.png)
 
 ## Quick start
 
@@ -24,10 +24,12 @@ Before Sunday, save a copy: **Sermões salvos → Salvar JSON no computador**. S
 | Cover, dark theme | Notes panel pinned beside the slide |
 | ![The same app in the light theme, with a blue accent and the Charter font; the item timer has turned yellow](docs/screenshots/slide-light-custom.png) | ![The prompt generator, with a 30-minute total](docs/screenshots/prompt.png) |
 | Light theme, blue accent, Charter font | Prompt generator |
-| ![Human-readable import errors that name the slide and the field](docs/screenshots/import-errors.png) | ![The editor](docs/screenshots/editor.png) |
-| Import errors name the slide and the field | Editor |
-| ![Saved sermons, with the storage notice](docs/screenshots/library.png) | ![Appearance settings: theme, accent color and sermon font](docs/screenshots/appearance.png) |
-| Saved sermons | Appearance |
+| ![The slide editor: numbered thumbnails on the left, the selected slide edited in place, its time in the slide bar and its notes below](docs/screenshots/editor.png) | ![The editor's Design popover: the sermon's accent color and font, and the device theme](docs/screenshots/appearance.png) |
+| Slide editor | Design: this sermon's color and font |
+| ![Human-readable import errors that name the slide and the field](docs/screenshots/import-errors.png) | ![Saved sermons, with the storage notice](docs/screenshots/library.png) |
+| Import errors name the slide and the field | Saved sermons |
+| <img src="docs/screenshots/editor-mobile.png" alt="The editor on a phone: a horizontal strip of slides above the slide being edited" width="260"> | |
+| The editor on a phone | |
 | <img src="docs/screenshots/mobile-slide.png" alt="An item slide on a phone" width="260"> | ![The reading slide with Tiago 2.1-13 in the Bíblia Livre Para Todos](docs/screenshots/reading-dark.png) |
 | On a phone | Reading slide, with the text of the Bíblia Livre Para Todos |
 
@@ -45,14 +47,28 @@ Before Sunday, save a copy: **Sermões salvos → Salvar JSON no computador**. S
 ### Preparing
 - **Prompt generator** for any chatbot: plain text, no plugins, no special syntax.
 - **JSON import** that tolerates chatbot habits (code fences, text around the JSON, `"2,5"` minutes) and explains every problem in plain Portuguese, naming the slide and the field.
-- **Editor** to write a sermon from scratch or adjust an imported one: title first, then slides, reminders, planned minutes and notes. Reorder slides by drag and drop (mouse or touch) or with the ↑/↓ buttons.
+- **Slide editor** to write a sermon from scratch or adjust an imported one. See [The slide editor](#the-slide-editor).
 - **Saved sermons** in the browser (save, open, rename, delete), plus **Salvar JSON** and **Abrir arquivo JSON** to keep real files.
 - A **Sermão de exemplo** that is always available, so the app is never empty.
 
+### The slide editor
+Open it with **Editar** on the cover. It works like a presentation program, not a form:
+
+- **Thumbnails on the left** (a horizontal strip on phones), numbered, with each slide's title and time. Click one to select it.
+- **The selected slide in the middle**, drawn exactly as it looks when presenting, in this sermon's color and font. Click any text to edit it in place: the small label, the title, each reminder, the passage on the cover, the reference and verses on a reading slide. `*italic*` and `**bold**` show as typed while you edit and as formatted text afterwards.
+- **Reminders:** `Enter` starts the next one, `Backspace` in an empty one removes it, and the **+** under the list adds one.
+- **Time:** the slide bar above the slide shows the planned minutes with **−**/**+** (half-minute steps); you can also type `2,5`. The total time of the sermon updates live in the top bar.
+- **Notes** (what the presenter's side panel shows) are under the slide, like speaker notes: a heading and a list, a paragraph or several paragraphs per note.
+- **Slides:** add one with **+** (after the selected slide, or between two thumbnails), duplicate it, change its layout (item or Bible reading), or delete it. Deleting never asks: a message offers **Desfazer**.
+- **Reorder** by dragging a thumbnail (mouse, or a long press on touch screens), or from the keyboard with `Alt`+`↑`/`↓` on a selected thumbnail. The thumbnail's **⋯** menu (or `Shift`+`F10`) has the same actions.
+- **Undo and redo** every change: `Ctrl`/`Cmd`+`Z` and `Ctrl`/`Cmd`+`Shift`+`Z` (or the arrows in the top bar).
+- Text pasted from anywhere arrives as plain text. Every change is saved in the browser at once, so switching between **Apresentar** and the editor loses nothing.
+
 ### Making it yours
-- Light and dark themes. The app follows your device's setting until you choose one.
-- An accent color: five presets or any custom color. It is adjusted automatically so labels keep a contrast of at least 4.5:1.
-- Five sermon fonts suited to reading from the pulpit. All are system fonts, so they work offline.
+Open **Design** in the editor's top bar:
+
+- **Accent color and font belong to the sermon.** Each sermon keeps its own, and they travel in its JSON file. Choose one of five presets or any custom color; it is adjusted automatically so labels keep a contrast of at least 4.5:1. Five sermon fonts suited to reading from the pulpit are available; all are system fonts, so they work offline. **Usar padrão** goes back to the default.
+- **Light and dark themes belong to the device.** The app follows your device's setting until you choose one.
 
 ### Keyboard and touch
 
@@ -127,6 +143,7 @@ A complete example is in [`examples/sermao-exemplo.json`](examples/sermao-exempl
 | `title` | string | **yes** | Shown on the cover. |
 | `passage` | string | no | Main Bible reference, shown on the cover. |
 | `reading` | object | no | The passage read on the reading slide. See below. |
+| `appearance` | object | no | This sermon's look: `accent` (a `#rrggbb` color) and `font` (`padrao`, `charter`, `georgia`, `humanista` or `verdana`), both optional. Invalid values are dropped with a warning. Without it, the default look is used. |
 | `slides` | array | **yes** | In preaching order. Up to 200, cover included. |
 
 ¹ When `schemaVersion` is missing, the importer assumes `1` and shows a warning.
@@ -253,7 +270,7 @@ O **Auxiliar de púlpito** mostra o sermão na tela, uma parte por vez, em letra
 2. Cole o prompt no chatbot (ChatGPT, Claude, Gemini…) e, logo depois, o texto do seu sermão, ou anexe o arquivo.
 3. Copie a resposta do chatbot, cole em **Resposta do chatbot (JSON)** e clique em **Gerar slides**.
 
-Também é possível criar ou ajustar o sermão no **editor**, salvar sermões no navegador e mudar o tema, a cor de destaque e a fonte.
+Também é possível criar ou ajustar o sermão no **editor de slides**, que funciona como um programa de apresentações: miniaturas à esquerda, o slide editado no próprio lugar, arrastar para reordenar, desfazer e refazer. Cada sermão tem a sua cor de destaque e a sua fonte (em **Design**, no editor); o tema claro ou escuro vale para o aparelho.
 
 O sermão de exemplo traz Tiago 2.1-13 na **Bíblia Livre Para Todos (BLT)**, © 2022 Free Bible Ministry, Inc., licença [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). Nos seus sermões, cole o texto da sua versão preferida no slide de leitura.
 

@@ -188,9 +188,13 @@ async function demo(browser) {
   await page.clock.runFor(150_000);
   await frame(1600);
 
-  await toView("#/aparencia");
+  await toView("#/editar");
+  await page.locator("#edThumbs > li.ed-thumb").nth(4).click();
+  await frame(2000);
+  await page.click("#btnDesign");
   await page.locator('input[name="theme"][value="light"]').check();
   await frame(1600);
+  await page.keyboard.press("Escape");
   await toView("#/");
   await frame(2600);
 
@@ -245,9 +249,15 @@ try {
     },
   });
 
-  await shot(browser, "editor", {
-    run: (page) => openView(page, "#/editar"),
-  });
+  // The WYSIWYG editor on an item slide of the example, with its notes.
+  const editorOn = (k) => async (page) => {
+    await openView(page, "#/editar");
+    await page.locator("#edThumbs > li.ed-thumb").nth(k).click();
+  };
+
+  await shot(browser, "editor", { run: editorOn(4) });
+
+  await shot(browser, "editor-mobile", { device: PHONE, run: editorOn(4) });
 
   await shot(browser, "library", {
     run: async (page) => {
@@ -260,8 +270,13 @@ try {
     },
   });
 
+  // Appearance now lives in each sermon: the editor's Design popover.
   await shot(browser, "appearance", {
-    run: (page) => openView(page, "#/aparencia"),
+    run: async (page) => {
+      await editorOn(4)(page);
+      await page.click("#btnDesign");
+      await page.locator("#edDesign").waitFor();
+    },
   });
 
   await demo(browser);

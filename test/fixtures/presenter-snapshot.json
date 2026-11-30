@@ -76,6 +76,13 @@
                       "id": "linkLibrary"
                     },
                     "text": "Sermões salvos"
+                  },
+                  {
+                    "attrs": {
+                      "id": "btnLang"
+                    },
+                    "tag": "button",
+                    "text": "English"
                   }
                 ]
               },
@@ -266,6 +273,13 @@
                       "id": "linkLibrary"
                     },
                     "text": "Sermões salvos"
+                  },
+                  {
+                    "attrs": {
+                      "id": "btnLang"
+                    },
+                    "tag": "button",
+                    "text": "English"
                   }
                 ]
               },

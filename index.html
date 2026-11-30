@@ -1855,14 +1855,15 @@ function createHistory(snapshot, limit = EDITOR_HISTORY.limit) {
   return { past: [], present: copySnapshot(snapshot), future: [], key: null, at: -Infinity, limit: max };
 }
 
-const copyHistory = (h) => ({ ...h, past: h.past.map(copySnapshot), present: copySnapshot(h.present), future: h.future.map(copySnapshot) });
+/** A new history sharing the stored snapshots: they are never mutated, only replaced, so only the incoming snapshot is cloned (one clone per keystroke). */
+const copyHistory = (h) => ({ ...h, past: h.past.slice(), future: h.future.slice() });
 
 /** Records `snapshot` as the new present: nothing when the content is the same, a merge for the same key shortly after, else a new step. */
 function historyRecord(history, snapshot, { key = null, now = 0, merge = false, selectedBefore } = {}) {
   const next = copyHistory(history);
   const incoming = copySnapshot(snapshot);
   if (sermonsEqual(incoming.sermon, next.present.sermon)) {
-    next.present.selected = incoming.selected;
+    next.present = { sermon: next.present.sermon, selected: incoming.selected };
     return next;
   }
   const sameKey = key !== null && key === next.key && now >= next.at && now - next.at <= EDITOR_HISTORY.coalesceMs;
@@ -1877,8 +1878,7 @@ function historyRecord(history, snapshot, { key = null, now = 0, merge = false, 
     }
     return next;
   }
-  const previous = next.present;
-  if (Number.isInteger(selectedBefore)) previous.selected = selectedBefore;
+  const previous = Number.isInteger(selectedBefore) ? { sermon: next.present.sermon, selected: selectedBefore } : next.present;
   next.past.push(previous);
   if (next.past.length > next.limit) next.past.shift();
   next.present = incoming;

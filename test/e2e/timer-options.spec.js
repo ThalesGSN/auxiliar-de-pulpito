@@ -2003,3 +2003,14 @@ test("[v3-colours] on a phone the Timer dialog with the colour grid fits the vie
   await totalWarn(page).tap();
   await expect.poll(() => storedTimers(page)).toEqual({ ...DEFAULTS, itemLate: false, totalWarn: false });
 });
+
+test("[v3-review] gradual: an item count-up on a slide without minutes gets no gradual styling (it has no colours)", async ({ page }) => {
+  const s = sermon({ id: "sem-minutos-gradual", slides: [cover(), item("A"), item("B")] });
+  s.timers = { ...DEFAULTS, itemMode: "up", colorMode: "gradual" };
+  await startPresentation(page, s);
+  await page.clock.runFor(5_000);
+  await hold(page);
+  await expect(box(page)).toBeVisible();
+  await expect(box(page)).not.toHaveClass(/\bgradual\b/);
+  expect(await warnMix(box(page))).toBe("");
+});

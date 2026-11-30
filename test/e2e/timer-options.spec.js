@@ -1773,9 +1773,10 @@ test("[v3-colours] the English accessible names and labels", async ({ page }) =>
 
 test("[v3-colours] the old yellow-only wording and the countdown-only note are gone", async ({ page }) => {
   await openTimerDialog(page, { sermon: timed() });
+  // gradual first: once no visible timer uses warn, the gradual checkbox is disabled
+  await gradual(page).check();
   await itemWarn(page).uncheck();
   await totalWarn(page).uncheck();
-  await gradual(page).check();
   const text = await dialog(page).evaluate((el) => el.textContent);
   for (const old of ["Amarelo nos últimos", "Transição gradual para o amarelo", "o limite de amarelo", "As cores só valem para cronômetros regressivos."]) {
     expect(text, `"${old}" is gone`).not.toContain(old);

@@ -545,3 +545,74 @@ for (const theme of ["light", "dark"]) {
     });
   });
 }
+
+// ---------------------------------------------------------------------------
+// Review fixes: gradual contrast, pausing by touch, countdown tooltip
+// ---------------------------------------------------------------------------
+
+/** Text colour and the composited background (element over the page) as opaque rgb strings, via a canvas. */
+const paintedColours = (locator) =>
+  locator.evaluate((target) => {
+    const cv = document.createElement("canvas");
+    cv.width = cv.height = 1;
+    const ctx = cv.getContext("2d", { willReadFrequently: true });
+    const read = () => {
+      const [r, g, b] = ctx.getImageData(0, 0, 1, 1).data;
+      return `rgb(${r}, ${g}, ${b})`;
+    };
+    const chain = [];
+    for (let n = target; n; n = n.parentElement) chain.unshift(getComputedStyle(n).backgroundColor);
+    ctx.fillStyle = "#808080";
+    ctx.fillRect(0, 0, 1, 1);
+    for (const c of chain) {
+      ctx.fillStyle = c;
+      ctx.fillRect(0, 0, 1, 1);
+    }
+    const background = read();
+    ctx.fillStyle = getComputedStyle(target).color;
+    ctx.fillRect(0, 0, 1, 1);
+    return { color: read(), background };
+  });
+
+for (const theme of ["light", "dark"]) {
+  test.describe(`${theme} theme, gradual`, () => {
+    test.use({ colorScheme: theme });
+
+    test(`[T-2][review] ${theme}: gradual timers stay readable (>= 4:1) at every step of the fade`, async ({ page }) => {
+      await startPresentation(page, timed({ ...DEFAULTS, totalMode: "down", colorMode: "gradual" }));
+      await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
+      for (let s = 0; s <= 60; s += 3) {
+        await hold(page);
+        for (const [name, target] of [["item digits", itemText(page)], ["item label", box(page).locator("span")], ["total", total(page)]]) {
+          const c = await paintedColours(target);
+          const mix = await warnMix(name === "total" ? total(page) : box(page));
+          expect(contrast(c.color, c.background), `${theme} ${name} at ${s}s (mix ${mix}): ${c.color} on ${c.background}`).toBeGreaterThanOrEqual(4);
+        }
+        await release(page);
+        await page.clock.runFor(3000);
+      }
+    });
+  });
+}
+
+test("[T-3][review] with the general timer hidden, a click on the item timer pauses and resumes", async ({ page }) => {
+  await startPresentation(page, timed({ ...DEFAULTS, show: "item" }));
+  await page.clock.runFor(300);
+  await expect(total(page)).toBeHidden();
+  await box(page).click();
+  await page.clock.runFor(300);
+  await expect(box(page)).toHaveClass(/\bpaused\b/);
+  await box(page).click();
+  await page.clock.runFor(300);
+  await expect(box(page)).not.toHaveClass(/\bpaused\b/);
+});
+
+test("[T-3][review] the general timer's tooltip says time left in countdown mode and total time when counting up", async ({ page }) => {
+  await startPresentation(page, timed({ ...DEFAULTS, totalMode: "down" }));
+  await page.clock.runFor(300);
+  await expect(total(page)).toHaveAttribute("title", /^Tempo restante/);
+  await openApp(page, { sermon: timed(), clock: false });
+  await page.keyboard.press("ArrowRight");
+  await page.waitForTimeout(400);
+  await expect(total(page)).toHaveAttribute("title", /^Tempo total/);
+});

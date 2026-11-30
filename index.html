@@ -2303,7 +2303,7 @@ globalThis.PulpitBoot = Object.freeze({ applyAppearance });
      ========================================================================== */
   #view-editor {
     padding: 0; display: flex; flex-direction: column; overflow: hidden; line-height: 1.4;
-    --ed-rail-w: 220px; --ed-thumb-w: 160px; --ed-thumb-scale: .125; --ed-pad: 24px;
+    --ed-tap: 36px; --ed-rail-w: 220px; --ed-thumb-w: 160px; --ed-thumb-scale: .125; --ed-pad: 24px;
   }
   #view-editor [data-field] { cursor: text; border-radius: 4px; -webkit-user-select: text; user-select: text; }
   #view-editor [data-field]:hover:not(:focus) { outline: 1px dashed var(--muted); outline-offset: 4px; }
@@ -2320,7 +2320,7 @@ globalThis.PulpitBoot = Object.freeze({ applyAppearance });
   }
   .ed-top .voltar { padding: 6px 4px; white-space: nowrap; }
   #view-editor .ed-doc-title {
-    flex: 1 1 220px; width: auto; min-width: 0; min-height: 40px; padding: 4px 10px; font-size: 20px; font-weight: 700;
+    flex: 1 1 220px; width: auto; min-width: 0; min-height: max(40px, var(--ed-tap)); padding: 4px 10px; font-size: 20px; font-weight: 700;
     background: transparent; border: 1px solid transparent; border-radius: 10px; text-overflow: ellipsis;
     transition: border-color .15s, background-color .15s;
   }
@@ -2329,7 +2329,7 @@ globalThis.PulpitBoot = Object.freeze({ applyAppearance });
   #view-editor .ed-doc-title::placeholder { color: var(--muted); font-weight: 400; opacity: 1; }
   .ed-total { color: var(--muted); font-size: 14px; white-space: nowrap; font-variant-numeric: tabular-nums; }
   .ed-history { display: flex; gap: 2px; }
-  #view-editor .ed-top button { min-height: 38px; padding: .3em 1em; font-size: 15px; white-space: nowrap; }
+  #view-editor .ed-top button { min-height: var(--ed-tap); padding: .3em 1em; font-size: 15px; white-space: nowrap; }
   #view-editor .ed-history button { width: 38px; padding: 0; border-color: transparent; font-size: 20px; color: var(--muted); }
   #view-editor .ed-history button:hover:not(:disabled) { color: var(--fg); border-color: var(--faint); }
   #view-editor #btnDesign[aria-expanded="true"] { border-color: var(--accent); }
@@ -2344,7 +2344,7 @@ globalThis.PulpitBoot = Object.freeze({ applyAppearance });
   @keyframes ed-pop { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
   .ed-design-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
   .ed-design h2 { margin: 8px 0 4px; font-size: 18px; }
-  #view-editor .ed-design-head button { min-height: 36px; min-width: 36px; padding: 0; border-color: transparent; color: var(--muted); }
+  #view-editor .ed-design-head button { min-height: var(--ed-tap); min-width: var(--ed-tap); padding: 0; border-color: transparent; color: var(--muted); }
   .ed-design fieldset { margin: 10px 0; }
   .ed-design .hint { margin: 8px 0 0; }
   .ed-design-reset { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; margin: 10px 0; }
@@ -2380,6 +2380,7 @@ globalThis.PulpitBoot = Object.freeze({ applyAppearance });
   }
   .ed-thumb.ed-selected .ed-thumb-view { box-shadow: 0 0 0 2px var(--accent); }
   .ed-thumb-view .ed-frame { position: absolute; left: 0; top: 0; transform: scale(var(--ed-thumb-scale)); overflow: hidden; }
+  .ed-thumb-view .texto { overflow: hidden; }
   .ed-thumb-caption { grid-column: 2; display: flex; justify-content: space-between; gap: 8px; margin-top: 4px; font-size: 12px; line-height: 1.3; color: var(--muted); }
   .ed-thumb-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .ed-thumb.ed-selected .ed-thumb-title { color: var(--fg); }
@@ -2400,7 +2401,7 @@ globalThis.PulpitBoot = Object.freeze({ applyAppearance });
   .ed-thumb-menu, .ed-insert { -webkit-user-select: none; user-select: none; }
   .ed-empty { margin: 14px 4px 8px; font-size: 14px; color: var(--muted); }
   #view-editor #btnAddSlide {
-    width: 100%; margin-top: 10px; min-height: 40px; border: 1px dashed var(--muted); border-radius: 12px; color: var(--muted); font-size: 14px;
+    width: 100%; margin-top: 10px; min-height: var(--ed-tap); border: 1px dashed var(--muted); border-radius: 12px; color: var(--muted); font-size: 14px;
     transition: color .15s, border-color .15s, background-color .15s;
   }
   #view-editor #btnAddSlide:hover:not(:disabled) { color: var(--fg); border-color: var(--fg); background: var(--panel); }
@@ -2413,13 +2414,13 @@ globalThis.PulpitBoot = Object.freeze({ applyAppearance });
   .ed-main > * { max-width: 1120px; margin-left: auto; margin-right: auto; }
   .ed-slidebar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-bottom: 10px; }
   #edSlideName { font-weight: 600; margin-right: 4px; }
-  #view-editor .ed-slidebar button { min-height: 36px; padding: .2em .9em; font-size: 14px; color: var(--muted); border-color: var(--faint); }
+  #view-editor .ed-slidebar button { min-height: var(--ed-tap); padding: .2em .9em; font-size: 14px; color: var(--muted); border-color: var(--faint); }
   #view-editor .ed-slidebar button:hover:not(:disabled) { color: var(--fg); border-color: var(--muted); }
   #view-editor #edDelete:hover:not(:disabled) { color: var(--danger); border-color: var(--danger); }
   .ed-time { display: flex; align-items: center; gap: 4px; margin-left: auto; font-size: 14px; color: var(--muted); }
   .ed-time-label { margin-right: 4px; }
-  #view-editor .ed-time button { min-height: 32px; width: 32px; padding: 0; border-radius: 50%; font-size: 18px; line-height: 1; }
-  #view-editor #edMinutes { width: 4.4em; min-height: 32px; padding: 2px 6px; text-align: center; font-variant-numeric: tabular-nums; border-radius: 8px; }
+  #view-editor .ed-time button { min-height: var(--ed-tap); width: var(--ed-tap); padding: 0; border-radius: 50%; font-size: 18px; line-height: 1; }
+  #view-editor #edMinutes { width: 4.4em; min-height: var(--ed-tap); padding: 2px 6px; text-align: center; font-variant-numeric: tabular-nums; border-radius: 8px; }
 
   /* tela do slide */
   .ed-canvas { margin-bottom: 4px; }
@@ -2460,7 +2461,7 @@ globalThis.PulpitBoot = Object.freeze({ applyAppearance });
   /* notas (o painel lateral, editável) */
   .ed-notes { margin-top: 18px; }
   .ed-notes-head { margin: 0 !important; font-size: 16px !important; }
-  #view-editor #edNotesToggle { gap: .5em; min-height: 36px; padding: .2em .4em; border: 0; border-radius: 8px; color: var(--fg); font-weight: 600; }
+  #view-editor #edNotesToggle { gap: .5em; min-height: var(--ed-tap); padding: .2em .4em; border: 0; border-radius: 8px; color: var(--fg); font-weight: 600; }
   #view-editor #edNotesToggle::after {
     content: ""; width: .45em; height: .45em; border: solid var(--muted); border-width: 0 2px 2px 0; transform: translateY(-.1em) rotate(45deg); transition: transform .15s;
   }
@@ -2475,7 +2476,7 @@ globalThis.PulpitBoot = Object.freeze({ applyAppearance });
   #edNotesBody .ed-note-label {
     flex: 1; min-width: 0; margin: 0; color: var(--accent); text-transform: uppercase; letter-spacing: .12em; font-size: 12.5px; font-weight: 700;
   }
-  #view-editor .ed-note-menu { flex: none; min-height: 30px; padding: .1em .7em; border-color: transparent; color: var(--muted); font-size: 13px; letter-spacing: .02em; }
+  #view-editor .ed-note-menu { flex: none; min-height: var(--ed-tap); padding: .1em .7em; border-color: transparent; color: var(--muted); font-size: 13px; letter-spacing: .02em; }
   #view-editor .ed-note-menu:hover:not(:disabled), #view-editor .ed-note-menu[aria-expanded="true"] { color: var(--fg); border-color: var(--faint); }
   #edNotesBody p { margin: 0 0 .7em; color: inherit; }
   #edNotesBody ol { margin: 0; padding-left: 1.4em; list-style: lower-alpha; }
@@ -2483,7 +2484,7 @@ globalThis.PulpitBoot = Object.freeze({ applyAppearance });
   #edNotesBody em, #edNotesBody strong { color: var(--fg); }
   #edNotesBody p.nada { margin: 24px 0 0; color: var(--muted); }
   #edNotesBody p.ed-note-text { white-space: pre-wrap; }
-  #view-editor #edAddNote { margin-top: 18px; min-height: 36px; border-style: dashed; border-color: var(--muted); color: var(--muted); font-size: 14px; }
+  #view-editor #edAddNote { margin-top: 18px; min-height: var(--ed-tap); border-style: dashed; border-color: var(--muted); color: var(--muted); font-size: 14px; }
   #view-editor #edAddNote:hover:not(:disabled) { color: var(--fg); border-color: var(--fg); }
   .ed-foot { margin-top: 20px; }
   .ed-foot .hint { margin: 0; }
@@ -2494,7 +2495,7 @@ globalThis.PulpitBoot = Object.freeze({ applyAppearance });
     border-radius: 12px; box-shadow: 0 14px 40px rgba(0, 0, 0, .38); animation: ed-pop .14s var(--ease);
   }
   #view-editor .ed-menu button {
-    display: flex; width: 100%; justify-content: flex-start; gap: .6em; min-height: 38px; padding: .3em .8em .3em .6em; border: 0; border-radius: 8px;
+    display: flex; width: 100%; justify-content: flex-start; gap: .6em; min-height: var(--ed-tap); padding: .3em .8em .3em .6em; border: 0; border-radius: 8px;
     font-size: 15px; text-align: left; white-space: nowrap;
   }
   #view-editor .ed-menu button::before { content: ""; flex: none; width: .9em; height: .9em; }
@@ -2567,11 +2568,11 @@ globalThis.PulpitBoot = Object.freeze({ applyAppearance });
     #edCanvas .ed-frame .topicos li { font-size: clamp(20px, 3.6vw, 34px); }
   }
   @media (max-width: 767px) {
-    #view-editor :is(button, input:not([type=radio]):not([type=checkbox])) { min-height: 44px; }
-    #view-editor .ed-top button, #view-editor .ed-slidebar button, #view-editor .ed-design-head button, #view-editor .ed-time button { min-height: 44px; }
-    #view-editor .ed-history button, #view-editor .ed-time button, #view-editor .ed-design-head button { min-width: 44px; }
+    .view :is(button, select, textarea, input:not([type=radio]):not([type=checkbox]):not([type=file])) { min-height: 44px; }
+    .view label.choice { min-height: 44px; }
+    #view-editor { --ed-tap: 44px; }
+    #view-editor .ed-history button { min-width: 44px; }
     #view-editor .ed-thumb-menu { width: 44px; height: 44px; }
-    #view-editor #edMinutes { min-height: 44px; }
     #view-editor #edAddPoint { min-width: 44px; min-height: 44px; }
     #view-editor input[type=color] { height: 44px; }
   }
@@ -2934,6 +2935,7 @@ function activate(sermon, fresh = false) {
   restorePinnedPanel();
   renderLibrary();
   selected = 0;
+  customAccent = false;
   history = core.createHistory({ sermon: loaded, selected: 0 }, core.EDITOR_HISTORY.limit);
   hideToast();
   applyLook();
@@ -3484,10 +3486,12 @@ function checkRadio(name, value) {
   if (radio) radio.checked = true;
 }
 
+let customAccent = false; // "Personalizada" was chosen in this session: keep it checked even when the color equals a preset
+
 function refreshDesign() {
   const look = lookOf(working.sermon);
   checkRadio("theme", settings.theme);
-  checkRadio("accent", core.accentPresetId(look.accent));
+  checkRadio("accent", customAccent ? "custom" : core.accentPresetId(look.accent));
   checkRadio("font", look.font);
   $("accentCustom").value = look.accent;
   $("btnAppearanceReset").disabled = !working.sermon.appearance;
@@ -3531,13 +3535,17 @@ function bindDesign() {
   on($("fontGroup"), "change", (e) => changeLook({ font: e.target.value }));
   on($("accentChoices"), "change", (e) => {
     const preset = core.ACCENT_PRESETS.find((p) => p.id === e.target.value);
+    customAccent = !preset;
     changeLook({ accent: preset ? preset.hex : $("accentCustom").value });
   });
   on($("accentCustom"), "input", (e) => {
-    checkRadio("accent", "custom");
+    customAccent = true;
     changeLook({ accent: e.target.value }, { key: "appearance:accent" });
   });
-  on($("btnAppearanceReset"), "click", () => changeLook({ accent: null, font: null }));
+  on($("btnAppearanceReset"), "click", () => {
+    customAccent = false;
+    changeLook({ accent: null, font: null });
+  });
   on($("edDesign"), "focusout", (e) => {
     if (e.relatedTarget && !$("edDesign").contains(e.relatedTarget) && e.relatedTarget !== $("btnDesign")) setDesign(false);
   });
@@ -4219,7 +4227,7 @@ function buildThumb(slide, k) {
   const li = el(
     "li", { class: "ed-thumb", role: "option", "data-index": k, tabindex: "-1", "aria-selected": "false" },
     el("span", { class: "ed-thumb-num", "aria-hidden": "true" }),
-    el("div", { class: "ed-thumb-view", "aria-hidden": "true" }),
+    el("div", { class: "ed-thumb-view", "aria-hidden": "true", inert: true }),
     el("span", { class: "ed-thumb-caption" }, el("span", { class: "ed-thumb-title" }), el("span", { class: "ed-thumb-time" })),
     slide.type !== "cover" && el("button", { type: "button", class: "ed-thumb-menu", tabindex: "-1", "aria-haspopup": "menu" }, "⋯"),
     el("button", { type: "button", class: "ed-insert", tabindex: "-1" }, "+")
@@ -4557,18 +4565,9 @@ function enterTarget(node) {
 
 const noteBodyFirst = (article) => article.querySelector(".ed-note-entry, .ed-note-text");
 
-let ownBreak = false;
-
 /** A new line inside a multi-line field: the browser's own line break in plain-text mode (it keeps the caret on the new line), else a typed "\n". */
 function insertBreak(node) {
-  if (EDIT_MODE === "plaintext-only") {
-    ownBreak = true;
-    try {
-      if (document.execCommand("insertLineBreak")) return;
-    } finally {
-      ownBreak = false;
-    }
-  }
+  if (EDIT_MODE === "plaintext-only" && document.execCommand("insertLineBreak")) return;
   insertPlain(node, "\n");
 }
 
@@ -4619,8 +4618,13 @@ function onFieldBeforeInput(node, e) {
   if (type === "insertParagraph" || type === "insertLineBreak") {
     const sel = selectionOffsets(node) || { start: 0, end: 0 };
     const full = def.max && node.textContent.length - (sel.end - sel.start) >= def.max;
-    if (!ownBreak || full) e.preventDefault();
-    return ownBreak || full ? undefined : enterPressed(node);
+    if (def.multi && EDIT_MODE === "plaintext-only" && !full) return; // the browser's own line break keeps the caret on the new line
+    e.preventDefault();
+    return full ? undefined : enterPressed(node);
+  }
+  if (type === "insertText" && typeof e.data === "string" && /[\r\n]/.test(e.data)) {
+    e.preventDefault();
+    return pastePlain(node, e.data.replace(/\r\n?/g, "\n"));
   }
   if (type === "deleteContentBackward" && def.list && backspaceInEntry(node)) return e.preventDefault();
   if (type === "deleteContentBackward" && node.dataset.field === "noteLabel" && backspaceInLabel(node)) return e.preventDefault();
@@ -4671,13 +4675,16 @@ function onFieldKeydown(node, e) {
   }
 }
 
+/** Plain text arriving as one piece (paste, a long insert): several lines become several entries in a list, else it is inserted as is. */
+function pastePlain(node, text) {
+  if (text === "") return;
+  if (defOf(node).list && /\n/.test(text.replace(/\n+$/, ""))) pasteIntoList(node, text);
+  else insertPlain(node, text);
+}
+
 function onFieldPaste(node, e) {
   e.preventDefault();
-  const text = plainTextOf(e.clipboardData);
-  if (text === "") return;
-  const def = defOf(node);
-  if (def.list && /\n/.test(text.replace(/\n+$/, ""))) pasteIntoList(node, text);
-  else insertPlain(node, text);
+  pastePlain(node, plainTextOf(e.clipboardData));
 }
 
 /** A multi-line paste into a list entry becomes several entries (blank lines dropped). */
@@ -4949,6 +4956,7 @@ function applyHistory(direction) {
   const inside = (id) => $(id).contains(active);
   const keepFocus = active && active !== document.body && !inside("edCanvas") && !inside("edNotes") && !inside("edThumbs");
   history = direction < 0 ? core.historyUndo(history) : core.historyRedo(history);
+  customAccent = false;
   working.sermon = JSON.parse(JSON.stringify(history.present.sermon));
   selected = history.present.selected;
   working.dirty = true;
@@ -5042,10 +5050,11 @@ function autoScroll() {
   const box = rail.getBoundingClientRect();
   const point = axis === "y" ? drag.y : drag.x;
   const [start, end] = axis === "y" ? [box.top, box.bottom] : [box.left, box.right];
-  const depth = (distance) => Math.min(1, (DRAG.edge - distance) / (DRAG.edge / 2));
+  // Within 40 px of either end of the rail (a little beyond it counts too); the deeper into the band, the faster, up to 12 px a frame.
+  const depth = (into) => Math.min(1, into / (DRAG.edge / 2));
   let step = 0;
-  if (point < start + DRAG.edge) step = -Math.ceil(DRAG.step * depth(Math.max(0, point - start)));
-  else if (point > end - DRAG.edge) step = Math.ceil(DRAG.step * depth(Math.max(0, end - point)));
+  if (point >= start - DRAG.edge && point < start + DRAG.edge) step = -Math.ceil(DRAG.step * depth(start + DRAG.edge - point));
+  else if (point > end - DRAG.edge && point <= end + DRAG.edge) step = Math.ceil(DRAG.step * depth(point - (end - DRAG.edge)));
   if (step !== 0) {
     if (axis === "y") rail.scrollTop += step;
     else rail.scrollLeft += step;
@@ -5269,6 +5278,15 @@ function renderEditor() {
   refreshDesign();
 }
 
+/** The editor's slides are only in the page while the editor is shown, so other views never find them. */
+function clearEditor() {
+  quietly(() => {
+    thumbList().replaceChildren();
+    $("edCanvas").replaceChildren();
+    $("edNotesBody").replaceChildren();
+  });
+}
+
 function refreshEditor() {
   if (!core.sermonsEqual(history.present.sermon, working.sermon)) history = core.createHistory({ sermon: working.sermon, selected }, core.EDITOR_HISTORY.limit);
   const status = $("editorStatus");
@@ -5293,6 +5311,7 @@ function route() {
   hideToast();
   closeMenu();
   setDesign(false);
+  if (target.view !== "editor") clearEditor();
   document.querySelectorAll(".view").forEach((section) => (section.hidden = section.id !== `view-${target.view}`));
   target.enter();
   if (target === PRESENTER_ROUTE) return;

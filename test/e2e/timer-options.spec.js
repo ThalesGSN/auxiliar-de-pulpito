@@ -406,11 +406,12 @@ test("[T-4] an out-of-range percentage is never stored: clamped to 5..50 or igno
 
 test("[v2-dialog][T-1] every control is stored in the working copy's sermon.timers and survives a reload", async ({ page }) => {
   await openTimerDialog(page, { sermon: timed() });
+  // the colour controls first: once no visible timer counts down they are disabled
+  await setWarnPercent(page, 35);
+  await gradual(page).check();
   await totalMode(page).selectOption("down");
   await showTotal(page).uncheck();
   await itemMode(page).selectOption("up");
-  await setWarnPercent(page, 35);
-  await gradual(page).check();
   const all = { ...DEFAULTS, showTotal: false, totalMode: "down", itemMode: "up", warnPercent: 35, colorMode: "gradual" };
   await expect.poll(() => storedTimers(page)).toEqual(all);
   expect((await workingCopy(page)).dirty).toBe(true);
@@ -499,15 +500,12 @@ test("[v2-dialog] changing the example forks it, like the appearance controls do
 // Presenter
 // ---------------------------------------------------------------------------
 
-test("[v2-switch] timers switched off: both timers hidden, the counter still shows, and T still pauses", async ({ page }) => {
+test("[v2-switch] timers switched off: both timers hidden, the counter still shows, and T does nothing", async ({ page }) => {
   await startPresentation(page, timed({ ...DEFAULTS, enabled: false }));
   await page.clock.runFor(300);
   await expect(count(page)).toBeVisible();
   await expect(total(page)).toBeHidden();
   await expect(box(page)).toBeHidden();
-  await page.keyboard.press("t");
-  await page.clock.runFor(300);
-  await expect(total(page)).toHaveClass(/paused/);
   await page.keyboard.press("t");
   await page.clock.runFor(300);
   await expect(total(page)).not.toHaveClass(/paused/);

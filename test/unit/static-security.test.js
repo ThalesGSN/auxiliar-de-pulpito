@@ -10,6 +10,7 @@ const CSP =
 
 const SCRIPT_OPEN_TAGS = [
   '<script type="application/json" id="example-sermon">',
+  '<script type="application/json" id="example-sermon-en">',
   '<script id="pulpit-core">',
   '<script id="pulpit-boot">',
   '<script id="pulpit-ui">',
@@ -68,10 +69,11 @@ test("[N-13.4] the Content Security Policy meta is exact and comes before the fi
   assert.ok(firstScript >= 0 && at < firstScript, "CSP precedes every script");
 });
 
-test("[N-1.2][N-1.3] exactly four script elements, with the PLAN 3.1 opening tags, in order; no src, no module", () => {
+// The two example blocks are data (the Portuguese and the English example); the three others are the code of PLAN 3.1.
+test("[N-1.2][N-1.3] exactly five script elements, with the PLAN 3.1 opening tags plus the English example, in order; no src, no module", () => {
   const opens = [...html.matchAll(/<script\b[^>]*>/g)].map((m) => m[0]);
   assert.deepEqual(opens, SCRIPT_OPEN_TAGS);
-  assert.equal((html.match(/<\/script/g) || []).length, 4, "no </script inside a block");
+  assert.equal((html.match(/<\/script/g) || []).length, 5, "no </script inside a block");
   assert.ok(!/type="module"/.test(html));
   assert.ok(!/<link\b[^>]*rel="stylesheet"/i.test(html));
 });

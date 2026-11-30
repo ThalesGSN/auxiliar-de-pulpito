@@ -68,3 +68,48 @@ test("?lang=en in the address chooses English, is stored and leaves the address"
   expect(new URL(page.url()).hash).toBe("#/novo");
   expect(await stored(page)).toBe("en");
 });
+
+test.describe("the English example", () => {
+  test.use({ locale: "en-US" });
+
+  test("an English browser starts on the English example; #/exemplo and Load example sermon open it too", async ({ page }) => {
+    await page.goto("/app/index.html");
+    await expect(page.locator("h1.titulo")).toHaveText("No VIP section in the King’s house");
+    await expect(page.locator("#exampleBadge")).toHaveText("Example sermon");
+    const stored = await page.evaluate(() => JSON.parse(localStorage.getItem("pulpito-app:current")).sermon.id);
+    expect(stored).toBe("sermon-example");
+
+    await page.goto("/app/index.html#/exemplo");
+    await expect(page.locator("h1.titulo")).toHaveText("No VIP section in the King’s house");
+
+    await page.evaluate(() => (location.hash = "#/biblioteca"));
+    await expect(page.locator("#libCurrentExample")).toBeVisible();
+    await page.locator("#btnLoadExample").click();
+    await expect(page.locator("h1.titulo")).toHaveText("No VIP section in the King’s house");
+  });
+
+  test("editing the English example makes a copy with a new id, which a language switch leaves alone", async ({ page }) => {
+    const current = () => page.evaluate(() => JSON.parse(localStorage.getItem("pulpito-app:current")).sermon);
+    await page.goto("/app/index.html#/editar");
+    await expect(page.locator("#editorExampleNotice")).toBeVisible();
+    await page.locator("#edTitle").fill("My own title");
+    await expect(page.locator("#editorStatus")).toHaveText(/^A copy of the example was created for you to edit/);
+    await expect.poll(async () => (await current()).id).toBe("no-vip-section-in-the-king-s-house");
+    await page.evaluate(() => (location.hash = "#/"));
+    await page.locator("#btnLang").click();
+    await expect(page.locator("html")).toHaveAttribute("lang", "pt-BR");
+    await expect(page.locator("h1.titulo")).toHaveText("My own title");
+    expect((await current()).id).toBe("no-vip-section-in-the-king-s-house");
+  });
+});
+
+test("switching language swaps the unedited example for the other language's, and keeps a sermon of your own", async ({ page }) => {
+  await page.goto("/app/index.html");
+  await expect(page.locator("h1.titulo")).toHaveText("Sem área VIP na casa do Rei");
+  await page.locator("#btnLang").click();
+  await expect(page.locator("html")).toHaveAttribute("lang", "en");
+  await expect(page.locator("h1.titulo")).toHaveText("No VIP section in the King’s house");
+  await expect(page.locator("#exampleBadge")).toBeVisible();
+  await page.locator("#btnLang").click();
+  await expect(page.locator("h1.titulo")).toHaveText("Sem área VIP na casa do Rei");
+});

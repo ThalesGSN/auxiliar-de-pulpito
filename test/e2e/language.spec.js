@@ -10,8 +10,10 @@ test.describe("an English browser", () => {
   test("gets the app in English: markup, cover, views, titles and the prompt", async ({ page }) => {
     await page.goto("/app/index.html");
     await expect(page.locator("html")).toHaveAttribute("lang", "en");
-    await expect(page.locator("#coverNav > *")).toHaveText(["Edit", "New sermon", "Saved sermons", "Português"]);
-    await expect(page.locator("#btnLang")).toHaveAttribute("lang", "pt-BR");
+    await expect(page.locator("#coverNav > *")).toHaveText(["Edit"]);
+    await expect(page.locator("#btnLang")).toHaveText("EN");
+    await expect(page.locator("#btnLang")).toHaveAttribute("aria-label", "Language: English (EN). Switch to Português");
+    await expect(page.locator("#homeNew")).toHaveText("New sermon");
     await expect(page.locator("#exampleBadge")).toHaveText("Example sermon");
     await expect(page.locator("#btnDet")).toHaveText("≡ Details");
     await expect(page.locator("#btnDet")).toHaveAttribute("title", "Details (D)");
@@ -25,20 +27,22 @@ test.describe("an English browser", () => {
     await expect(page.locator("#jsonResult")).toContainText("No JSON object was found in the text");
 
     await page.evaluate(() => (location.hash = "#/biblioteca"));
+    await expect(page.locator("#libraryPanel")).toBeVisible();
     await expect(page.locator("#libraryHeading")).toHaveText("Saved sermons");
     await expect(page.locator("#btnLibExport")).toHaveText("Save file to computer");
     expect(await stored(page)).toBeNull(); // following the browser stores nothing
   });
 });
 
-test("a Portuguese browser gets Portuguese; the cover button switches to English and back, and the choice is kept", async ({ page }) => {
+test("[H-1.2] a Portuguese browser gets Portuguese; the cover button switches to English and back, and the choice is kept", async ({ page }) => {
   await page.goto("/app/index.html");
   await expect(page.locator("html")).toHaveAttribute("lang", "pt-BR");
-  await expect(page.locator("#btnLang")).toHaveText("English");
-  await expect(page.locator("#btnLang")).toHaveAttribute("lang", "en");
+  await expect(page.locator("#btnLang")).toHaveText("PT");
+  await expect(page.locator("#btnLang")).toHaveAttribute("aria-label", "Idioma: Português (PT). Mudar para English");
 
   await page.locator("#btnLang").click();
   await expect(page.locator("html")).toHaveAttribute("lang", "en");
+  await expect(page.locator("#btnLang")).toHaveText("EN");
   await expect(page.locator("#linkEdit")).toHaveText("Edit");
   expect(await stored(page)).toBe("en");
 

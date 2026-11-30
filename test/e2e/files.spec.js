@@ -10,7 +10,8 @@ const file = (name, text) => ({ name, mimeType: "application/json", buffer: Buff
 
 async function openLibrary(page, options = {}) {
   await openApp(page, { ...options, hash: "#/biblioteca" });
-  await expect(page.locator("body")).toHaveAttribute("data-view", "library");
+  await expect(page.locator("body")).toHaveAttribute("data-view", "presenter");
+  await expect(page.locator("#libraryPanel")).toBeVisible();
 }
 
 test("[N-10.2] the Abrir arquivo button opens the hidden file input", async ({ page }) => {
@@ -127,7 +128,7 @@ test("[14.5][N-10.2][N-12.3] opening a file whose working-copy write fails shows
   expect(text.indexOf(MSG_WORKING_SAVE_FAILED)).toBeGreaterThan(text.indexOf("carregado com 1 slide."));
 });
 
-test("[14.5][N-3.3][N-12.3] Carregar sermão de exemplo and opening a library entry show the warning in #libraryStatus when the write fails", async ({ page }) => {
+test("[14.5][N-3.3][N-12.3][H-2.3] Carregar sermão de exemplo and opening a library entry show the warning in #libraryStatus when the write fails", async ({ page }) => {
   const saved = fixtureJson("collision-b.json");
   await openLibrary(page, {
     sermon: fixtureJson("collision-a.json"),
@@ -137,12 +138,14 @@ test("[14.5][N-3.3][N-12.3] Carregar sermão de exemplo and opening a library en
 
   await page.locator("#btnLoadExample").click();
   await expect(page.locator("#libraryStatus")).toHaveText(MSG_WORKING_SAVE_FAILED);
+  await expect(page.locator("#libraryStatus")).toBeVisible(); // PLAN-home H-2.3: the panel stays open on a failed write
 
   await go(page, "#/biblioteca");
   await restoreWrites(page);
   await failWrites(page, KEYS.current);
   await page.getByRole("button", { name: "Abrir Sermão B", exact: true }).click();
   await expect(page.locator("#libraryStatus")).toHaveText(MSG_WORKING_SAVE_FAILED);
+  await expect(page.locator("#libraryStatus")).toBeVisible();
 });
 
 test("[14.5][N-12.3] #editorStatus keeps the warning through editor re-renders until the next successful working-copy write", async ({ page }) => {
@@ -174,7 +177,7 @@ test("[14.5][N-12.3] #editorStatus keeps the warning through editor re-renders u
 // 14.6 The library view refreshes after opening a file
 // ---------------------------------------------------------------------------
 
-test("[14.6][N-10.2][N-3.2] after opening a file in #/biblioteca, 'Sermão atual', the example flag and (atual) follow the new working copy at once", async ({ page }) => {
+test("[14.6][N-10.2][N-3.2][H-2.3] after opening a file in #/biblioteca, 'Sermão atual', the example flag and (atual) follow the new working copy at once", async ({ page }) => {
   const a = fixtureJson("collision-a.json");
   await openLibrary(page, {
     seed: { "pulpito-app:library": { version: 1, entries: [{ id: a.id, name: "Sermão A", savedAt: "2026-02-02T10:00:00.000Z", sermon: a }] } },
@@ -185,7 +188,8 @@ test("[14.6][N-10.2][N-3.2] after opening a file in #/biblioteca, 'Sermão atual
 
   await page.locator("#fileInput").setInputFiles(file("a.json", fixtureText("collision-a.json")));
   await expect(result(page)).toHaveAttribute("data-state", "success");
-  await expect(body(page)).toHaveAttribute("data-view", "library");
+  await expect(body(page)).toHaveAttribute("data-view", "presenter");
+  await expect(page.locator("#libraryPanel")).toBeVisible();
   await expect(page.locator("#libCurrentTitle")).toHaveText("Sermão A");
   await expect(page.locator("#libCurrentExample")).toBeHidden();
   await expect(page.locator(`#libraryList li.lib-item[data-id="${a.id}"] .lib-current`)).toHaveText("(atual)");

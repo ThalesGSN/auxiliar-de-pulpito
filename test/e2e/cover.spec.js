@@ -5,11 +5,8 @@ const { emptyReadingExample, EMPTY_READING_ID, EMPTY_READING_KEY } = require("./
 
 const DICA =
   "→ espaço avançar · ← voltar · D detalhes · T pausar cronômetro · F fixar painel No toque: deslize para os lados ou toque nas bordas da tela.";
-const NAV = [
-  ["linkEdit", "Editar", "#/editar"],
-  ["linkNew", "Novo sermão", "#/novo"],
-  ["linkLibrary", "Sermões salvos", "#/biblioteca"],
-]; // PLAN-editor 4.4: the Aparência link is gone
+const NAV = [["linkEdit", "Editar", "#/editar"]];
+// PLAN-editor 4.4: the Aparência link is gone. PLAN-home H-1.5: Novo sermão and Sermões salvos moved to #homeBar
 
 test(
   "[R-4.1.1][R-4.1.3][R-4.1.5][R-4.1.6] cover: label line, title, Start, hint line; top bar, progress bar and zones are hidden",
@@ -66,7 +63,7 @@ test("[R-4.1.3][R-4.1.4][R-8.5] Start, Continuar, Reiniciar do zero; Reset keeps
   expect(await readKey(page, EMPTY_READING_KEY)).toEqual(pasted);
 });
 
-test("[N-15.1][N-15.4] #coverNav has the four links in order; Enter on a focused link navigates and does not start", { tag: ["@mobile"] }, async ({ page }) => {
+test("[N-15.1][N-15.4][H-1.5] #coverNav has only the Editar link; Enter on it navigates and does not start", { tag: ["@mobile"] }, async ({ page }) => {
   await openApp(page);
   const nav = page.getByRole("navigation", { name: "Mais opções" });
   await expect(nav).toHaveAttribute("id", "coverNav");
@@ -77,6 +74,7 @@ test("[N-15.1][N-15.4] #coverNav has the four links in order; Enter on a focused
     await expect(links.nth(k)).toHaveAttribute("href", NAV[k][2]);
   }
 
+  await expect(nav.locator("button")).toHaveCount(0);
   await expect(page.locator("#linkAppearance")).toHaveCount(0);
   await page.locator("#linkEdit").focus();
   await page.keyboard.press("Enter");
@@ -87,7 +85,7 @@ test("[N-15.1][N-15.4] #coverNav has the four links in order; Enter on a focused
 });
 
 test("[N-15.4] every cover link reaches its view", async ({ page }) => {
-  const views = ["editor", "new", "library"];
+  const views = ["editor"];
   await openApp(page);
   for (let k = 0; k < NAV.length; k++) {
     await page.locator(`#${NAV[k][0]}`).click();
@@ -153,9 +151,9 @@ for (const key of ["Enter", "Space"]) {
   });
 }
 
-test("[14.8][N-15.4] Enter on a focused cover link still follows the link", async ({ page }) => {
+test("[14.8][N-15.4][H-1.4] Enter on a focused cover link still follows the link", async ({ page }) => {
   await openApp(page);
-  await page.locator("#linkNew").focus();
+  await page.locator("#homeNew").focus();
   await page.keyboard.press("Enter");
   await expect(page.locator("body")).toHaveAttribute("data-view", "new");
 });

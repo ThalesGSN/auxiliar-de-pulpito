@@ -6,8 +6,8 @@ const ROUTES = [
   { hash: "#/prompt", view: "prompt", section: "view-prompt", h1: "promptHeading", text: "Gerar slides com IA" },
   { hash: "#/editar", view: "editor", section: "view-editor", h1: "editorHeading", text: "Editar sermão" },
   { hash: "#/novo", view: "new", section: "view-new", h1: "newHeading", text: "Novo sermão" },
-  { hash: "#/biblioteca", view: "library", section: "view-library", h1: "libraryHeading", text: "Sermões salvos" },
 ];
+// PLAN-home H-2.8: #/biblioteca opens the panel, see sidepanel.spec.js
 // PLAN-editor 4.3: #/aparencia is gone and is treated like any unknown hash.
 const SECTIONS = ROUTES.map((r) => r.section);
 
@@ -50,9 +50,11 @@ test("[N-1.5] the browser Back button returns to the previous view", async ({ pa
   await go(page, "#/prompt");
   await expect(page.locator("body")).toHaveAttribute("data-view", "prompt");
   await go(page, "#/biblioteca");
-  await expect(page.locator("body")).toHaveAttribute("data-view", "library");
+  await expect(page.locator("body")).toHaveAttribute("data-view", "presenter");
+  await expect(page.locator("#libraryPanel")).toBeVisible();
   await page.goBack();
   await expect(page.locator("body")).toHaveAttribute("data-view", "prompt");
+  await expect(page.locator("#libraryPanel")).toBeHidden();
   await page.goBack();
   await expect(page.locator("body")).toHaveAttribute("data-view", "presenter");
   await expect(page.locator("#stage")).toBeVisible();

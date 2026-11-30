@@ -10,32 +10,34 @@ The whole app is a single HTML file. It runs entirely in your browser: no server
 
 ## Quick start
 
-1. **Generate the prompt.** Open the app, choose **Novo sermão** and then **Gerar slides do sermão com IA**. Optionally type how many minutes the sermon should last, then click **Copiar prompt**.
+1. **Generate the prompt.** Open the app, click **+ Novo sermão** at the top right of the cover and then **Gerar slides do sermão com IA**. Optionally type how many minutes the sermon should last, then click **Copiar prompt**.
 2. **Ask any chatbot.** Paste the prompt into the chatbot you use (ChatGPT, Claude, Gemini, Copilot and so on), then paste your sermon text right after it, or attach the file if the chatbot accepts files. It replies with a block of JSON.
 3. **Paste the reply back.** Paste the chatbot's reply into **Resposta do chatbot (JSON)** and click **Gerar slides**. Then click **Ir para a apresentação** and **Start**.
 
-Before Sunday, save a copy: **Sermões salvos → Salvar arquivo no computador** (or **Salvar no Google Drive**). See [your data](#your-data-stays-in-your-browser) for why.
+Before Sunday, save a copy: open the **☰** menu (**Sermões salvos**) → **Salvar arquivo no computador** (or **Salvar no Google Drive**). See [your data](#your-data-stays-in-your-browser) for why.
 
 ## Screenshots
 
 | | |
 |---|---|
-| ![Cover of the example sermon, dark theme](docs/screenshots/cover-dark.png) | ![An item slide with its countdown and the total timer, with the notes panel pinned beside it](docs/screenshots/slide-pinned-dark.png) |
-| Cover, dark theme | Notes panel pinned beside the slide |
+| ![Cover of the example sermon with the action bar: menu, language, theme switch and new sermon, dark theme](docs/screenshots/home-en-dark-desktop.png) | ![An item slide with its countdown and the total timer, with the notes panel pinned beside it](docs/screenshots/slide-pinned-dark.png) |
+| Cover with the action bar, dark theme | Notes panel pinned beside the slide |
 | ![The same app in the light theme, with a blue accent and the Charter font; the item timer has turned yellow](docs/screenshots/slide-light-custom.png) | ![The prompt generator, with a 30-minute total](docs/screenshots/prompt.png) |
 | Light theme, blue accent, Charter font | Prompt generator |
 | ![The slide editor: numbered thumbnails on the left, the selected slide edited in place, its time in the slide bar and its notes below](docs/screenshots/editor.png) | ![The editor's Design popover: the sermon's accent color and font, and the device theme](docs/screenshots/appearance.png) |
 | Slide editor | Design: this sermon's color and font |
-| ![Human-readable import errors that name the slide and the field](docs/screenshots/import-errors.png) | ![Saved sermons, with the storage notice](docs/screenshots/library.png) |
-| Import errors name the slide and the field | Saved sermons |
+| ![Human-readable import errors that name the slide and the field](docs/screenshots/import-errors.png) | ![The Saved sermons side panel in the light theme, with the storage notice and two saved sermons](docs/screenshots/panel-en-light-desktop.png) |
+| Import errors name the slide and the field | Saved sermons side panel, light theme |
 | <img src="docs/screenshots/editor-mobile.png" alt="The editor on a phone: a horizontal strip of slides above the slide being edited" width="260"> | |
 | The editor on a phone | |
+| <img src="docs/screenshots/home-pt-light-mobile.png" alt="The cover on a phone, in Portuguese and the light theme, with the action bar" width="260"> | <img src="docs/screenshots/panel-pt-dark-mobile.png" alt="The Sermões salvos side panel on a phone, in Portuguese and the dark theme" width="260"> |
+| The cover on a phone | The saved sermons panel on a phone |
 | <img src="docs/screenshots/mobile-slide.png" alt="An item slide on a phone" width="260"> | ![The reading slide with Tiago 2.1-13 in the Bíblia Livre Para Todos](docs/screenshots/reading-dark.png) |
 | On a phone | Reading slide, with the text of the Bíblia Livre Para Todos |
 
 ## Features
 
-The app speaks **Portuguese and English**. It follows the browser's language (Portuguese for `pt`, English otherwise); the **English** / **Português** button on the cover switches and remembers the choice on that device, and `?lang=en` or `?lang=pt` in a link picks one. The chatbot prompt comes in the same language as the app, and the chatbot always writes the slides in the sermon's own language.
+The app speaks **Portuguese and English**. It follows the browser's language (Portuguese for `pt`, English otherwise); the globe button (**🌐 PT** / **🌐 EN**) at the top right of the cover and in the editor's top bar switches and remembers the choice on that device, and `?lang=en` or `?lang=pt` in a link picks one. The chatbot prompt comes in the same language as the app, and the chatbot always writes the slides in the sermon's own language.
 
 ### While preaching
 - One sermon part per screen: a short title you can read at a glance and up to three reminders.
@@ -50,7 +52,7 @@ The app speaks **Portuguese and English**. It follows the browser's language (Po
 - **Prompt generator** for any chatbot: plain text, no plugins, no special syntax.
 - **JSON import** that tolerates chatbot habits (code fences, text around the JSON, `"2,5"` minutes) and explains every problem in plain language, naming the slide and the field.
 - **Slide editor** to write a sermon from scratch or adjust an imported one. See [The slide editor](#the-slide-editor).
-- **Saved sermons** in the browser (save, open, rename, delete), plus **Salvar arquivo** and **Abrir arquivo** to keep real `.srm` files, and optional **Google Drive** save and open.
+- **Saved sermons** in the browser, in a side panel opened with **☰** on the cover (save, open, rename, delete), plus **Salvar arquivo** and **Abrir arquivo** to keep real `.srm` files, and optional **Google Drive** save and open.
 - A **Sermão de exemplo** that is always available, so the app is never empty.
 
 ### The slide editor
@@ -70,7 +72,7 @@ Open it with **Editar** on the cover. It works like a presentation program, not 
 Open **Design** in the editor's top bar:
 
 - **Accent color and font belong to the sermon.** Each sermon keeps its own, and they travel in its `.srm` file. Choose one of five presets or any custom color; it is adjusted automatically so labels keep a contrast of at least 4.5:1. Five sermon fonts suited to reading from the pulpit are available; all are system fonts, so they work offline. **Usar padrão** goes back to the default.
-- **Light and dark themes belong to the device.** The app follows your device's setting until you choose one.
+- **Light and dark themes belong to the device.** The app follows your device's setting until you choose one. The sun/moon switch at the top right of the cover (and in the editor) picks light or dark for this device; **Design → Tema neste aparelho → Seguir o sistema** goes back to following the device.
 
 ### Keyboard and touch
 
@@ -95,7 +97,7 @@ On touch screens, tap the left or right edge, or swipe sideways, to change slide
 
 ## Google Drive (optional)
 
-In **Sermões salvos**, **Salvar no Google Drive** saves the current sermon as `<title>.srm` in a **Lighthouse app** folder in your Drive. Saving again replaces that file. **Abrir do Google Drive** lists those files as cards with the sermon's title, passage, number of slides and total time, plus the file name. The open button loads a sermon through the same checks as a local file; the trash button moves the file to Drive's trash after asking, where it can be restored for 30 days. The card details are saved with the file as Drive `appProperties`, so files saved before this existed show only their file name until saved again.
+In the **Sermões salvos** panel (**☰**), **Salvar no Google Drive** saves the current sermon as `<title>.srm` in a **Lighthouse app** folder in your Drive. Saving again replaces that file. **Abrir do Google Drive** lists those files as cards with the sermon's title, passage, number of slides and total time, plus the file name. The open button loads a sermon through the same checks as a local file; the trash button moves the file to Drive's trash after asking, where it can be restored for 30 days. The card details are saved with the file as Drive `appProperties`, so files saved before this existed show only their file name until saved again.
 
 - The first click sends you to Google's sign-in page and back. No Google script runs inside the app.
 - The app asks only for the `drive.file` permission, so it sees just the files it created. It cannot read the rest of your Drive.
@@ -244,8 +246,8 @@ npm test
 
 - [`app/index.html`](app/index.html) is the whole app: inline CSS and four inline scripts. The example sermon is a JSON block. The pure logic (`PulpitCore`: validation, parsing, storage, colors, the prompt) never touches the page, so Node can test it directly. A tiny boot script applies the theme before the first paint, and the last script draws the interface.
 - There is no build step and there are no dependencies at run time.
-- [`index.html`](index.html) at the root is the landing page (Portuguese, with an English switch). It was designed with the [Taste Skill](https://www.tasteskill.dev/) kit, whose CSS and scripts it loads from [`assets/`](assets); its fonts are self-hosted, so it makes no request to another site. Its buttons open the app, the example sermon (`app/#/exemplo`, a deep link that makes the example current and shows its cover, asking first if there are unsaved changes) and **Sermões salvos** (`app/#/biblioteca`) to open a `.srm` file.
-- The interface is in Brazilian Portuguese. The JSON field names are in English.
+- [`index.html`](index.html) at the root is the landing page (Portuguese, with an English switch). It was designed with the [Taste Skill](https://www.tasteskill.dev/) kit, whose CSS and scripts it loads from [`assets/`](assets); its fonts are self-hosted, so it makes no request to another site. Its buttons open the app, the example sermon (`app/#/exemplo`, a deep link that makes the example current and shows its cover, asking first if there are unsaved changes) and **Sermões salvos** (`app/#/biblioteca`, which opens the cover with the **Sermões salvos** panel open) to open a `.srm` file.
+- The interface is in Portuguese and English. The JSON field names are always in English.
 - It was developed test-first. [`PLAN.md`](PLAN.md) is the specification, and [`lighthouse-app-requirements.md`](lighthouse-app-requirements.md) lists every requirement. The tests were written from those documents before the implementation, and each test names the requirements it covers.
 
 ```
@@ -268,7 +270,7 @@ Issues and pull requests are welcome. For a larger change, open an issue first t
 
 - Keep the app a single file, with no dependencies and no network access beyond the opt-in Google Drive calls in `driveFetch`.
 - Never use `innerHTML` or similar APIs. Build elements with `createElement` and set text with `textContent`. A test scans for forbidden APIs.
-- Write interface strings in Brazilian Portuguese.
+- Write interface strings in Brazilian Portuguese (the source text) and give each one an English entry; a test checks both.
 - Work test-first: add or update the tests for the requirement, then the code. `npm test` must pass.
 - When behavior changes, update `PLAN.md` and the requirements file too.
 
@@ -292,7 +294,7 @@ O **Lighthouse app** mostra o sermão na tela, uma parte por vez, em letras gran
 
 **Como usar com qualquer chatbot de IA:**
 
-1. Abra o [app](https://thalesgsn.github.io/lighthouse-app/app/) (ou comece pelo [sermão de exemplo](https://thalesgsn.github.io/lighthouse-app/app/#/exemplo)), clique em **Novo sermão**, depois em **Gerar slides do sermão com IA** e em **Copiar prompt**.
+1. Abra o [app](https://thalesgsn.github.io/lighthouse-app/app/) (ou comece pelo [sermão de exemplo](https://thalesgsn.github.io/lighthouse-app/app/#/exemplo)), clique em **+ Novo sermão** (no alto, à direita), depois em **Gerar slides do sermão com IA** e em **Copiar prompt**.
 2. Cole o prompt no chatbot (ChatGPT, Claude, Gemini…) e, logo depois, o texto do seu sermão, ou anexe o arquivo.
 3. Copie a resposta do chatbot, cole em **Resposta do chatbot (JSON)** e clique em **Gerar slides**.
 
@@ -300,4 +302,4 @@ Também é possível criar ou ajustar o sermão no **editor de slides**, que fun
 
 O sermão de exemplo traz Tiago 2.1-13 na **Bíblia Livre Para Todos (BLT)**, © 2022 Free Bible Ministry, Inc., licença [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). Nos seus sermões, cole o texto da sua versão preferida no slide de leitura.
 
-**Atenção:** os sermões salvos ficam só neste navegador. Limpar os dados de navegação ou usar uma janela anônima pode apagá-los. Use **Salvar arquivo no computador** (arquivos `.srm`) e guarde os arquivos numa pasta fácil de encontrar, ou **Salvar no Google Drive**.
+**Atenção:** os sermões salvos ficam só neste navegador. Limpar os dados de navegação ou usar uma janela anônima pode apagá-los. O menu **☰** abre **Sermões salvos**. Use **Salvar arquivo no computador** (arquivos `.srm`) e guarde os arquivos numa pasta fácil de encontrar, ou **Salvar no Google Drive**.

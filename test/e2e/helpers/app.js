@@ -178,7 +178,17 @@ async function restoreWrites(page) {
   });
 }
 
+/** PLAN-home 6: the Sermões salvos side panel. */
+const libraryPanel = (page) => page.locator("#libraryPanel");
+
+/** Opens the side panel with the burger on the cover and waits until it shows. */
+async function openLibraryPanel(page) {
+  await page.locator("#btnLibrary").click();
+  await expect(libraryPanel(page)).toBeVisible();
+}
+
 module.exports = {
+  libraryPanel, openLibraryPanel,
   failWrites, restoreWrites,
   T0, KEYS, trackErrors, writeStorage, seedStorage, seedWorkingCopy, openApp, go, readKey, rawKey, storageKeys,
   workingCopy, toSlide, counter, importText, answerNextDialog, countDialogs, isInert, scrimActive,

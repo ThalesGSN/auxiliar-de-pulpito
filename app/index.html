@@ -4549,7 +4549,8 @@ function tick() {
   if (timer.title !== title) timer.title = title;
   timer.classList.toggle("paused", paused);
   paintTimer(timer, total, gradual);
-  const state = core.itemTimerState((currentSlide().minutes || 0) * 60000, core.sessionSlideElapsed(session, now), options);
+  const itemPlanMs = (currentSlide().minutes || 0) * 60000;
+  const state = core.itemTimerState(itemPlanMs, core.sessionSlideElapsed(session, now), options);
   const box = $("slideTimerBox");
   box.hidden = !shown.item;
   // with the general timer hidden, the item timer is the on-screen pause control (touch screens have no T key)
@@ -4561,7 +4562,7 @@ function tick() {
   if (state.visible) $("slideTimer").textContent = state.text;
   box.classList.toggle("paused", paused);
   box.dataset.mode = state.mode || "down";
-  paintTimer(box, state, gradual);
+  paintTimer(box, state, gradual && itemPlanMs > 0); // without a plan the item timer has no colours, so no gradual styling either
 }
 
 /** The share of yellow from which the gradual timers switch to the dark warning ink (the best contrast crossover). */

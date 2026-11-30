@@ -138,11 +138,11 @@ test("[E-1.1][E-8.1][N-9.1] desktop: heading focused, top bar, total time, undo/
   expect(viewScrolls, "#view-editor does not scroll as a whole on desktop").toBe(false);
 });
 
-test("[E-1.3] the editor is not a form: no textarea, select, label or fieldset outside #edDesign; the only inputs are #edTitle and #edMinutes", async ({ page }) => {
+test("[E-1.3] the editor is not a form: no textarea, select, label or fieldset outside the #edDesign and #edTimers dialogs; the only inputs are #edTitle and #edMinutes", async ({ page }) => {
   await openEditor(page);
   await selectSlide(page, 2);
   const found = await page.locator("#view-editor").evaluate((view) => {
-    const outside = (el) => !el.closest("#edDesign");
+    const outside = (el) => !el.closest("#edDesign, #edTimers");
     const formish = [...view.querySelectorAll("textarea, select, label, fieldset")].filter(outside).map((e) => e.tagName + "#" + e.id);
     const inputs = [...view.querySelectorAll("input:not([type=radio])")].filter(outside).map((e) => e.id).sort();
     return { formish, inputs };

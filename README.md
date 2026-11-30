@@ -1,10 +1,14 @@
-# Auxiliar de púlpito
+<p align="center">
+  <img src="docs/lighthouse-icon.png" width="128" alt="Lighthouse app icon">
+</p>
+
+# Lighthouse app
 
 A distraction-free presenter for preaching from a laptop, tablet or phone. It shows one part of the sermon at a time in very large type, counts down the time planned for each part, and keeps your full notes one tap away.
 
 The whole app is a single HTML file. It runs entirely in your browser: no server, no account, no tracking.
 
-**[Open the app](https://thalesgsn.github.io/auxiliar-de-pulpito/)** · [Generate slides with AI](https://thalesgsn.github.io/auxiliar-de-pulpito/#/prompt) · [Resumo em português](#resumo-em-português)
+**[Open the app](https://thalesgsn.github.io/lighthouse-app/)** · [Generate slides with AI](https://thalesgsn.github.io/lighthouse-app/#/prompt) · [Resumo em português](#resumo-em-português)
 
 ![Demo: presenting the example sermon with its timers and notes, copying the prompt, pasting a chatbot's JSON reply, presenting the new sermon, editing a slide in the editor, and switching to the light theme](docs/screenshots/demo.png)
 
@@ -222,7 +226,7 @@ npm test
 - [`index.html`](index.html) is the whole app: inline CSS and four inline scripts. The example sermon is a JSON block. The pure logic (`PulpitCore`: validation, parsing, storage, colors, the prompt) never touches the page, so Node can test it directly. A tiny boot script applies the theme before the first paint, and the last script draws the interface.
 - There is no build step and there are no dependencies at run time.
 - The interface is in Brazilian Portuguese. The JSON field names are in English.
-- It was developed test-first. [`PLAN.md`](PLAN.md) is the specification, and [`auxiliar-pulpito-requirements.md`](auxiliar-pulpito-requirements.md) lists every requirement. The tests were written from those documents before the implementation, and each test names the requirements it covers.
+- It was developed test-first. [`PLAN.md`](PLAN.md) is the specification, and [`lighthouse-app-requirements.md`](lighthouse-app-requirements.md) lists every requirement. The tests were written from those documents before the implementation, and each test names the requirements it covers.
 
 ```
 index.html                         the app
@@ -233,7 +237,7 @@ test/fixtures/                     sermons used by the tests
 scripts/serve.mjs                  zero-dependency static server
 scripts/screenshots.mjs            README screenshots and demo
 PLAN.md                            specification
-auxiliar-pulpito-requirements.md   requirements (R-x existing, N-x new)
+lighthouse-app-requirements.md   requirements (R-x existing, N-x new)
 ```
 
 ## Contributing
@@ -262,11 +266,11 @@ The code is under the [MIT license](LICENSE). The Bible text in the example serm
 
 ## Resumo em português
 
-O **Auxiliar de púlpito** mostra o sermão na tela, uma parte por vez, em letras grandes. Ele tem um cronômetro para cada parte e as anotações completas num painel lateral. É um único arquivo HTML que funciona no navegador, até sem internet. Não usa servidor, conta nem rastreamento.
+O **Lighthouse app** mostra o sermão na tela, uma parte por vez, em letras grandes. Ele tem um cronômetro para cada parte e as anotações completas num painel lateral. É um único arquivo HTML que funciona no navegador, até sem internet. Não usa servidor, conta nem rastreamento.
 
 **Como usar com qualquer chatbot de IA:**
 
-1. Abra o [app](https://thalesgsn.github.io/auxiliar-de-pulpito/), clique em **Gerar com IA** e depois em **Copiar prompt**.
+1. Abra o [app](https://thalesgsn.github.io/lighthouse-app/), clique em **Gerar com IA** e depois em **Copiar prompt**.
 2. Cole o prompt no chatbot (ChatGPT, Claude, Gemini…) e, logo depois, o texto do seu sermão, ou anexe o arquivo.
 3. Copie a resposta do chatbot, cole em **Resposta do chatbot (JSON)** e clique em **Gerar slides**.
 

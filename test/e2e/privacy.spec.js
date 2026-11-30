@@ -105,6 +105,6 @@ test("[N-13.4][N-1.3] the page declares the exact policy and a data: favicon (no
     "content",
     "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'"
   );
-  await expect(page.locator('link[rel="icon"]')).toHaveAttribute("href", "data:,");
+  await expect(page.locator('link[rel="icon"]')).toHaveAttribute("href", /^data:image\/png;base64,/);
   expect(urls.some((u) => u.endsWith("/favicon.ico"))).toBe(false);
 });

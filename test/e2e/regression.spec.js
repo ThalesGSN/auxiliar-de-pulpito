@@ -136,14 +136,14 @@ test("[N-15.1][A-4] the cover nav has exactly Editar, Novo sermão, Gerar com IA
 test("[A-4][N-1.5] #/aparencia is an unknown route: opened directly or by a hash change it shows the presenter", async ({ page }) => {
   await page.goto("/index.html#/aparencia");
   await expect(page.locator("body")).toHaveAttribute("data-view", "presenter");
-  await expect(page).toHaveTitle("Auxiliar de púlpito");
+  await expect(page).toHaveTitle("Lighthouse app");
   await expect(page.locator("#stage .capa")).toBeVisible();
 
   await go(page, "#/editar");
   await expect(page.locator("body")).toHaveAttribute("data-view", "editor");
   await go(page, "#/aparencia");
   await expect(page.locator("body")).toHaveAttribute("data-view", "presenter");
-  await expect(page).toHaveTitle("Auxiliar de púlpito");
+  await expect(page).toHaveTitle("Lighthouse app");
   // Boot stores the example as the working copy on a first visit (cover.spec [N-3.3]); #/aparencia must not store anything else.
   const stored = await page.evaluate(() => localStorage.getItem("pulpito-app:current"));
   expect(stored === null || JSON.parse(stored).sermon.id === "sermao-exemplo").toBe(true);

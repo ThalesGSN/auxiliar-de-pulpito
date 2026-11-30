@@ -167,7 +167,7 @@ The sections below add the features of version 2. Each `N-x` id is stable and is
 
 ## 10. (N-1) Distribution, privacy and navigation
 
-- **N-1.1** The app is published as `index.html` at the root of the repository `ThalesGSN/auxiliar-de-pulpito` and served by GitHub Pages (https://thalesgsn.github.io/auxiliar-de-pulpito/). It also works offline and when opened from disk (`file://`).
+- **N-1.1** The app is published as `index.html` at the root of the repository `ThalesGSN/lighthouse-app` and served by GitHub Pages (https://thalesgsn.github.io/lighthouse-app/). It also works offline and when opened from disk (`file://`).
 - **N-1.2** `index.html` stays a single self-contained file. It has four inline script blocks:
   - the example sermon (JSON);
   - a pure-logic core (`PulpitCore`, no DOM access);

@@ -31,7 +31,7 @@ test("[N-13.2] none of the forbidden tokens appears anywhere in index.html, comm
     "http://", "https://", "url(", "@import", "<iframe", "<object", "<embed", '<link rel="stylesheet"', "src=",
   ];
   // Link previews need absolute URLs: only the og:url and og:image metas of the Pages site may use https://.
-  const og = /<meta property="og:(?:url|image)" content="https:\/\/thalesgsn\.github\.io\/auxiliar-de-pulpito\/[^"<>]*">/g;
+  const og = /<meta property="og:(?:url|image)" content="https:\/\/thalesgsn\.github\.io\/lighthouse-app\/[^"<>]*">/g;
   const scanned = html.replace(og, "");
   assert.equal(html.length - scanned.length > 0, true, "the Open Graph metas are present");
   const found = forbidden.filter((t) => scanned.includes(t));
@@ -92,9 +92,10 @@ test("[R-9.4][R-9.6] the original head metas are present: viewport, apple and mo
 
 test("[R-2.4][N-1.6] <html lang=pt-BR>, the exact <title>, the charset and the data: favicon", () => {
   assert.match(html, /<html lang="pt-BR">/);
-  assert.ok(html.includes("<title>Auxiliar de púlpito</title>"));
+  assert.ok(html.includes("<title>Lighthouse app</title>"));
   assert.ok(html.includes('<meta charset="utf-8">'));
-  assert.ok(html.includes('<link rel="icon" href="data:,">'));
+  assert.match(html, /<link rel="icon" type="image\/png" sizes="180x180" href="data:image\/png;base64,[A-Za-z0-9+\/=]+">/);
+  assert.match(html, /<link rel="apple-touch-icon" href="data:image\/png;base64,[A-Za-z0-9+\/=]+">/);
   assert.ok(html.trimStart().startsWith("<!DOCTYPE html>"));
 });
 

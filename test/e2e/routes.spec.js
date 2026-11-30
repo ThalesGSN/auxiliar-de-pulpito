@@ -1,7 +1,7 @@
 const { test, expect } = require("@playwright/test");
 const { openApp, go, isInert } = require("./helpers/app");
 
-const APP = "Auxiliar de púlpito";
+const APP = "Lighthouse app";
 const ROUTES = [
   { hash: "#/prompt", view: "prompt", section: "view-prompt", h1: "promptHeading", text: "Gerar slides com IA" },
   { hash: "#/editar", view: "editor", section: "view-editor", h1: "editorHeading", text: "Editar sermão" },

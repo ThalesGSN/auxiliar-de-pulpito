@@ -35,6 +35,7 @@ test(
 
     await importText(page, promptExampleText());
     await expect(page.locator("#jsonResult")).toHaveAttribute("data-state", "success");
+    await expect(page.locator("body")).toHaveAttribute("data-view", "presenter");
     await go(page, "#/biblioteca");
     const [download] = await Promise.all([page.waitForEvent("download"), page.locator("#btnLibExport").click()]);
     expect(download.suggestedFilename()).toBe("o-bom-pastor.srm");

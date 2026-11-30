@@ -1,4 +1,4 @@
-Você vai transformar um sermão em slides para o app "Auxiliar de púlpito". Durante a pregação, o app mostra um slide por vez, em letras grandes, com até 3 lembretes curtos, e guarda as anotações completas num painel lateral.
+Você vai transformar um sermão em slides para o app "Lighthouse app". Durante a pregação, o app mostra um slide por vez, em letras grandes, com até 3 lembretes curtos, e guarda as anotações completas num painel lateral.
 
 MATERIAL
 O texto do sermão acompanha esta mensagem: colado logo depois destas instruções ou enviado junto como anexo. Use somente esse material.

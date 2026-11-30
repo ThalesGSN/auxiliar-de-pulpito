@@ -1,4 +1,4 @@
-# Auxiliar de púlpito: WYSIWYG editor and per-sermon appearance (strict TDD plan)
+# Lighthouse app: WYSIWYG editor and per-sermon appearance (strict TDD plan)
 
 Branch `feature/wysiwyg-editor`. This plan extends `PLAN.md` (v2). **Where the two disagree, this file wins**; everything this file does not mention keeps the `PLAN.md` contract (ids, strings, storage, security, a11y rules, the 7.2 oracle). The pipeline rules of `PLAN.md` §0 apply unchanged: the test-writer writes tests from this file only, the implementer makes them pass without editing tests, and names written in `code` are contracts. pt-BR strings are copied character for character, including `·` (U+00B7), `…` (U+2026), `−` (U+2212), `⋯` (U+22EF), `↶` (U+21B6), `↷` (U+21B7), `▾` (U+25BE) and `✕` (U+2715).
 
@@ -417,7 +417,7 @@ The presenter (§4–§7: renderers, timers, panel, pinning, swipe, keyboard sco
 
 ### 4.3 `#/aparencia`
 
-Decision: **treated like any unknown route** (PLAN 6.1 first row): it shows the presenter with `document.title` `Auxiliar de púlpito`. No redirect, no special case. Rationale: no dead code; the cover no longer links to it; old bookmarks land on the presentation, from which `Editar` → `Design` is one step.
+Decision: **treated like any unknown route** (PLAN 6.1 first row): it shows the presenter with `document.title` `Lighthouse app`. No redirect, no special case. Rationale: no dead code; the cover no longer links to it; old bookmarks land on the presentation, from which `Editar` → `Design` is one step.
 
 ### 4.4 Amendments to PLAN rules
 
@@ -561,7 +561,7 @@ New or changed:
 2. `[R-9.1][N-6.1]` presenter computed styles in dark and light (default settings, the example) for the PLAN 7.2 elements deep-equal `test/fixtures/presenter-styles.json`, recorded the same way.
 3. `[A-2]` a sermon with an appearance accent: the presenter's `.rotulo`, `#bar`, `.panel-body h3` and `.texto sup` use it; the default sermon still matches the 7.2 oracle.
 4. `[N-15.1][A-4]` the cover nav has exactly `Editar`, `Novo sermão`, `Gerar com IA`, `Sermões salvos`; `#linkAppearance`, `#view-appearance` and `#appearanceHeading` do not exist.
-5. `[A-4][N-1.5]` `#/aparencia` (opened directly and by hash change) shows the presenter with `document.title` `Auxiliar de púlpito`.
+5. `[A-4][N-1.5]` `#/aparencia` (opened directly and by hash change) shows the presenter with `document.title` `Lighthouse app`.
 
 ### 5.5 Existing specs to update (what each must assert now)
 

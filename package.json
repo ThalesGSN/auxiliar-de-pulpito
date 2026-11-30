@@ -1,7 +1,7 @@
 {
-  "name": "auxiliar-de-pulpito",
+  "name": "lighthouse-app",
   "version": "2.0.0",
-  "description": "Auxiliar de púlpito: presenter view for preaching sermons, with timers, notes, editor and JSON import.",
+  "description": "Lighthouse app: presenter view for preaching sermons, with timers, notes, editor and JSON import.",
   "scripts": {
     "test": "npm run test:unit && npm run test:e2e",
     "test:unit": "node --test \"test/unit/**/*.test.js\"",

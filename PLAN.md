@@ -1,14 +1,14 @@
-# Auxiliar de púlpito v2: implementation plan (strict TDD)
+# Lighthouse app v2: implementation plan (strict TDD)
 
-This plan turns the single-sermon presenter (`private/auxiliar-pulpito.html`, gitignored) into a generic app published on GitHub Pages as `index.html` (repo `ThalesGSN/auxiliar-de-pulpito`, served from the repo root at https://thalesgsn.github.io/auxiliar-de-pulpito/).
+This plan turns the single-sermon presenter (`private/auxiliar-pulpito.html`, gitignored) into a generic app published on GitHub Pages as `index.html` (repo `ThalesGSN/lighthouse-app`, served from the repo root at https://thalesgsn.github.io/lighthouse-app/).
 
-Requirement IDs: `R-x` are the existing requirements and `N-x` are the new ones. Both are in `auxiliar-pulpito-requirements.md`. Where the plan and the requirements doc disagree, **this plan wins**, and the reviewer should flag the conflict. Section 14 records the review fixes, and section 15 the example's Bible text; both win over earlier sections.
+Requirement IDs: `R-x` are the existing requirements and `N-x` are the new ones. Both are in `lighthouse-app-requirements.md`. Where the plan and the requirements doc disagree, **this plan wins**, and the reviewer should flag the conflict. Section 14 records the review fixes, and section 15 the example's Bible text; both win over earlier sections.
 
 ## 0. Pipeline rules
 
 | Role | Reads | Writes |
 |---|---|---|
-| Test-writer (blind) | `PLAN.md`, `auxiliar-pulpito-requirements.md`, `examples/sermao-exemplo.json` | `package.json` scripts, `playwright.config.js`, `scripts/serve.mjs`, `test/**` (unit, e2e, helpers, fixtures), and a temporary stub `index.html` (section 12.7) to confirm the tests go red |
+| Test-writer (blind) | `PLAN.md`, `lighthouse-app-requirements.md`, `examples/sermao-exemplo.json` | `package.json` scripts, `playwright.config.js`, `scripts/serve.mjs`, `test/**` (unit, e2e, helpers, fixtures), and a temporary stub `index.html` (section 12.7) to confirm the tests go red |
 | Implementer | everything above, the original app, the tests | `index.html`, `.nojekyll`; nothing in `test/**` except what the reviewer approves |
 | Reviewer | everything | review notes |
 
@@ -337,7 +337,7 @@ Exact order:
    - `<meta charset="utf-8">`;
    - the CSP meta (section 9.1, exact string);
    - the original `viewport`, `apple-mobile-web-app-capable`, `mobile-web-app-capable`, `apple-mobile-web-app-status-bar-style` and `theme-color` metas, unchanged (`theme-color` is updated at runtime);
-   - `<title>Auxiliar de púlpito</title>`;
+   - `<title>Lighthouse app</title>`;
    - `<link rel="icon" href="data:,">`, which prevents a favicon request.
 3. `<script type="application/json" id="example-sermon">`, containing the **exact text** of `examples/sermao-exemplo.json`, then `</script>`. Leading and trailing whitespace inside the element is allowed, and the trimmed content must equal the trimmed file.
 4. `<script id="pulpit-core">`. This is pure logic: an IIFE `(function () { "use strict"; … globalThis.PulpitCore = Object.freeze({ … }); })();` with **zero DOM or browser access**. The block must not contain these identifiers: `window`, `document`, `navigator`, `localStorage`, `sessionStorage`, `location`, `fetch`, `XMLHttpRequest`, `setTimeout`, `setInterval`.
@@ -359,7 +359,7 @@ There are no other `<script>` elements, no `src` attributes, no `type="module"`,
 index.html                    app (implementer)
 .nojekyll                     empty file; GitHub Pages serves files as-is (implementer)
 examples/sermao-exemplo.json  example sermon, schema v1 canonical (planner; do not edit)
-auxiliar-pulpito-requirements.md
+lighthouse-app-requirements.md
 PLAN.md
 README.md                     later step: schema v1 docs, deep link to #/prompt
 package.json                  scripts below (test-writer); devDependency @playwright/test
@@ -870,12 +870,12 @@ The `padrao` strings are exactly the current CSS stacks, so the default is pixel
 
 | Hash | `body[data-view]` | Container | `h1` (id, text) | `document.title` |
 |---|---|---|---|---|
-| `""`, `#`, `#/` or anything unknown | `presenter` | presenter elements | — | `Auxiliar de púlpito` |
-| `#/prompt` | `prompt` | `section#view-prompt` | `#promptHeading` `Gerar slides com IA` | `Gerar slides com IA · Auxiliar de púlpito` |
-| `#/editar` | `editor` | `section#view-editor` | `#editorHeading` `Editar sermão` | `Editar sermão · Auxiliar de púlpito` |
-| `#/novo` | `new` | `section#view-new` | `#newHeading` `Novo sermão` | `Novo sermão · Auxiliar de púlpito` |
-| `#/biblioteca` | `library` | `section#view-library` | `#libraryHeading` `Sermões salvos` | `Sermões salvos · Auxiliar de púlpito` |
-| `#/aparencia` | `appearance` | `section#view-appearance` | `#appearanceHeading` `Aparência` | `Aparência · Auxiliar de púlpito` |
+| `""`, `#`, `#/` or anything unknown | `presenter` | presenter elements | — | `Lighthouse app` |
+| `#/prompt` | `prompt` | `section#view-prompt` | `#promptHeading` `Gerar slides com IA` | `Gerar slides com IA · Lighthouse app` |
+| `#/editar` | `editor` | `section#view-editor` | `#editorHeading` `Editar sermão` | `Editar sermão · Lighthouse app` |
+| `#/novo` | `new` | `section#view-new` | `#newHeading` `Novo sermão` | `Novo sermão · Lighthouse app` |
+| `#/biblioteca` | `library` | `section#view-library` | `#libraryHeading` `Sermões salvos` | `Sermões salvos · Lighthouse app` |
+| `#/aparencia` | `appearance` | `section#view-appearance` | `#appearanceHeading` `Aparência` | `Aparência · Lighthouse app` |
 
 - Each view is `<section class="view" id="view-…" aria-labelledby="<h1 id>">`, and every view except the active one has the `hidden` attribute.
 - On a non-presenter route, the CSS rule `body:not([data-view="presenter"])` hides `.top`, `.zone`, `.stage`, `.scrim`, `.panel` and `.progress` with `display: none`.
@@ -1320,7 +1320,7 @@ All scripts are inline, so `'unsafe-inline'` is required. There is no `'unsafe-e
 It is plain text, with lines separated by `\n`. It contains no three-backtick sequence, no URL and no tool-specific syntax. `{{TEMPO}}`, `{{CONFERIR_TEMPO}}` and `{{EXEMPLO}}` are replaced as described in 11.2, and `{{N}}` is the total in minutes. The text between the `=====` lines below is the template, exactly. The `=====` lines are not part of it. The output ends with the last line followed by a single `\n`.
 
 =====
-Você vai transformar um sermão em slides para o app "Auxiliar de púlpito". Durante a pregação, o app mostra um slide por vez, em letras grandes, com até 3 lembretes curtos, e guarda as anotações completas num painel lateral.
+Você vai transformar um sermão em slides para o app "Lighthouse app". Durante a pregação, o app mostra um slide por vez, em letras grandes, com até 3 lembretes curtos, e guarda as anotações completas num painel lateral.
 
 MATERIAL
 O texto do sermão acompanha esta mensagem: colado logo depois destas instruções ou enviado junto como anexo. Use somente esse material.
@@ -1498,7 +1498,7 @@ Conventions:
 | `prompt` › every assertion in 11.3; the function is deterministic | N-4.1, N-4.2, N-4.3 |
 | `editor` › `moveItem` and `moveSlide` vectors; `createEmptySlide`; `changeSlideType`; `blockToEditor` and `editorToBlock` vectors and truncation limits; round trip for every block of the example; `slideHasContent`; `blockHasContent` | N-9.2, N-9.3 |
 | `static-security` › the 9.2 forbidden tokens are absent from `index.html`; no inline handlers; the CSP meta is exact and comes before the first `<script`; exactly four script elements with the 3.1 opening tags, in order; `pulpit-boot` comes before the first `<style`; no `@font-face` | N-13.2, N-13.4, N-1.2, N-1.3, N-6.3, N-8.1 |
-| `static-security` › the original head metas are present (the viewport content exactly `width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no`, the apple and mobile capable metas, status bar `black-translucent`, `theme-color`); `<html lang="pt-BR">`; `<title>Auxiliar de púlpito</title>` | R-9.4, R-9.6, R-2.4 |
+| `static-security` › the original head metas are present (the viewport content exactly `width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no`, the apple and mobile capable metas, status bar `black-translucent`, `theme-color`); `<html lang="pt-BR">`; `<title>Lighthouse app</title>` | R-9.4, R-9.6, R-2.4 |
 
 ### 12.2 E2E tests
 
@@ -1673,7 +1673,7 @@ Before any implementation, the tests must fail **on assertions, timeouts or miss
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<title>Auxiliar de púlpito</title>
+<title>Lighthouse app</title>
 <script type="application/json" id="example-sermon">
 </script>
 <script id="pulpit-core">

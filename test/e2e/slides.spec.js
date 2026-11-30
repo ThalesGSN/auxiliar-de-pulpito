@@ -84,7 +84,11 @@ test("[R-6.2] navigation keys: next, previous, Home and End", async ({ page }) =
   await page.keyboard.press("End");
   await expect(count(page)).toHaveText("10 / 10");
   await page.keyboard.press("ArrowRight");
-  await expect(count(page), "the last slide is a limit").toHaveText("10 / 10");
+  await expect(page.locator("#endSlide"), "after the last slide comes the closing slide").toBeVisible();
+  await page.keyboard.press("ArrowRight");
+  await expect(page.locator("#endSlide"), "the closing slide is a limit").toBeVisible();
+  await page.keyboard.press("ArrowLeft");
+  await expect(count(page)).toHaveText("10 / 10");
   await page.keyboard.press("Home");
   await expect(count(page)).toHaveText("");
   await expect(page.locator("#btnStart")).toHaveText("Continuar");
@@ -219,4 +223,40 @@ test("[R-6.1] the presenter has no console or page errors across a full walk thr
   await page.keyboard.press("d");
   await page.keyboard.press("Home");
   errors.assertNone();
+});
+
+test("every sermon ends on a closing slide: Fim, only the total timer, and a link back to the cover", async ({ page }) => {
+  const errors = trackErrors(page);
+  await openApp(page);
+  await toSlide(page, 1);
+  await page.keyboard.press("End");
+  await page.keyboard.press("ArrowRight");
+  const end = page.locator("#endSlide");
+  await expect(end.locator("h1")).toHaveText("Fim");
+  await expect(page.locator("body")).toHaveClass(/on-fim/);
+  await expect(page.locator("#timer")).toBeVisible();
+  await expect(page.locator("#slideTimerBox")).toBeHidden();
+  await expect(page.locator("#btnDet")).toBeHidden();
+  await expect(count(page)).toHaveText("");
+  expect(await widthPct(page)).toBe(100);
+  await page.keyboard.press("d");
+  await expect(page.locator("body")).not.toHaveClass(/panel-open/);
+  expect(await readKey(page, "pulpito:sermao-exemplo")).toMatchObject({ i: 11, started: true });
+
+  await page.reload();
+  await expect(end, "the closing slide survives a reload").toBeVisible();
+
+  const link = page.locator("#linkCover");
+  await expect(link).toContainText(await page.evaluate(() => JSON.parse(localStorage.getItem("pulpito-app:current")).sermon.title));
+  await link.click();
+  await expect(page.locator("body")).toHaveClass(/on-capa/);
+  await expect(page.locator("#btnStart")).toHaveText("Continuar");
+  errors.assertNone();
+});
+
+test("a sermon with only the cover has no closing slide", async ({ page }) => {
+  await openApp(page, { sermon: sermon({ slides: [cover()] }) });
+  for (const key of ["End", "ArrowRight"]) await page.keyboard.press(key);
+  await expect(page.locator("#endSlide")).toHaveCount(0);
+  await expect(page.locator("body")).toHaveClass(/on-capa/);
 });

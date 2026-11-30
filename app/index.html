@@ -1802,6 +1802,16 @@ const sessionReset = (st) => ({ ...createSession(), pinned: st.pinned === true }
 const sessionElapsed = (st, now) => st.acc + (st.runSince ? now - st.runSince : 0);
 const sessionSlideElapsed = (st, now) => (st.sAcc[st.i] || 0) + (st.runSince ? now - (st.mark || now) : 0);
 
+/** The presenter's slide count: the sermon's slides plus the closing "Fim" slide, which only exists after other slides. */
+const presentationLength = (sermon) => (sermon.slides.length > 1 ? sermon.slides.length + 1 : sermon.slides.length);
+
+/** The session fitted to the sermon's presentation; an index past the closing slide (slides were deleted) lands on the last slide. */
+function fitSession(raw, sermon) {
+  const n = sermon.slides.length;
+  const past = isObject(raw) && Number.isInteger(raw.i) && raw.i > n;
+  return normalizeSession(past ? { ...raw, i: n - 1 } : raw, presentationLength(sermon));
+}
+
 /* ---------- 12. Storage (injected; never throws) ---------- */
 
 function createMemoryStorage(initial) {
@@ -2672,6 +2682,8 @@ const EN = deepFreeze({
   " fixar painel": " pin panel",
   " No toque: deslize para os lados ou toque nas bordas da tela.": " On touch screens: swipe sideways or tap the edges of the screen.",
   "Continuar": "Continue",
+  "Fim": "The end",
+  "Voltar à capa": "Back to the cover",
   "Start": "Start",
   "Reiniciar do zero": "Start over",
   "Sermão de exemplo": "Example sermon",
@@ -2840,7 +2852,7 @@ globalThis.PulpitCore = Object.freeze({
   formatClock, formatMinutes, estimatedMinutes, slideLabelLine, coverLabelLine, itemTimerState,
   parseMinutesInput, parseDurationInput, formatDateTimeBR,
   createSession, normalizeSession, sessionStart, sessionGo, sessionTogglePause, sessionReset, sessionElapsed, sessionSlideElapsed,
-  createMemoryStorage, sessionKey, readingKey, readSession, writeSession, readReadingOverride, hasReadingOverride,
+  presentationLength, fitSession, createMemoryStorage, sessionKey, readingKey, readSession, writeSession, readReadingOverride, hasReadingOverride,
   writeReadingOverride, removeReadingOverride, applyReadingOverride, syncReadingOverride, removeSermonData,
   normalizeSettings, readSettings, writeSettings, readWorkingCopy, writeWorkingCopy,
   readLibrary, libraryIds, libraryGet, librarySave, libraryRename, libraryDelete,
@@ -3147,6 +3159,18 @@ globalThis.PulpitBoot = Object.freeze({ applyAppearance });
   .zone.prev { left: 0; } .zone.next { right: 0; }
   body.pinned .zone.next { right: var(--panel-w); }
   body.on-capa .zone, body.on-leitura .zone { display: none; }
+
+  /* ---------- fim: só o tempo total fica no topo ---------- */
+  body.on-fim :is(.slide-timer, .count, .btn-det) { visibility: hidden; }
+  body.on-fim .zone.next { display: none; }
+  .fim { text-align: center; }
+  .fim .titulo { font-size: clamp(64px, 12vw, 200px); }
+  .fim .voltar-capa {
+    display: inline-block; margin-top: 1.4em; padding: .3em .1em; color: var(--muted);
+    font-size: clamp(18px, 2vw, 28px); text-decoration: none; border-bottom: 1px solid var(--faint);
+    transition: color .2s, border-color .2s;
+  }
+  .fim .voltar-capa:hover, .fim .voltar-capa:focus-visible { color: var(--fg); border-color: var(--accent); }
 
   @media (orientation: portrait) {
     .titulo { font-size: clamp(40px, 10vw, 110px); }
@@ -4099,7 +4123,14 @@ let settings = null; // { theme, accent, font }
 const freshExample = (lang = core.getLocale()) =>
   core.validateSermon(JSON.parse($(lang === "en" ? "example-sermon-en" : "example-sermon").textContent)).sermon;
 const slides = () => working.sermon.slides;
-const currentSlide = () => slides()[Math.min(session.i, slides().length - 1)];
+/** The closing slide of every presentation: not part of the sermon, so it is never edited or saved. */
+const END_SLIDE = Object.freeze({ type: "end" });
+const deckLength = () => core.presentationLength(working.sermon);
+const currentSlide = () => {
+  const i = Math.min(session.i, deckLength() - 1);
+  return i >= slides().length ? END_SLIDE : slides()[i];
+};
+const onEndSlide = () => currentSlide() === END_SLIDE;
 
 function initStorage() {
   try {
@@ -4120,7 +4151,7 @@ function loadWorking() {
   const stored = core.readWorkingCopy(storage);
   if (stored && stored.sermon.id === otherExample.id) {
     const swapped = { sermon: freshExample(), dirty: false };
-    const place = core.readSession(storage, otherExample.id, otherExample.slides.length);
+    const place = core.fitSession(core.readSession(storage, otherExample.id, Infinity), otherExample);
     core.writeSession(storage, swapped.sermon.id, place);
     core.removeSermonData(storage, otherExample.id);
     core.writeWorkingCopy(storage, swapped);
@@ -4134,7 +4165,7 @@ function loadWorking() {
 }
 
 function loadSessionOf(sermon) {
-  return core.readSession(storage, sermon.id, sermon.slides.length);
+  return core.fitSession(core.readSession(storage, sermon.id, Infinity), sermon); // unclamped, then fitted
 }
 
 const saveSession = () => core.writeSession(storage, working.sermon.id, session);
@@ -4311,6 +4342,22 @@ function blockNodes(block) {
   return nodes;
 }
 
+/** The last slide: only the total timer stays on top, and a link goes back to the cover. */
+function endSlide() {
+  const title = working.sermon.title;
+  const back = el("a", { class: "voltar-capa", id: "linkCover", href: "#/", title: t("Voltar à capa") }, "← " + (title || t("Voltar à capa")));
+  on(back, "click", (e) => {
+    e.preventDefault();
+    go(0);
+  });
+  return el("section", { class: "slide fim", id: "endSlide" }, el("h1", { class: "titulo" }, t("Fim")), back);
+}
+
+function slideNode(slide) {
+  if (slide === END_SLIDE) return endSlide();
+  return slide.type === "cover" ? coverSlide() : slide.type === "reading" ? readingSlide(slide) : itemSlide(slide);
+}
+
 function renderPanel(slide) {
   $("panelTitle").textContent = slide.type === "cover" ? working.sermon.title : slide.title || "";
   const details = slide.details || [];
@@ -4322,18 +4369,22 @@ function renderPanel(slide) {
 }
 
 function render() {
-  session = core.normalizeSession(session, slides().length);
+  session = core.fitSession(session, working.sermon);
   const slide = currentSlide();
+  const end = slide === END_SLIDE;
   const total = slides().length - 1;
+  if (end) setPanelOpen(false);
   body.classList.toggle("on-capa", slide.type === "cover");
   body.classList.toggle("on-leitura", slide.type === "reading");
+  body.classList.toggle("on-fim", end);
   body.classList.toggle("pinned", session.pinned && innerWidth >= 1100 && body.classList.contains("panel-open"));
+  $("btnDet").classList.toggle("on", body.classList.contains("panel-open"));
   const stage = $("stage");
   stage.replaceChildren();
-  appendNodes(stage, [slide.type === "cover" ? coverSlide() : slide.type === "reading" ? readingSlide(slide) : itemSlide(slide)]);
-  renderPanel(slide);
-  $("count").textContent = session.i > 0 ? `${session.i} / ${total}` : "";
-  $("bar").style.width = (total > 0 ? (session.i / total) * 100 : 0) + "%";
+  appendNodes(stage, [slideNode(slide)]);
+  if (!end) renderPanel(slide);
+  $("count").textContent = session.i > 0 && !end ? `${session.i} / ${total}` : "";
+  $("bar").style.width = (total > 0 ? (Math.min(session.i, total) / total) * 100 : 0) + "%";
   tick();
 }
 
@@ -4360,7 +4411,7 @@ function savePastedVerses(text, error) {
 
 function startSession() {
   if (slides().length <= 1) return;
-  session = core.sessionStart(session, Date.now(), slides().length);
+  session = core.sessionStart(session, Date.now(), deckLength());
   afterStart();
 }
 
@@ -4372,10 +4423,10 @@ function afterStart() {
 }
 
 function go(n) {
-  const target = Math.max(0, Math.min(slides().length - 1, n));
+  const target = Math.max(0, Math.min(deckLength() - 1, n));
   if (target === session.i) return;
   const wasStarted = session.started;
-  session = core.sessionGo(session, target, slides().length, Date.now());
+  session = core.sessionGo(session, target, deckLength(), Date.now());
   if (wasStarted) {
     saveSession();
     render();
@@ -4404,6 +4455,7 @@ function setPanelOpen(open) {
 }
 
 function setPanel(open) {
+  if (open && onEndSlide()) return; // the last slide has no details
   setPanelOpen(open);
   $("btnDet").classList.toggle("on", open);
   render();
@@ -4412,6 +4464,7 @@ function setPanel(open) {
 const togglePanel = () => setPanel(!body.classList.contains("panel-open"));
 
 function togglePin() {
+  if (onEndSlide()) return;
   session.pinned = !session.pinned;
   saveSession();
   if (session.pinned) setPanelOpen(true);

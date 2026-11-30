@@ -142,3 +142,16 @@ test("[R-5.1][N-9.6] session functions never mutate their inputs", () => {
 test("[R-5.4] sessionTogglePause does nothing before the session has started", () => {
   assert.deepEqual(C.sessionTogglePause(C.createSession(), t0), C.createSession());
 });
+
+test("presentationLength adds the closing slide only when the sermon has slides after the cover", () => {
+  assert.equal(C.presentationLength({ slides: [{ type: "cover" }] }), 1);
+  assert.equal(C.presentationLength({ slides: [{ type: "cover" }, { type: "item" }, { type: "item" }] }), 4);
+  assert.equal(C.normalizeSession({ i: 3 }, 4).i, 3, "the closing slide survives a reload");
+});
+
+test("fitSession keeps the closing slide, and an index past it (slides were deleted) lands on the last slide", () => {
+  const three = { slides: [{ type: "cover" }, { type: "item" }, { type: "item" }] };
+  assert.equal(C.fitSession({ i: 3 }, three).i, 3);
+  assert.equal(C.fitSession({ i: 9 }, three).i, 2);
+  assert.equal(C.fitSession({ i: 9 }, { slides: [{ type: "cover" }] }).i, 0);
+});

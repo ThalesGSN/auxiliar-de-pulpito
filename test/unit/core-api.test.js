@@ -32,7 +32,7 @@ const FUNCTION_NAMES = [
   "changeBlockKind", "createHistory", "historyRecord", "historyUndo", "historyRedo", "canUndo", "canRedo",
   "resolveAppearance", "changeAppearance",
   // Google Drive
-  "buildOAuthUrl", "parseOAuthRedirect", "driveFolderQuery", "driveFilesQuery", "buildMultipartBody",
+  "buildOAuthUrl", "parseOAuthRedirect", "driveFolderQuery", "driveFilesQuery", "buildMultipartBody", "driveErrorKind",
 ];
 
 function isDeepFrozen(value) {

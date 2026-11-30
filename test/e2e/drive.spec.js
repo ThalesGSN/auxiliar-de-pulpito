@@ -34,7 +34,7 @@ async function disableDrive(page) {
  * Fakes Google: the sign-in page sends the browser straight back with a token (or `reply`),
  * and an in-memory Drive answers the few API calls the app makes.
  */
-async function fakeGoogle(page, { reply = null, files = [], failWith = null } = {}) {
+async function fakeGoogle(page, { reply = null, files = [], failWith = null, failBody = null } = {}) {
   const drive = { folders: [], files: files.map((f, i) => ({ id: `f${i}`, parents: ["F0"], modifiedTime: "2026-03-01T18:00:00Z", ...f })) };
   if (files.length) drive.folders.push({ id: "F0", name: "Lighthouse app" });
   const log = { signIns: [], api: [] };
@@ -57,7 +57,7 @@ async function fakeGoogle(page, { reply = null, files = [], failWith = null } = 
     const entry = { method: request.method(), path: url.pathname, params: Object.fromEntries(url.searchParams), auth: request.headers().authorization };
     log.api.push(entry);
     const json = (status, body) => route.fulfill({ status, headers: { ...CORS, "Content-Type": "application/json" }, body: JSON.stringify(body) });
-    if (failWith) return json(failWith, { error: { code: failWith } });
+    if (failWith) return json(failWith, failBody || { error: { code: failWith } });
 
     const q = url.searchParams.get("q") || "";
     if (request.method() === "GET" && url.pathname === "/drive/v3/files") {
@@ -238,4 +238,31 @@ test("[D-9] a Drive server error leaves the working copy unsaved", async ({ page
   await go(page, "#/biblioteca");
   await page.locator("#btnDriveList").click();
   await expect(status(page)).toHaveText("O Google Drive respondeu com um erro. Tente de novo em alguns instantes.");
+});
+
+test("[D-10] a token without Drive access says to tick the Drive option, and the next click asks Google again", async ({ page }) => {
+  await enableDrive(page);
+  const { log } = await fakeGoogle(page, {
+    failWith: 403,
+    failBody: { error: { code: 403, errors: [{ reason: "insufficientPermissions" }], details: [{ reason: "ACCESS_TOKEN_SCOPE_INSUFFICIENT" }] } },
+  });
+  await openLibrary(page);
+  await page.locator("#btnDriveSave").click();
+  await expect(status(page)).toHaveText(
+    "O Google não deu acesso ao Drive: na tela de permissões, marque a opção do Google Drive. Clique de novo para entrar."
+  );
+  await expect(page.locator("#btnDriveDisconnect")).toBeHidden();
+  await page.locator("#btnDriveSave").click();
+  await expect.poll(() => log.signIns.length).toBe(2);
+});
+
+test("[D-10] a Cloud project without the Drive API says so", async ({ page }) => {
+  await enableDrive(page);
+  await fakeGoogle(page, { failWith: 403, failBody: { error: { code: 403, errors: [{ reason: "accessNotConfigured" }] } } });
+  await openLibrary(page);
+  await page.locator("#btnDriveList").click();
+  await expect(status(page)).toHaveText(
+    "O Google Drive não está ativado para este app. Quem publica o app precisa ativar a “Google Drive API” no Google Cloud."
+  );
+  await expect(page.locator("#btnDriveDisconnect")).toBeVisible();
 });

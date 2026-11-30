@@ -107,8 +107,8 @@ The Drive section stays hidden until the app has an OAuth Client ID:
 2. Set up the **OAuth consent screen** (External) and add the `https://www.googleapis.com/auth/drive.file` scope.
 3. Create an OAuth client ID of type **Web application**:
    - Authorized JavaScript origins: `https://thalesgsn.github.io` and `http://127.0.0.1:4173`.
-   - Authorized redirect URIs: the exact app addresses, `https://thalesgsn.github.io/lighthouse-app/app/`, `https://thalesgsn.github.io/lighthouse-app/app/index.html` and `http://127.0.0.1:4173/app/index.html`.
-4. Paste the client ID into `DRIVE.clientId` in [`app/index.html`](app/index.html) (section 17 of `PulpitCore`).
+   - Authorized redirect URIs: the exact app addresses, `https://thalesgsn.github.io/lighthouse-app/app/`, `https://thalesgsn.github.io/lighthouse-app/app/index.html`, `http://127.0.0.1:4173/app/` and `http://127.0.0.1:4173/app/index.html`. The app sends the address of the page it is on, so each way of opening it needs its own entry.
+4. Put the client ID in `DRIVE.clientId` in [`app/index.html`](app/index.html) (section 17 of `PulpitCore`). This repository already has its own; a fork needs its own client.
 
 Drive needs the page served over `http(s)`. A copy opened from disk (`file://`) cannot sign in, but everything else still works.
 

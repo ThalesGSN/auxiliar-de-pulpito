@@ -1963,6 +1963,28 @@ function driveFilesQuery(folderId, name) {
   return name === undefined ? `${base} and name contains ${driveLiteral(SERMON_FILE_EXT)}` : `${base} and name = ${driveLiteral(name)}`;
 }
 
+/**
+ * What a failed Drive answer means, from its status and its JSON error body (any shape, even none):
+ * "expired" (sign in again), "scope" (Drive access not granted), "api-disabled" (the Cloud project has no
+ * Drive API), "storage-full", "rate-limit", "forbidden", "not-found" or "server".
+ */
+function driveErrorKind(status, body) {
+  const error = body !== null && typeof body === "object" && body.error !== null && typeof body.error === "object" ? body.error : {};
+  const reasons = [
+    ...(Array.isArray(error.errors) ? error.errors : []),
+    ...(Array.isArray(error.details) ? error.details : []),
+  ].map((e) => (e !== null && typeof e === "object" && typeof e.reason === "string" ? e.reason : ""));
+  const has = (...names) => reasons.some((r) => names.includes(r));
+  if (status === 401) return "expired";
+  if (has("insufficientPermissions", "ACCESS_TOKEN_SCOPE_INSUFFICIENT")) return "scope";
+  if (has("accessNotConfigured", "SERVICE_DISABLED")) return "api-disabled";
+  if (has("storageQuotaExceeded", "quotaExceeded")) return "storage-full";
+  if (status === 429 || has("userRateLimitExceeded", "rateLimitExceeded", "dailyLimitExceeded", "RATE_LIMIT_EXCEEDED")) return "rate-limit";
+  if (status === 403) return "forbidden";
+  if (status === 404) return "not-found";
+  return "server";
+}
+
 /** A multipart/related body: JSON metadata, then the file content. */
 function buildMultipartBody(metadata, content, boundary) {
   return [
@@ -1991,7 +2013,7 @@ globalThis.PulpitCore = Object.freeze({
   buildPrompt, moveItem, moveSlide, createEmptySlide, changeSlideType, blockToEditor, editorToBlock, slideHasContent, blockHasContent,
   insertSlideAfter, duplicateSlide, deleteSlide, splitEntry, joinEntry, stepMinutes, changeBlockKind,
   createHistory, historyRecord, historyUndo, historyRedo, canUndo, canRedo, resolveAppearance, changeAppearance,
-  buildOAuthUrl, parseOAuthRedirect, driveFolderQuery, driveFilesQuery, buildMultipartBody,
+  buildOAuthUrl, parseOAuthRedirect, driveFolderQuery, driveFilesQuery, buildMultipartBody, driveErrorKind,
 });
 })();
 </script>
@@ -2917,7 +2939,13 @@ const MSG = {
   driveStateMismatch: "A resposta do Google não corresponde a um pedido deste app e foi ignorada. Tente de novo.",
   driveExpired: "A conexão com o Google Drive expirou. Clique de novo para entrar.",
   driveNetwork: "Não foi possível falar com o Google Drive. Verifique a conexão com a internet e tente de novo.",
-  driveQuota: "O Google Drive recusou o pedido (sem espaço ou sem permissão). Tente de novo mais tarde.",
+  driveScope:
+    "O Google não deu acesso ao Drive: na tela de permissões, marque a opção do Google Drive. Clique de novo para entrar.",
+  driveApiDisabled:
+    "O Google Drive não está ativado para este app. Quem publica o app precisa ativar a “Google Drive API” no Google Cloud.",
+  driveStorageFull: "Seu Google Drive está sem espaço. Libere espaço e tente de novo.",
+  driveRateLimit: "O Google Drive recebeu pedidos demais. Espere um pouco e tente de novo.",
+  driveForbidden: "O Google Drive recusou o pedido. Tente de novo mais tarde.",
   driveNotFound: "O arquivo ou a pasta não foi encontrado no Google Drive. Atualize a lista e tente de novo.",
   driveServer: "O Google Drive respondeu com um erro. Tente de novo em alguns instantes.",
   driveSessionUnavailable: "Este navegador não permite guardar a conexão com o Google Drive (por exemplo, em uma janela privada).",
@@ -3515,13 +3543,17 @@ async function driveFetch(path, init = {}) {
     throw driveFailure("network");
   }
   if (response.ok) return response;
-  if (response.status === 401) {
-    forgetDrive();
-    throw driveFailure("expired");
+  let body = null;
+  try {
+    body = await response.json();
+  } catch (e) {
+    body = null;
   }
-  sessionWrite(DRIVE_KEYS.folder, null); // the cached folder may be the reason
-  if (response.status === 404) throw driveFailure("not-found");
-  throw driveFailure(response.status === 403 || response.status === 429 ? "quota" : "server");
+  const kind = core.driveErrorKind(response.status, body);
+  // Without a usable token the next click must go through Google's consent again.
+  if (kind === "expired" || kind === "scope") forgetDrive();
+  else sessionWrite(DRIVE_KEYS.folder, null); // the cached folder may be the reason
+  throw driveFailure(kind);
 }
 
 async function driveJson(path, init) {
@@ -3638,8 +3670,9 @@ async function openFromDrive(file) {
 }
 
 const DRIVE_FAILURE_MESSAGES = {
-  expired: () => MSG.driveExpired, network: () => MSG.driveNetwork, quota: () => MSG.driveQuota,
-  "not-found": () => MSG.driveNotFound, server: () => MSG.driveServer,
+  expired: () => MSG.driveExpired, network: () => MSG.driveNetwork, scope: () => MSG.driveScope,
+  "api-disabled": () => MSG.driveApiDisabled, "storage-full": () => MSG.driveStorageFull, "rate-limit": () => MSG.driveRateLimit,
+  forbidden: () => MSG.driveForbidden, "not-found": () => MSG.driveNotFound, server: () => MSG.driveServer,
 };
 
 function setDriveBusy(busy) {

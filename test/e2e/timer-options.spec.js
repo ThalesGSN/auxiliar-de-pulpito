@@ -1171,3 +1171,311 @@ test("[T-3][review] the general timer's tooltip says time left in countdown mode
   await page.waitForTimeout(400);
   await expect(total(page)).toHaveAttribute("title", /^Tempo total/);
 });
+
+// ---------------------------------------------------------------------------
+// Review round 2
+// ---------------------------------------------------------------------------
+
+const dialogPreview = (page, which) => page.locator(`#${which} .ed-bar-preview`);
+const dpv = (page, which, name) => page.locator(`#${which} .ed-bar-preview [data-preview="${name}"]`);
+
+/** Text and hidden state of the three preview children inside a preview root. */
+const previewState = (root) =>
+  root.evaluate((el) =>
+    ["item", "count", "total"].map((n) => {
+      const c = el.querySelector(`[data-preview="${n}"]`);
+      return c ? { name: n, hidden: c.hidden, text: c.textContent.replace(/\s+/g, " ").trim() } : null;
+    }),
+  );
+
+/** True when the element sits after the dialog head and before the first control, in document order. */
+const placedAfterHead = (page, which, firstControl) =>
+  page.evaluate(
+    ([w, first]) => {
+      const dlg = document.getElementById(w);
+      const p = dlg && dlg.querySelector(".ed-bar-preview");
+      const head = dlg && dlg.querySelector(".ed-design-head");
+      const control = document.getElementById(first);
+      if (!p || !head || !control) return false;
+      return !p.id && !!(head.compareDocumentPosition(p) & Node.DOCUMENT_POSITION_FOLLOWING) && !head.contains(p) && !!(p.compareDocumentPosition(control) & Node.DOCUMENT_POSITION_FOLLOWING);
+    },
+    [which, firstControl],
+  );
+
+async function expectInViewport(page, locator, what) {
+  await expect(locator, `${what} is visible`).toBeVisible();
+  const vp = page.viewportSize();
+  const b = await locator.boundingBox();
+  expect(b.height, `${what} has a height`).toBeGreaterThan(0);
+  expect(b.x, `${what} left`).toBeGreaterThanOrEqual(0);
+  expect(b.y, `${what} top`).toBeGreaterThanOrEqual(0);
+  expect(b.x + b.width, `${what} right`).toBeLessThanOrEqual(vp.width + 1);
+  expect(b.y + b.height, `${what} bottom`).toBeLessThanOrEqual(vp.height + 1);
+}
+
+test.describe("in-dialog preview, desktop 1366x860", () => {
+  test.use({ viewport: { width: 1366, height: 860 } });
+
+  test("[review2-preview] the Timer dialog holds a compact .ed-bar-preview between its head and the switch, matching #edBarPreview", async ({ page }) => {
+    await openTimerDialog(page, { sermon: sampled({ ...DEFAULTS, totalMode: "down" }) });
+    expect(await placedAfterHead(page, "edTimers", "timersEnabled"), "between the head and #timersEnabled, with no id").toBe(true);
+    await expect(dialogPreview(page, "edTimers")).toHaveCount(1);
+    await expectInViewport(page, dialogPreview(page, "edTimers"), "Timer dialog preview");
+    for (const name of ["item", "count", "total"]) await expect(dpv(page, "edTimers", name)).toHaveCount(1);
+    await expect(dpv(page, "edTimers", "item")).toHaveText(/^\s*item\s*03:00\s*$/);
+    await expect(dpv(page, "edTimers", "total")).toHaveText("05:30");
+    await expect(dpv(page, "edTimers", "count")).toHaveText("1 / 3");
+    expect(await previewState(dialogPreview(page, "edTimers"))).toEqual(await previewState(preview(page)));
+    await expect(preview(page), "#edBarPreview on the cover stays").toHaveCount(1);
+  });
+
+  test("[review2-preview] the Design dialog holds a compact .ed-bar-preview between its head and the accent group, matching #edBarPreview", async ({ page }) => {
+    await openEditor(page, { sermon: sampled() });
+    await openDesign(page);
+    expect(await placedAfterHead(page, "edDesign", "accentGroup"), "between the head and #accentGroup, with no id").toBe(true);
+    await expectInViewport(page, dialogPreview(page, "edDesign"), "Design dialog preview");
+    expect(await previewState(dialogPreview(page, "edDesign"))).toEqual(await previewState(preview(page)));
+    await expect(dpv(page, "edDesign", "count")).toHaveText("1 / 3");
+  });
+});
+
+test("[review2-preview] toggling a Timer control hides and shows the matching element in the dialog's copy immediately; undo and redo too", async ({ page }) => {
+  await openTimerDialog(page, { sermon: timed() });
+  const copy = (n) => dpv(page, "edTimers", n);
+  await expect(copy("total")).toBeVisible();
+  await showTotal(page).uncheck();
+  await expect(copy("total")).toBeHidden();
+  await expect(copy("item")).toBeVisible();
+  await showItem(page).uncheck();
+  await expect(copy("item")).toBeHidden();
+  await showItem(page).check();
+  await expect(copy("item")).toBeVisible();
+  await enabled(page).uncheck();
+  await expect(copy("item")).toBeHidden();
+  await expect(copy("total")).toBeHidden();
+  await expect(copy("count")).toBeVisible();
+  await enabled(page).check();
+  await expect(copy("item")).toBeVisible();
+  await expect(copy("total")).toBeHidden();
+  await showTotal(page).check();
+  await totalMode(page).selectOption("down");
+  await expect(copy("total")).toHaveText("02:00");
+  await itemMode(page).selectOption("up");
+  await expect(copy("item")).toHaveText(/^\s*item\s*00:00\s*$/);
+  expect(await previewState(dialogPreview(page, "edTimers"))).toEqual(await previewState(preview(page)));
+
+  // undo / redo with the dialog open (focus on a button, not a field)
+  await closeBtn(page).focus();
+  await page.keyboard.press("ControlOrMeta+z");
+  await expect(dialog(page)).toBeVisible();
+  await expect(copy("item")).toHaveText(/^\s*item\s*01:00\s*$/);
+  await page.keyboard.press("ControlOrMeta+z");
+  await expect(copy("total")).toHaveText("00:00");
+  await page.keyboard.press("ControlOrMeta+Shift+z");
+  await expect(copy("total")).toHaveText("02:00");
+  expect(await previewState(dialogPreview(page, "edTimers"))).toEqual(await previewState(preview(page)));
+});
+
+test("[review2-preview] the counter checkbox hides the count in the Design dialog's copy immediately", async ({ page }) => {
+  await openCounterDesign(page, { sermon: timed() });
+  await expect(dpv(page, "edDesign", "count")).toBeVisible();
+  await showCounter(page).uncheck();
+  await expect(dpv(page, "edDesign", "count")).toBeHidden();
+  await expect(dpv(page, "edDesign", "item")).toBeVisible();
+  await showCounter(page).check();
+  await expect(dpv(page, "edDesign", "count")).toBeVisible();
+});
+
+test("[review2-preview] on a phone the dialogs' preview copies are visible and inside the viewport", { tag: ["@mobile-only"] }, async ({ page }) => {
+  await openTimerDialog(page, { sermon: timed() });
+  await expectInViewport(page, dialogPreview(page, "edTimers"), "Timer dialog preview");
+  await showTotal(page).scrollIntoViewIfNeeded();
+  await showTotal(page).tap();
+  await expect(dpv(page, "edTimers", "total")).toBeHidden();
+  await closeBtn(page).tap();
+  await expect(dialog(page)).toBeHidden();
+  await openDesign(page);
+  await expectInViewport(page, dialogPreview(page, "edDesign"), "Design dialog preview");
+});
+
+test("[review2-titles] #btnDesign and #btnTimers have titles in Portuguese and English", async ({ page }) => {
+  await openEditor(page, { sermon: timed() });
+  await expect(page.locator("#btnDesign")).toHaveAttribute("title", "Design");
+  await expect(btnTimers(page)).toHaveAttribute("title", "Cronômetro");
+  await page.locator("#edLang").click();
+  await expect(page.locator("html")).toHaveAttribute("lang", "en");
+  await expect(page.locator("#btnDesign")).toHaveAttribute("title", "Design");
+  await expect(btnTimers(page)).toHaveAttribute("title", "Timer");
+});
+
+const ITEM_TIPS = {
+  pt: { down: "Tempo restante neste item", up: "Tempo neste item", pause: " · pausar / retomar (T)" },
+  en: { down: "Time left on this item", up: "Time on this item", pause: " · pause / resume (T)" },
+};
+
+for (const lang of ["pt", "en"]) {
+  test(`[review2-tooltip] ${lang}: the item timer tooltip follows the mode and says when it pauses`, async ({ page }) => {
+    const L = ITEM_TIPS[lang];
+    const seed = lang === "en" ? { "pulpito-app:lang": "en" } : undefined;
+    const run = async (timers, id) => {
+      await openApp(page, { sermon: timed(timers, id), seed, clock: true });
+      await page.keyboard.press("ArrowRight");
+      await page.clock.runFor(300);
+    };
+    await run({ ...DEFAULTS }, "tip-down");
+    await expect(box(page)).toHaveAttribute("title", L.down);
+    await run({ ...DEFAULTS, itemMode: "up" }, "tip-up");
+    await expect(box(page)).toHaveAttribute("title", L.up);
+    await run({ ...DEFAULTS, showTotal: false }, "tip-down-pause");
+    await expect(box(page)).toHaveAttribute("title", L.down + L.pause);
+    await run({ ...DEFAULTS, showTotal: false, itemMode: "up" }, "tip-up-pause");
+    await expect(box(page)).toHaveAttribute("title", L.up + L.pause);
+  });
+}
+
+test("[review2-tooltip] switching the item mode in the editor updates the tooltip live", async ({ page }) => {
+  await startPresentation(page, timed());
+  await page.clock.runFor(300);
+  await expect(box(page)).toHaveAttribute("title", ITEM_TIPS.pt.down);
+  await go(page, "#/editar");
+  await openTimers(page);
+  await itemMode(page).selectOption("up");
+  await expect.poll(async () => (await storedTimers(page))?.itemMode).toBe("up");
+  await go(page, "#/");
+  await page.clock.runFor(300);
+  await expect(box(page)).toHaveAttribute("title", ITEM_TIPS.pt.up);
+  await go(page, "#/editar");
+  await openTimers(page);
+  await showTotal(page).uncheck();
+  await expect.poll(async () => (await storedTimers(page))?.showTotal).toBe(false);
+  await go(page, "#/");
+  await page.clock.runFor(300);
+  await expect(box(page)).toHaveAttribute("title", ITEM_TIPS.pt.up + ITEM_TIPS.pt.pause);
+});
+
+test("[review2-t-key] with timers disabled, T does nothing: the session keeps running", async ({ page }) => {
+  await startPresentation(page, timed({ ...DEFAULTS, enabled: false }));
+  await page.clock.runFor(10_000);
+  await page.keyboard.press("t");
+  await page.clock.runFor(20_000);
+  await go(page, "#/editar");
+  await openTimers(page);
+  await enabled(page).check();
+  await expect.poll(async () => "timers" in ((await workingCopy(page))?.sermon ?? {})).toBe(false);
+  await go(page, "#/");
+  await page.clock.runFor(300);
+  await expect(total(page)).toBeVisible();
+  await expect(total(page)).not.toHaveClass(/\bpaused\b/);
+  await expect(box(page)).not.toHaveClass(/\bpaused\b/);
+  await expect(total(page), "about 30 s ran: T did not pause at 10 s").toHaveText("00:30");
+});
+
+test("[review2-t-key] enabled with both timers hidden, T still pauses and resumes", async ({ page }) => {
+  await startPresentation(page, timed({ ...DEFAULTS, showTotal: false, showItem: false }));
+  await page.clock.runFor(300);
+  await expect(total(page)).toBeHidden();
+  await expect(box(page)).toBeHidden();
+  await page.keyboard.press("t");
+  await page.clock.runFor(300);
+  await expect(total(page)).toHaveClass(/\bpaused\b/);
+  await page.keyboard.press("t");
+  await page.clock.runFor(300);
+  await expect(total(page)).not.toHaveClass(/\bpaused\b/);
+});
+
+test("[review2-colours] the colour controls follow the visible countdowns", async ({ page }) => {
+  const expectColours = async (on, why) => {
+    if (on) {
+      await expect(warnPercent(page), why).toBeEnabled();
+      await expect(gradual(page), why).toBeEnabled();
+      await expect.poll(() => isSilent(colorNote(page)), why).toBe(true);
+    } else {
+      await expect(warnPercent(page), why).toBeDisabled();
+      await expect(gradual(page), why).toBeDisabled();
+      await expect(colorNote(page), why).toBeVisible();
+      await expect(colorNote(page)).toHaveText(LABELS.pt.colorNote);
+    }
+  };
+  await openTimerDialog(page, { sermon: timed() });
+  await expectColours(true, "default: the item counts down and shows");
+  await showItem(page).uncheck();
+  await expectColours(false, "total up, item down but hidden");
+  await showItem(page).check();
+  await expectColours(true, "item down shown again");
+
+  await totalMode(page).selectOption("down");
+  await itemMode(page).selectOption("up");
+  await expectColours(true, "total down and shown");
+  await showTotal(page).uncheck();
+  await expectColours(false, "total down but hidden, item up");
+  await showItem(page).uncheck();
+  await expectColours(false, "nothing shown");
+  await showTotal(page).check();
+  await expectColours(true, "total down shown again");
+});
+
+test("[review2-colours] with the switch off only the off note is shown", async ({ page }) => {
+  await openTimerDialog(page, { sermon: timed() });
+  await gradual(page).check();
+  await expect(warnNote(page)).toBeVisible();
+  await itemMode(page).selectOption("up");
+  await expect(colorNote(page)).toBeVisible();
+  await enabled(page).uncheck();
+  await expect(offNote(page)).toBeVisible();
+  await expect.poll(() => isSilent(warnNote(page)), "the gradual note is hidden").toBe(true);
+  await expect.poll(() => isSilent(colorNote(page)), "the colour note is hidden").toBe(true);
+  await enabled(page).check();
+  await expect.poll(() => isSilent(offNote(page))).toBe(true);
+  await expect(colorNote(page)).toBeVisible();
+});
+
+for (const [how, close] of [
+  ["✕", (page) => closeBtn(page).click()],
+  ["Esc", (page) => page.keyboard.press("Escape")],
+  ["a click outside", (page) => page.locator("#edSlideName").click()],
+]) {
+  test(`[review2-restore] closing the Timer dialog with ${how} restores the slide that was selected`, async ({ page }) => {
+    await openEditor(page, { sermon: timed() });
+    await selectSlide(page, 2);
+    await openTimers(page);
+    await expect(canvas(page)).toHaveAttribute("data-type", "cover");
+    await close(page);
+    await expect(dialog(page)).toBeHidden();
+    await expect(canvas(page)).toHaveAttribute("data-index", "2");
+    await expect(thumb(page, 2)).toHaveAttribute("aria-selected", "true");
+    await expect(page.locator("#btnUndo"), "no history entry").toBeDisabled();
+  });
+}
+
+test("[review2-restore] opening with the cover selected keeps the cover after closing", async ({ page }) => {
+  await openEditor(page, { sermon: timed() });
+  await expect(canvas(page)).toHaveAttribute("data-index", "0");
+  await openTimers(page);
+  await closeBtn(page).click();
+  await expect(canvas(page)).toHaveAttribute("data-index", "0");
+  await expect(canvas(page)).toHaveAttribute("data-type", "cover");
+});
+
+test("[review2-restore] restoring after an edit made in the dialog still returns to the slide", async ({ page }) => {
+  await openEditor(page, { sermon: timed() });
+  await selectSlide(page, 1);
+  await openTimers(page);
+  await showTotal(page).uncheck();
+  await expect.poll(async () => (await storedTimers(page))?.showTotal).toBe(false);
+  await page.keyboard.press("Escape");
+  await expect(canvas(page)).toHaveAttribute("data-index", "1");
+});
+
+test("[review2-restore] the cover thumbnail is scrolled into view while the dialog is open", async ({ page }) => {
+  const s = sermon({ id: "muitos-slides", title: "Muitos slides", slides: [cover(), ...Array.from({ length: 30 }, (_, k) => item(`S${k + 1}`, { minutes: 1 }))] });
+  await openEditor(page, { sermon: s });
+  await selectSlide(page, 1);
+  await thumb(page, 30).scrollIntoViewIfNeeded();
+  await selectSlide(page, 30);
+  await expect(thumb(page, 0)).not.toBeInViewport();
+  await openTimers(page);
+  await expect(thumb(page, 0)).toBeInViewport();
+  await expect(thumb(page, 0)).toHaveAttribute("aria-selected", "true");
+  await closeBtn(page).click();
+  await expect(canvas(page)).toHaveAttribute("data-index", "30");
+});

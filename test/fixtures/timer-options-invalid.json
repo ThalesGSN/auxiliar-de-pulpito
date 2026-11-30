@@ -9,10 +9,14 @@
     "verses": []
   },
   "timers": {
-    "show": "foo",
+    "enabled": "yes",
+    "showTotal": 1,
+    "showItem": "no",
     "totalMode": "sideways",
+    "itemMode": "UP",
     "warnPercent": 51,
     "colorMode": 3,
+    "show": "both",
     "blink": true
   },
   "slides": [

@@ -14,11 +14,15 @@
     ]
   },
   "appearance": {
-    "accent": "#5cc08a"
+    "accent": "#5cc08a",
+    "hideCounter": true
   },
   "timers": {
-    "show": "item",
+    "enabled": true,
+    "showTotal": false,
+    "showItem": true,
     "totalMode": "down",
+    "itemMode": "up",
     "warnPercent": 30,
     "colorMode": "gradual"
   },

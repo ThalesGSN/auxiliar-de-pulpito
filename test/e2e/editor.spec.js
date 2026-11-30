@@ -80,7 +80,7 @@ test("[E-1.1][E-8.1][N-9.1] desktop: heading focused, top bar, total time, undo/
   await expect(view.locator("a.voltar")).toHaveAttribute("href", "#/");
 
   const order = await page.locator("header.ed-top").evaluate((top) => {
-    const want = ["a.voltar", "#editorHeading", "#edTitle", "#edTotal", "#btnUndo", "#btnRedo", "#btnDesign", "#edDesign", "#btnEditorPresent", "#btnEditorSave", "#btnEditorExport"];
+    const want = ["a.voltar", "#editorHeading", "#edTitle", "#edTotal", "#btnUndo", "#btnRedo", "#btnDesign", "#edDesign", "#btnTimers", "#edTimers", "#btnEditorPresent", "#btnEditorSave", "#btnEditorExport"];
     const all = [...top.querySelectorAll("*")];
     return want.map((sel) => all.indexOf(top.querySelector(sel)));
   });

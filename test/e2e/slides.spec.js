@@ -167,14 +167,20 @@ test("[R-6.2] shortcuts are ignored while typing in the paste textarea", async (
   await expect(page.locator("#txtIn")).toHaveValue(/d t f 1/);
 });
 
-test("[R-6.2][N-15.4] shortcuts are ignored on every non-presenter view", async ({ page }) => {
+test("[R-6.2][N-15.4][H-2.10] shortcuts are ignored on every non-presenter view", async ({ page }) => {
   await openApp(page);
   await toSlide(page, 1);
-  for (const hash of ["#/prompt", "#/editar", "#/novo", "#/biblioteca"]) {
+  for (const hash of ["#/prompt", "#/editar", "#/novo"]) {
     await go(page, hash);
     await expect(page.locator("body")).not.toHaveAttribute("data-view", "presenter");
     for (const key of ["d", "t", "f", "ArrowRight", "End", "Space", "Escape"]) await page.keyboard.press(key);
   }
+  // PLAN-home H-2.10: the library panel over the presenter swallows the shortcuts; Escape closes only it.
+  await go(page, "#/biblioteca");
+  await expect(page.locator("#libraryPanel")).toBeVisible();
+  for (const key of ["d", "t", "f", "ArrowRight", "End", "Space"]) await page.keyboard.press(key);
+  await page.keyboard.press("Escape");
+  await expect(page.locator("#libraryPanel")).toBeHidden();
   await go(page, "#/");
   await expect(page.locator("body")).toHaveAttribute("data-view", "presenter");
   await expect(count(page)).toHaveText("1 / 10");

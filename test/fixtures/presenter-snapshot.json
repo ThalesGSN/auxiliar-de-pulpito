@@ -60,29 +60,6 @@
                       "id": "linkEdit"
                     },
                     "text": "Editar"
-                  },
-                  {
-                    "tag": "a",
-                    "attrs": {
-                      "href": "#/novo",
-                      "id": "linkNew"
-                    },
-                    "text": "Novo sermão"
-                  },
-                  {
-                    "tag": "a",
-                    "attrs": {
-                      "href": "#/biblioteca",
-                      "id": "linkLibrary"
-                    },
-                    "text": "Sermões salvos"
-                  },
-                  {
-                    "attrs": {
-                      "id": "btnLang"
-                    },
-                    "tag": "button",
-                    "text": "English"
                   }
                 ]
               },
@@ -257,29 +234,6 @@
                       "id": "linkEdit"
                     },
                     "text": "Editar"
-                  },
-                  {
-                    "tag": "a",
-                    "attrs": {
-                      "href": "#/novo",
-                      "id": "linkNew"
-                    },
-                    "text": "Novo sermão"
-                  },
-                  {
-                    "tag": "a",
-                    "attrs": {
-                      "href": "#/biblioteca",
-                      "id": "linkLibrary"
-                    },
-                    "text": "Sermões salvos"
-                  },
-                  {
-                    "attrs": {
-                      "id": "btnLang"
-                    },
-                    "tag": "button",
-                    "text": "English"
                   }
                 ]
               },

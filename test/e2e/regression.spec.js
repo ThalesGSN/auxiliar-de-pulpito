@@ -8,7 +8,8 @@ const { domTree, presenterStyles, readSnapshot, writeSnapshot } = require("./hel
 // The fixtures test/fixtures/presenter-snapshot.json and presenter-styles.json were recorded from the
 // app at commit e40635c (before any implementation) by the RECORD=1 test below:
 //   RECORD=1 npx playwright test test/e2e/regression.spec.js --project=desktop -g "record"
-// The only hand edit is dropping the #linkAppearance node of the cover nav (A-4); the recorder does it.
+// The hand edits are dropping #linkAppearance (A-4) and #linkNew, #linkLibrary, #btnLang (PLAN-home H-1.5)
+// from the cover nav; the recorder does it.
 
 const SLIDE_COUNT = exampleJson().slides.length; // 11: the cover + 10
 
@@ -34,7 +35,7 @@ async function presenterTrees(page) {
     const open = { stage: await domTree(page.locator("#stage")), panel: await domTree(page.locator("#panel")) };
     await page.keyboard.press("d");
     await expect(page.locator("body")).not.toHaveClass(/panel-open/);
-    const drop = (t) => ({ stage: dropIds(t.stage, ["linkAppearance"]), panel: t.panel });
+    const drop = (t) => ({ stage: dropIds(t.stage, ["linkAppearance", "linkNew", "linkLibrary", "btnLang"]), panel: t.panel });
     out.push({ index: i, closed: drop(closed), open: drop(open) });
   }
   return out;
@@ -125,9 +126,9 @@ test.describe("a sermon with its own accent", () => {
   });
 });
 
-test("[N-15.1][A-4] the cover nav has exactly Editar, Novo sermão, Sermões salvos; the Aparência link, view and heading do not exist", async ({ page }) => {
+test("[N-15.1][A-4][H-1.5] the cover nav has exactly Editar; the Aparência link, view and heading do not exist", async ({ page }) => {
   await openApp(page);
-  await expect(page.locator("#coverNav a")).toHaveText(["Editar", "Novo sermão", "Sermões salvos"]);
+  await expect(page.locator("#coverNav a")).toHaveText(["Editar"]);
   await expect(page.locator("#linkAppearance")).toHaveCount(0);
   await expect(page.locator("#view-appearance")).toHaveCount(0);
   await expect(page.locator("#appearanceHeading")).toHaveCount(0);

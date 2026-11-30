@@ -2,6 +2,7 @@
 const { test, afterEach } = require("node:test");
 const assert = require("node:assert/strict");
 const { loadCore, readIndexHtml } = require("./helpers/load-core");
+const vm = require("node:vm");
 const { createFakeStorage } = require("./helpers/fake-storage");
 
 const C = loadCore();
@@ -19,7 +20,7 @@ test("Portuguese is the default and t() returns the source text, with placeholde
   assert.equal(C.t("{a} e {missing}", { a: "$&" }), "$& e {missing}");
 });
 
-test("in English t() translates, fills placeholders after the lookup, and leaves unknown text alone", () => {
+test("[H-3.4] in English t() translates, fills placeholders after the lookup, and leaves unknown text alone", () => {
   C.setLocale("en");
   assert.equal(C.t("Capa"), "Cover");
   assert.equal(C.t("Slide {k} de {n}", { k: 2, n: 5 }), "Slide 2 of 5");
@@ -49,7 +50,7 @@ test("readLocale and writeLocale use their own key and never throw", () => {
   assert.equal(C.writeLocale(broken, "en").ok, false);
 });
 
-test("every literal passed to t() and every text written in the page markup has an English entry", () => {
+test("[H-3.1] every literal passed to t() and every text written in the page markup has an English entry", () => {
   C.setLocale("en");
   const literals = [];
   for (const m of html.matchAll(/\bt\(\s*("(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*')/g)) {
@@ -97,4 +98,66 @@ test("the English prompt has the same structure as the Portuguese one, with the 
   assert.equal(C.validateSermon(C.PROMPT_EXAMPLE_EN).ok, true);
   C.setLocale("en");
   assert.equal(C.buildPrompt(), C.buildPrompt({ lang: "en" }), "without lang, the current language");
+});
+
+// PLAN-home 6.1 U1: the new strings of the home bar.
+test("[H-3.1] the home bar strings: Tema escuro, its tooltip and the language button label, in both languages", () => {
+  const vars = { current: "English", code: "EN", other: "Português" };
+  assert.equal(C.t("Idioma: {current} ({code}). Mudar para {other}", vars), "Idioma: English (EN). Mudar para Português");
+  C.setLocale("en");
+  assert.equal(C.t("Tema escuro"), "Dark theme");
+  assert.equal(C.t("Tema claro ou escuro, neste aparelho"), "Light or dark theme, on this device");
+  assert.equal(C.t("Idioma: {current} ({code}). Mudar para {other}", vars), "Language: English (EN). Switch to Português");
+});
+
+/** Markup texts and title/aria-label/placeholder values, exactly as the parity test collects them. */
+function markupStrings(source) {
+  const markup = source.slice(source.indexOf("<body"), source.indexOf('<script id="pulpit-ui">')).replace(/<template[\s\S]*?<\/template>/g, "");
+  const texts = [...markup.matchAll(/>([^<>]+)</g)].map((m) => m[1].trim());
+  const attributes = [...markup.matchAll(/\s(?:title|aria-label|placeholder)="([^"]+)"/g)].map((m) => m[1]);
+  return [...texts, ...attributes];
+}
+
+/** Every JS string literal: "…" decoded with JSON.parse, '…' and `…` raw. Each quote kind is scanned on its own. */
+function stringLiterals(source) {
+  const out = new Set();
+  for (const m of source.matchAll(/"((?:[^"\\\n]|\\.)*)"/g)) {
+    try {
+      out.add(JSON.parse(`"${m[1]}"`));
+    } catch {
+      out.add(m[1]);
+    }
+  }
+  for (const m of source.matchAll(/'((?:[^'\\\n]|\\.)*)'/g)) out.add(m[1]);
+  for (const m of source.matchAll(/`((?:[^`\\]|\\.)*)`/g)) out.add(m[1]);
+  return out;
+}
+
+// PLAN-home 6.1 U2. Literal-anywhere is deliberate: labels such as ACCENT_PRESETS[].label reach t() through a variable.
+test("[H-3.2] the English dictionary has no orphan keys: every key is used in the markup or as a string literal", () => {
+  const OPEN = "const EN = deepFreeze({";
+  const start = html.indexOf(OPEN);
+  assert.ok(start > 0, "the EN dictionary was found");
+  const end = html.indexOf("\n});", start);
+  assert.ok(end > start, "the end of the EN dictionary was found");
+  const slice = html.slice(start, end + "\n});".length);
+  const dict = vm.runInNewContext(`({${html.slice(start + OPEN.length, end)}\n})`);
+  const keys = Object.keys(dict);
+  assert.ok(keys.length > 250, `found ${keys.length} keys`);
+  const rest = html.slice(0, start) + html.slice(start + slice.length);
+  const used = new Set([...markupStrings(rest), ...stringLiterals(rest)]);
+  const unused = keys.filter((k) => !used.has(k));
+  assert.deepEqual(unused, []);
+});
+
+// PLAN-home 6.1 U3.
+test("[H-3.5] the English prompt keeps the sermon's own language and the English field names; so does the Portuguese one", () => {
+  for (const totalMinutes of [undefined, 30]) {
+    const en = C.buildPrompt({ totalMinutes, lang: "en" });
+    assert.ok(en.includes("in the same language as the original sermon"), "EN: same language");
+    assert.ok(en.includes("The field names always stay in English"), "EN: field names");
+    const pt = C.buildPrompt({ totalMinutes, lang: "pt" });
+    assert.ok(pt.includes("mesmo idioma do sermão original"), "PT: same language");
+    assert.ok(pt.includes("Os nomes dos campos ficam sempre em inglês"), "PT: field names");
+  }
 });

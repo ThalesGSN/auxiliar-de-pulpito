@@ -106,7 +106,8 @@ async function fakeGoogle(page, { reply = null, files = [], failWith = null, fai
 
 async function openLibrary(page, options) {
   await openApp(page, { ...options, hash: "#/biblioteca" });
-  await expect(page.locator("body")).toHaveAttribute("data-view", "library");
+  await expect(page.locator("body")).toHaveAttribute("data-view", "presenter");
+  await expect(page.locator("#libraryPanel")).toBeVisible();
 }
 
 test("[D-5] without a client id the Drive section stays hidden and nothing reaches Google", async ({ page }) => {
@@ -130,7 +131,7 @@ test("[D-5] with a client id the section shows; opening the page still makes no 
   expect(urls.filter((u) => /google/.test(u))).toEqual([]);
 });
 
-test("[D-6] Salvar no Google Drive signs in, creates the folder and the .srm file, then updates it in place", async ({ page }) => {
+test("[D-6][H-2.8] Salvar no Google Drive signs in, creates the folder and the .srm file, then updates it in place", async ({ page }) => {
   await enableDrive(page);
   const { drive, log } = await fakeGoogle(page);
   await openLibrary(page);
@@ -142,7 +143,8 @@ test("[D-6] Salvar no Google Drive signs in, creates the folder and the .srm fil
   expect(signIn.searchParams.get("client_id")).toBe(CLIENT_ID);
   expect(signIn.searchParams.get("scope")).toBe("https://www.googleapis.com/auth/drive.file");
   expect(signIn.searchParams.get("redirect_uri")).toBe("http://127.0.0.1:4173/app/index.html");
-  expect(page.url()).toBe("http://127.0.0.1:4173/app/index.html#/biblioteca");
+  expect(page.url()).toBe("http://127.0.0.1:4173/app/index.html#/");
+  await expect(page.locator("#libraryPanel")).toBeVisible();
   expect(await page.evaluate(() => localStorage.getItem("pulpito-app:drive-token"))).toBeNull();
 
   expect(drive.folders).toEqual([{ id: "F0", name: "Lighthouse app", mimeType: "application/vnd.google-apps.folder" }]);
@@ -207,11 +209,12 @@ test("[D-7][N-2.4] a Drive file over 1 MB is refused without downloading it; an 
   expect(await workingCopy(page)).toEqual(before);
 });
 
-test("[D-8] a reply whose state does not match is ignored and its token is not kept", async ({ page }) => {
+test("[D-8][H-2.8] a reply whose state does not match is ignored and its token is not kept", async ({ page }) => {
   await enableDrive(page);
   await page.goto("/app/index.html#access_token=stolen&expires_in=3599&state=forged");
   await expect(status(page)).toHaveText("A resposta do Google não corresponde a um pedido deste app e foi ignorada. Tente de novo.");
-  expect(page.url()).toBe("http://127.0.0.1:4173/app/index.html#/biblioteca");
+  expect(page.url()).toBe("http://127.0.0.1:4173/app/index.html#/");
+  await expect(page.locator("#libraryPanel")).toBeVisible();
   expect(await page.evaluate(() => sessionStorage.getItem("pulpito-app:drive-token"))).toBeNull();
   await expect(page.locator("#btnDriveDisconnect")).toBeHidden();
 });

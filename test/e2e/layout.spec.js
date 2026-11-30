@@ -8,8 +8,7 @@ const VIEWS = [
   ["#/prompt", "prompt"],
   ["#/editar", "editor"],
   ["#/novo", "new"],
-  ["#/biblioteca", "library"],
-]; // PLAN-editor 4.3: no #/aparencia; the editor runs on the example (10 slides), so its strip overflows inside itself
+]; // PLAN-home H-2.8: Sermões salvos is a panel over the presenter, checked after each view loop. PLAN-editor 4.3: no #/aparencia; the editor runs on the example (10 slides), so its strip overflows inside itself
 // The example's reading slide carries the 13 real BLT verses (PLAN 15), which is long enough to test the wrapping.
 
 const overflow = (page) =>
@@ -54,6 +53,10 @@ for (const theme of ["light", "dark"]) {
       await expect(page.locator("body")).toHaveAttribute("data-view", view);
       assertFits(await overflow(page), hash);
     }
+    await go(page, "#/biblioteca");
+    await expect(page.locator("#libraryPanel")).toBeVisible();
+    assertFits(await overflow(page), "library panel");
+    await page.keyboard.press("Escape");
 
     await go(page, "#/prompt");
     await page.locator("#promptMinutes").fill("45");
@@ -108,6 +111,13 @@ for (const theme of ["light", "dark"]) {
       const short = sizes.filter((s) => s.height < 43.9);
       expect(short, `${hash}: controls shorter than 44 px`).toEqual([]);
     }
+    await go(page, "#/biblioteca");
+    await expect(page.locator("#libraryPanel")).toBeVisible();
+    const panelSizes = await page
+      .locator("#libraryPanel :is(button, select, textarea, input:not([type=radio]):not([type=checkbox]):not([type=file]):not([type=hidden]))")
+      .evaluateAll(heights);
+    expect(panelSizes.length, "the library panel has controls").toBeGreaterThan(0);
+    expect(panelSizes.filter((s) => s.height < 43.9), "library panel: controls shorter than 44 px").toEqual([]);
   });
 }
 

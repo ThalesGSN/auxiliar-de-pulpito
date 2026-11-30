@@ -8,8 +8,7 @@ const VIEWS = [
   ["#/prompt", "prompt", "promptHeading"],
   ["#/editar", "editor", "editorHeading"],
   ["#/novo", "new", "newHeading"],
-  ["#/biblioteca", "library", "libraryHeading"],
-]; // PLAN-editor 4.3: #/aparencia is gone
+]; // PLAN-editor 4.3: #/aparencia is gone. PLAN-home H-2.8: Sermões salvos is a panel, checked below and in sidepanel.spec.js
 const LIBRARY = {
   version: 1,
   entries: [
@@ -31,12 +30,26 @@ test("[N-14.1] every visible input, select, textarea and button in each view has
     expect(infos.length, `${hash} has controls`).toBeGreaterThan(0);
     expect(infos.filter((i) => !i.name), `${hash}: controls without a name`).toEqual([]);
   }
+  // PLAN-home: the library panel and the cover's action bar.
+  await go(page, "#/biblioteca");
+  await expect(page.locator("#libraryPanel")).toBeVisible();
+  const panel = await page.locator("#libraryPanel :is(input, select, textarea, button)").evaluateAll(nameInfo);
+  expect(panel.length, "the library panel has controls").toBeGreaterThan(0);
+  expect(panel.filter((i) => !i.name), "library panel: controls without a name").toEqual([]);
+  await page.keyboard.press("Escape");
+  await go(page, "#/");
+  await expect(page.locator("#homeBar")).toBeVisible();
+  const bar = await page.locator("#homeBar :is(button, a)").evaluateAll((els) =>
+    els.map((el) => ({ id: el.id, name: (el.getAttribute("aria-label") || el.textContent || "").trim() }))
+  );
+  expect(bar.length, "the home bar has controls").toBe(4);
+  expect(bar.filter((i) => !i.name), "home bar: controls without a name").toEqual([]);
 });
 
 test("[N-14.1] the presenter's own new controls are named too: the cover links and the paste area", async ({ page }) => {
   await openApp(page);
   const links = await page.locator("#coverNav a").evaluateAll((els) => els.map((e) => e.textContent.trim()));
-  expect(links).toHaveLength(3);
+  expect(links).toHaveLength(1); // PLAN-home H-1.5
   expect(links.every(Boolean)).toBe(true);
   await toSlide(page, 3);
   await page.locator("#btnEdit").click();
@@ -112,7 +125,7 @@ test("[N-14.2][N-14.3] on entering a view the h1 gets focus; Tab reaches the fir
   }
 });
 
-test("[N-14.2][E-8.1] the editor's keyboard path: from the heading, Tab reaches the top bar, the selected thumbnail, Novo slide, then the canvas, all with a focus ring", async ({ page }) => {
+test("[N-14.2][E-8.1][H-1.7] the editor's keyboard path: from the heading, Tab reaches the top bar, the selected thumbnail, Novo slide, then the canvas, all with a focus ring", async ({ page }) => {
   await openApp(page, { hash: "#/editar" });
   await expect(page.locator("#editorHeading")).toBeFocused();
   const seen = [];
@@ -129,7 +142,7 @@ test("[N-14.2][E-8.1] the editor's keyboard path: from the heading, Tab reaches 
     seen.push(info.key);
   }
   // #btnUndo and #btnRedo are disabled at first, so Tab skips them (PLAN-editor 5.5).
-  expect(seen.slice(0, 7)).toEqual(["edTitle", "btnDesign", "btnEditorPresent", "btnEditorSave", "btnEditorExport", "thumb:0", "btnAddSlide"]);
+  expect(seen.slice(0, 9)).toEqual(["edTitle", "btnDesign", "edLang", "edTheme", "btnEditorPresent", "btnEditorSave", "btnEditorExport", "thumb:0", "btnAddSlide"]);
   for (const id of ["edPassage", "edCoverTitle"]) expect(seen, `${id} is reached`).toContain(id);
   expect(seen.indexOf("edPassage")).toBeGreaterThan(seen.indexOf("btnAddSlide"));
   expect(new Set(seen).size).toBeGreaterThanOrEqual(10);
@@ -173,6 +186,11 @@ test.describe("light theme contrast", () => {
       const n = await check(page, `#view-${view} :is(p, label, legend, h1, h2, h3, a, li, button, span.lib-meta, .hint)`, hash);
       expect(n, `${hash} has text`).toBeGreaterThan(3);
     }
+    // PLAN-home H-2.5: the library is a panel over the presenter.
+    await go(page, "#/biblioteca");
+    await expect(page.locator("#libraryPanel")).toBeVisible();
+    expect(await check(page, "#libraryPanel :is(p, h2, h3, a, li, button, span.lib-meta, .hint)", "library panel")).toBeGreaterThan(3);
+    await page.keyboard.press("Escape");
     // PLAN-editor 5.5: the editor's canvas and thumbnails are included above; then a pass with #edDesign open.
     await go(page, "#/editar");
     await page.locator('#edThumbs > li.ed-thumb[data-index="2"]').click();
@@ -266,7 +284,8 @@ test.describe("live regions are rendered (dark: the accent note is empty)", () =
     await openApp(page);
     for (const [view, selectors] of LIVE_REGIONS) {
       await go(page, `#/${{ prompt: "prompt", library: "biblioteca", editor: "editar", "editor-design": "editar" }[view]}`);
-      await expect(page.locator("body")).toHaveAttribute("data-view", view === "editor-design" ? "editor" : view);
+      await expect(page.locator("body")).toHaveAttribute("data-view", ({ "editor-design": "editor", library: "presenter" })[view] || view);
+      if (view === "library") await expect(page.locator("#libraryPanel")).toBeVisible();
       if (view === "editor-design") {
         await page.locator("#btnDesign").click();
         await expect(page.locator("#edDesign")).toBeVisible();

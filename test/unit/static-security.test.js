@@ -1,12 +1,14 @@
 "use strict";
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
 const { readIndexHtml } = require("./helpers/load-core");
 
 const html = readIndexHtml();
 
 const CSP =
-  `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: 'self'; connect-src https://www.googleapis.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">`;
+  `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; font-src 'self'; img-src data: 'self'; connect-src https://www.googleapis.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">`;
 
 const SCRIPT_OPEN_TAGS = [
   '<script type="application/json" id="example-sermon">',
@@ -38,7 +40,10 @@ test("[N-13.2] none of the forbidden tokens appears anywhere in index.html, comm
     "https://accounts.google.com/o/oauth2/v2/auth\"", "https://www.googleapis.com/auth/drive.file\"",
     "https://www.googleapis.com/\"", "connect-src https://www.googleapis.com;",
   ];
-  const withoutOg = html.replace(og, "");
+  // The OpenDyslexic faces are the only url(, each a same-origin file under fonts/.
+  const fontData = /url\(fonts\/opendyslexic-(?:400|700)\.woff2\)/g;
+  assert.equal((html.match(fontData) || []).length, 2, "the two OpenDyslexic faces");
+  const withoutOg = html.replace(og, "").replace(fontData, "");
   assert.equal(html.length - withoutOg.length > 0, true, "the Open Graph metas are present");
   let scanned = withoutOg;
   for (const allowed of drive) {
@@ -86,8 +91,17 @@ test("[N-6.3] pulpit-boot comes before the first <style (no flash)", () => {
   assert.ok(boot < style);
 });
 
-test("[N-8.1] no @font-face: fonts are system-installed only", () => {
-  assert.ok(!html.includes("@font-face"));
+test("[N-8.1] the only @font-face rules are OpenDyslexic's, regular and bold, served from fonts/ next to the page", () => {
+  const faces = [...html.matchAll(/@font-face \{([^}]*)\}/g)].map((m) => m[1]);
+  assert.equal(faces.length, 2);
+  faces.forEach((face, i) => {
+    assert.ok(face.includes('font-family: "OpenDyslexic";'));
+    assert.ok(face.includes(`font-weight: ${[400, 700][i]};`));
+    assert.ok(face.includes(`src: url(fonts/opendyslexic-${[400, 700][i]}.woff2) format("woff2");`));
+  });
+  const dir = path.join(__dirname, "..", "..", "app", "fonts");
+  for (const file of ["opendyslexic-400.woff2", "opendyslexic-700.woff2", "OpenDyslexic-OFL.txt"]) assert.ok(fs.existsSync(path.join(dir, file)), file);
+  assert.equal(fs.readFileSync(path.join(dir, "opendyslexic-400.woff2")).subarray(0, 4).toString("latin1"), "wOF2");
 });
 
 test("[N-1.2] the ui script is the last element of the body", () => {
@@ -119,8 +133,6 @@ test("[R-2.1] the body starts as the cover in the presenter view", () => {
 });
 
 test("[N-1.7] the app links its manifest; the manifest makes it installable with its own icons", () => {
-  const fs = require("node:fs");
-  const path = require("node:path");
   const app = path.resolve(__dirname, "../../app");
   assert.ok(html.includes('<link rel="manifest" href="manifest.webmanifest">'));
   const manifest = JSON.parse(fs.readFileSync(path.join(app, "manifest.webmanifest"), "utf8"));

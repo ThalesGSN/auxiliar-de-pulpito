@@ -109,6 +109,12 @@
       "label": "Verdana (sem serifa, larga)",
       "sermon": "Verdana, Geneva, Tahoma, \"DejaVu Sans\", \"Noto Sans\", sans-serif",
       "reading": "Verdana, Geneva, Tahoma, \"DejaVu Sans\", \"Noto Sans\", sans-serif"
+    },
+    {
+      "id": "opendyslexic",
+      "label": "OpenDyslexic (para dislexia)",
+      "sermon": "\"OpenDyslexic\", Verdana, \"DejaVu Sans\", sans-serif",
+      "reading": "\"OpenDyslexic\", Verdana, \"DejaVu Sans\", sans-serif"
     }
   ],
   "ADJUST_ACCENT": [

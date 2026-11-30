@@ -72,7 +72,7 @@ test("[N-14.1] groups of options are fieldsets with legends, and every view has 
   await go(page, "#/editar");
   await page.locator("#btnDesign").click();
   await expect(page.locator("#edDesign")).toBeVisible();
-  for (const id of ["themeGroup", "accentGroup", "fontGroup"]) {
+  for (const id of ["accentGroup", "fontGroup"]) {
     await expect(page.locator(`#edDesign #${id}`)).toHaveJSProperty("tagName", "FIELDSET");
     await expect(page.locator(`#${id} > legend`)).toHaveCount(1);
   }

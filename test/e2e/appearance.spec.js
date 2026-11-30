@@ -10,7 +10,7 @@ const { fontList, contrast, toRgbString } = require("./helpers/style");
 const html = (page) => page.locator("html");
 const cssVar = (page, name) =>
   page.evaluate((n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim(), name);
-// PLAN-editor 5.3: the theme, accent and font controls live in the editor's Design popover (#edDesign).
+// PLAN-editor 5.3: the accent and font controls live in the editor's Design popover (#edDesign).
 const radio = (page, name) => page.locator("#edDesign").getByRole("radio", { name, exact: true });
 const choose = (page, group, text) => page.locator(`#edDesign #${group}`).getByText(text, { exact: true }).click();
 const openDesignAt = async (page, options = {}) => {
@@ -114,7 +114,6 @@ test.describe("dark theme oracle", () => {
     expect(await cssVar(page, "--accent")).toBe("#e3b35b");
     await expect(page.locator("#edDesign #accentNote")).toHaveText("");
     await expect(radio(page, "Dourado")).toBeChecked();
-    await expect(radio(page, "Seguir o sistema")).toBeChecked();
     await expect(radio(page, "Padrão (sistema + Iowan)")).toBeChecked();
   });
 });
@@ -144,11 +143,10 @@ test.describe("light theme", () => {
     await expect(page.locator("#accentNote")).toHaveAttribute("aria-live", "polite");
   });
 
-  test("[A-3][N-6.2] choosing Escuro in #edDesign applies at once, persists, writes only the theme, and neither dirties nor forks the sermon", async ({ page }) => {
+  test("[A-3][N-6.2] the editor's dark switch applies at once, persists, writes only the theme, and neither dirties nor forks the sermon", async ({ page }) => {
     await openApp(page, { seed: { [KEYS.settings]: { theme: "system", accent: "#6ea8fe", font: "charter" } }, hash: "#/editar" });
-    await openDesign(page);
-    await choose(page, "themeGroup", "Escuro");
-    await expect(radio(page, "Escuro")).toBeChecked();
+    await page.locator("#edTheme").click();
+    await expect(page.locator("#edTheme")).toHaveAttribute("aria-checked", "true");
     await expect(html(page)).toHaveAttribute("data-theme", "dark");
     await expect(html(page)).toHaveAttribute("data-theme-setting", "dark");
     await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute("content", "#0e0f11");
@@ -162,16 +160,14 @@ test.describe("light theme", () => {
     await page.reload();
     await expect(html(page)).toHaveAttribute("data-theme", "dark");
     await expect(html(page)).toHaveAttribute("data-theme-setting", "dark");
-    await openDesign(page);
-    await expect(radio(page, "Escuro")).toBeChecked();
-    await choose(page, "themeGroup", "Claro");
+    await expect(page.locator("#edTheme")).toHaveAttribute("aria-checked", "true");
+    await page.locator("#edTheme").click();
     await expect(html(page)).toHaveAttribute("data-theme", "light");
     await expect(html(page)).toHaveAttribute("data-theme-setting", "light");
   });
 
-  test("[A-3][N-6.2][N-6.3] Seguir o sistema follows the system live; an explicit choice ignores it", async ({ page }) => {
+  test("[A-3][N-6.2][N-6.3] the default system setting follows the system live; an explicit choice ignores it", async ({ page }) => {
     await openDesignAt(page);
-    await expect(radio(page, "Seguir o sistema")).toBeChecked();
     await expect(html(page)).toHaveAttribute("data-theme", "light");
     await page.emulateMedia({ colorScheme: "dark" });
     await expect(html(page)).toHaveAttribute("data-theme", "dark");
@@ -181,7 +177,9 @@ test.describe("light theme", () => {
     await expect(html(page)).toHaveAttribute("data-theme", "light");
     await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute("content", "#f7f5f0");
 
-    await choose(page, "themeGroup", "Claro");
+    await page.locator("#edTheme").click(); // light → explicit dark
+    await page.locator("#edTheme").click(); // explicit light
+    await expect(html(page)).toHaveAttribute("data-theme-setting", "light");
     await page.emulateMedia({ colorScheme: "dark" });
     await expect(html(page)).toHaveAttribute("data-theme", "light");
   });
@@ -335,7 +333,6 @@ test.describe("hostile stored settings", () => {
     await go(page, "#/editar");
     await openDesign(page);
     await expect(radio(page, "Dourado")).toBeChecked();
-    await expect(radio(page, "Seguir o sistema")).toBeChecked();
     errors.assertNone();
   });
 
@@ -350,11 +347,30 @@ test.describe("hostile stored settings", () => {
 // Fonts
 // ---------------------------------------------------------------------------
 
-test("[A-3][N-8.1][N-8.2] the font group: five radios with exact labels, each in its own font; Georgia changes the canvas, thumbnails, presenter and panel, stored in the sermon", async ({ page }) => {
+test("[A-3][N-8.1] OpenDyslexic is served from app/fonts: fetched only once chosen, same origin, regular and bold", async ({ page }) => {
+  const urls = [];
+  page.on("request", (r) => urls.push(r.url()));
+  await openApp(page, { sermon: withLook(null), hash: "#/editar" });
+  expect(urls.filter((u) => u.includes("/fonts/")), "not fetched before the dialog shows it").toEqual([]);
+  await openDesign(page);
+  await choose(page, "fontGroup", "OpenDyslexic (para dislexia)");
+  await expect(html(page)).toHaveAttribute("data-font", "opendyslexic");
+  await expect.poll(async () => (await workingCopy(page)).sermon.appearance).toEqual({ font: "opendyslexic" });
+  const loaded = await page.evaluate(async () => {
+    await document.fonts.load('400 16px "OpenDyslexic"');
+    await document.fonts.load('700 16px "OpenDyslexic"');
+    return [...document.fonts].filter((f) => f.family.replace(/"/g, "") === "OpenDyslexic" && f.status === "loaded").map((f) => f.weight).sort();
+  });
+  expect(loaded).toEqual(["400", "700"]);
+  expect(urls.filter((u) => !u.startsWith("data:") && !u.includes("/app/"))).toEqual([]);
+  expect(urls.some((u) => u.endsWith("/app/fonts/opendyslexic-400.woff2"))).toBe(true);
+});
+
+test("[A-3][N-8.1][N-8.2] the font group: six radios with exact labels, each in its own font; Georgia changes the canvas, thumbnails, presenter and panel, stored in the sermon", async ({ page }) => {
   await openDesignAt(page, { sermon: withLook(null) });
   await expect(page.locator("#edDesign #fontGroup legend")).toHaveText("Fonte do sermão");
   const radios = page.locator('#edDesign #fontGroup input[type="radio"][name="font"]');
-  await expect(radios).toHaveCount(5);
+  await expect(radios).toHaveCount(6);
   expect(await radios.evaluateAll((els) => els.map((e) => e.value))).toEqual(EXPECTED.FONTS.map((f) => f.id));
   for (const f of EXPECTED.FONTS) {
     await expect(radio(page, f.label)).toBeAttached();
@@ -482,7 +498,7 @@ test.describe("per sermon", () => {
     await expect(reset).toHaveText("Usar padrão");
     await expect(reset).toBeDisabled();
     await expect(page.locator("#edDesign p.hint").filter({ hasText: "A cor e a fonte ficam salvas neste sermão, inclusive no arquivo .srm." })).toHaveCount(1);
-    await expect(page.locator("#edDesign p.hint").filter({ hasText: "O tema vale para todos os sermões neste aparelho." })).toHaveCount(1);
+    await expect(page.locator("#edDesign #themeGroup")).toHaveCount(0);
     expect(await cssVar(page, "--accent")).toBe("#6ea8fe");
     await expect(html(page)).toHaveAttribute("data-font", "charter");
 
@@ -538,13 +554,11 @@ test.describe("per sermon", () => {
     await expect(page.locator("#edDesign h2#edDesignHeading")).toHaveText("Design");
     await expect(page.locator("#btnDesignClose")).toHaveText("✕");
     await expect(page.locator("#btnDesignClose")).toHaveAttribute("aria-label", "Fechar");
-    for (const [id, legend] of [["accentGroup", "Cor de destaque"], ["fontGroup", "Fonte do sermão"], ["themeGroup", "Tema neste aparelho"]]) {
+    for (const [id, legend] of [["accentGroup", "Cor de destaque"], ["fontGroup", "Fonte do sermão"]]) {
       await expect(page.locator(`#edDesign #${id}`)).toHaveJSProperty("tagName", "FIELDSET");
       await expect(page.locator(`#${id} > legend`)).toHaveText(legend);
     }
-    const themeRadios = page.locator('#themeGroup input[type="radio"][name="theme"]');
-    expect(await themeRadios.evaluateAll((els) => els.map((e) => e.value))).toEqual(["system", "light", "dark"]);
-    for (const label of ["Seguir o sistema", "Claro", "Escuro"]) await expect(radio(page, label)).toBeAttached();
+    await expect(page.locator('#edDesign input[name="theme"]')).toHaveCount(0);
     await expect(page.locator("#accentNote")).toHaveAttribute("aria-live", "polite");
 
     await page.keyboard.press("Escape");
@@ -582,7 +596,7 @@ const throwingStorage = () => {
 test.describe("localStorage getter throws, light system", () => {
   test.use({ colorScheme: "light" });
 
-  test("[14.7][N-6.2][N-6.3][R-8.6] the defaults apply: theme follows the system (light), Seguir o sistema is checked, no errors", async ({ page }) => {
+  test("[14.7][N-6.2][N-6.3][R-8.6] the defaults apply: theme follows the system (light), no errors", async ({ page }) => {
     const errors = trackErrors(page);
     await page.addInitScript(throwingStorage);
     await page.goto("/app/index.html");
@@ -596,7 +610,6 @@ test.describe("localStorage getter throws, light system", () => {
     await go(page, "#/editar");
     await expect(page.locator("body")).toHaveAttribute("data-view", "editor");
     await openDesign(page);
-    await expect(radio(page, "Seguir o sistema")).toBeChecked();
     await expect(radio(page, "Dourado")).toBeChecked();
     await expect(radio(page, "Padrão (sistema + Iowan)")).toBeChecked();
     errors.assertNone();
@@ -610,9 +623,10 @@ test.describe("localStorage getter throws, light system", () => {
     await expect(html(page)).toHaveAttribute("data-theme", "light");
     await page.emulateMedia({ colorScheme: "dark" });
     await expect(html(page)).toHaveAttribute("data-theme", "dark");
-    await choose(page, "themeGroup", "Claro");
+    await page.keyboard.press("Escape");
+    await page.locator("#edTheme").click(); // dark → explicit light
     await expect(html(page)).toHaveAttribute("data-theme", "light");
-    await expect(radio(page, "Claro")).toBeChecked();
+    await expect(page.locator("#edTheme")).toHaveAttribute("aria-checked", "false");
     errors.assertNone();
   });
 });

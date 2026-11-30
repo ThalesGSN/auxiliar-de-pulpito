@@ -479,7 +479,7 @@ test("[T-1] opening a file with invalid timers loads it, warns, and shows the de
 // Mobile and themes
 // ---------------------------------------------------------------------------
 
-test("[T-4] on a phone the Cronômetro section opens inside the viewport and a control can be changed", { tag: ["@mobile"] }, async ({ page }) => {
+test("[T-4] on a phone the Cronômetro section opens inside the viewport and a control can be changed", { tag: ["@mobile-only"] }, async ({ page }) => {
   await openTimerDesign(page, { sermon: timed() });
   await group(page).scrollIntoViewIfNeeded();
   await expect(group(page)).toBeInViewport();

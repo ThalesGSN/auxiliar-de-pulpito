@@ -10,7 +10,7 @@ The whole app is a single HTML file. It runs entirely in your browser: no server
 
 ## Quick start
 
-1. **Generate the prompt.** Open the app and choose **Gerar com IA**. Optionally type how many minutes the sermon should last, then click **Copiar prompt**.
+1. **Generate the prompt.** Open the app, choose **Novo sermão** and then **Gerar slides do sermão com IA**. Optionally type how many minutes the sermon should last, then click **Copiar prompt**.
 2. **Ask any chatbot.** Paste the prompt into the chatbot you use (ChatGPT, Claude, Gemini, Copilot and so on), then paste your sermon text right after it, or attach the file if the chatbot accepts files. It replies with a block of JSON.
 3. **Paste the reply back.** Paste the chatbot's reply into **Resposta do chatbot (JSON)** and click **Gerar slides**. Then click **Ir para a apresentação** and **Start**.
 
@@ -35,6 +35,8 @@ Before Sunday, save a copy: **Sermões salvos → Salvar arquivo no computador**
 
 ## Features
 
+The app speaks **Portuguese and English**. It follows the browser's language (Portuguese for `pt`, English otherwise); the **English** / **Português** button on the cover switches and remembers the choice on that device, and `?lang=en` or `?lang=pt` in a link picks one. The chatbot prompt comes in the same language as the app, and the chatbot always writes the slides in the sermon's own language.
+
 ### While preaching
 - One sermon part per screen: a short title you can read at a glance and up to three reminders.
 - A countdown for each part that turns **yellow** in its last 20% and **red** when time runs out, then counts the overrun (`+00:42`).
@@ -46,7 +48,7 @@ Before Sunday, save a copy: **Sermões salvos → Salvar arquivo no computador**
 
 ### Preparing
 - **Prompt generator** for any chatbot: plain text, no plugins, no special syntax.
-- **JSON import** that tolerates chatbot habits (code fences, text around the JSON, `"2,5"` minutes) and explains every problem in plain Portuguese, naming the slide and the field.
+- **JSON import** that tolerates chatbot habits (code fences, text around the JSON, `"2,5"` minutes) and explains every problem in plain language, naming the slide and the field.
 - **Slide editor** to write a sermon from scratch or adjust an imported one. See [The slide editor](#the-slide-editor).
 - **Saved sermons** in the browser (save, open, rename, delete), plus **Salvar arquivo** and **Abrir arquivo** to keep real `.srm` files, and optional **Google Drive** save and open.
 - A **Sermão de exemplo** that is always available, so the app is never empty.
@@ -290,7 +292,7 @@ O **Lighthouse app** mostra o sermão na tela, uma parte por vez, em letras gran
 
 **Como usar com qualquer chatbot de IA:**
 
-1. Abra o [app](https://thalesgsn.github.io/lighthouse-app/app/) (ou comece pelo [sermão de exemplo](https://thalesgsn.github.io/lighthouse-app/app/#/exemplo)), clique em **Gerar com IA** e depois em **Copiar prompt**.
+1. Abra o [app](https://thalesgsn.github.io/lighthouse-app/app/) (ou comece pelo [sermão de exemplo](https://thalesgsn.github.io/lighthouse-app/app/#/exemplo)), clique em **Novo sermão**, depois em **Gerar slides do sermão com IA** e em **Copiar prompt**.
 2. Cole o prompt no chatbot (ChatGPT, Claude, Gemini…) e, logo depois, o texto do seu sermão, ou anexe o arquivo.
 3. Copie a resposta do chatbot, cole em **Resposta do chatbot (JSON)** e clique em **Gerar slides**.
 

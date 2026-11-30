@@ -136,9 +136,11 @@ test("[N-4.4][N-14.3] when copying fails the status says so and the whole prompt
   expect(selection.end).toBe(selection.length);
 });
 
-test("[N-4.1] the prompt page is reachable from the cover link and shows the same prompt", async ({ page }) => {
-  await openApp(page);
-  await page.locator("#linkPrompt").click();
+test("[N-4.1] the prompt page is reachable from the new sermon page and shows the same prompt", async ({ page }) => {
+  await openApp(page, { hash: "#/novo" });
+  await expect(page.locator("#linkPrompt")).toHaveCount(0);
+  await expect(page.locator("#newPrompt")).toHaveText("Gerar slides do sermão com IA");
+  await page.locator("#newPrompt").click();
   await expect(page.locator("body")).toHaveAttribute("data-view", "prompt");
   await expect(text(page)).toHaveValue(await buildPrompt(page, {}));
   await go(page, "#/");

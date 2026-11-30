@@ -36,7 +36,7 @@ test("[N-14.1] every visible input, select, textarea and button in each view has
 test("[N-14.1] the presenter's own new controls are named too: the cover links and the paste area", async ({ page }) => {
   await openApp(page);
   const links = await page.locator("#coverNav a").evaluateAll((els) => els.map((e) => e.textContent.trim()));
-  expect(links).toHaveLength(4);
+  expect(links).toHaveLength(3);
   expect(links.every(Boolean)).toBe(true);
   await toSlide(page, 3);
   await page.locator("#btnEdit").click();

@@ -621,11 +621,12 @@ test("[E-3.1] the minutes stepper: half-minute steps, the canvas label, arrow ke
   await expect(dec).toBeEnabled();
 });
 
-for (const locale of ["pt-BR", "en-US"]) {
+// Both separators are accepted in both languages; each language shows its own (Portuguese "2,5", English "2.5").
+for (const [locale, sep] of [["pt-BR", ","], ["en-US", "."]]) {
   test.describe(`typed minutes (${locale})`, () => {
     test.use({ locale });
 
-    test(`[E-3.1][14.10] typing 2,5 stores 2.5 and the presenter label ends with "· 2,5 min"; 2.5 works; abc removes; blur normalizes (${locale})`, async ({ page }) => {
+    test(`[E-3.1][14.10] typing 2,5 stores 2.5 and the presenter label ends with "· 2${sep}5 min"; 2.5 works; abc removes; blur normalizes (${locale})`, async ({ page }) => {
       await openEditor(page, { sermon: richSermon() });
       await selectSlide(page, 1);
       const input = page.locator("#edMinutes");
@@ -634,11 +635,11 @@ for (const locale of ["pt-BR", "en-US"]) {
       await input.pressSequentially("2,5");
       await expect.poll(async () => (await storedSlide(page, 1)).minutes).toBe(2.5);
       await page.keyboard.press("Enter");
-      await expect(input).toHaveValue("2,5");
+      await expect(input).toHaveValue(`2${sep}5`);
 
       await present(page);
       await page.keyboard.press("ArrowRight");
-      expect(await textContent(page.locator("#stage .rotulo"))).toBe("Parte um · 2,5 min");
+      expect(await textContent(page.locator("#stage .rotulo"))).toBe(`Parte um · 2${sep}5 min`);
 
       await back(page);
       await selectSlide(page, 1);
@@ -646,7 +647,7 @@ for (const locale of ["pt-BR", "en-US"]) {
       await input.pressSequentially("1.5");
       await expect.poll(async () => (await storedSlide(page, 1)).minutes).toBe(1.5);
       await page.locator("#edTitle").focus();
-      await expect(input).toHaveValue("1,5");
+      await expect(input).toHaveValue(`1${sep}5`);
 
       await input.fill("");
       await input.pressSequentially("abc");

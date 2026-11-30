@@ -72,18 +72,17 @@
                   {
                     "tag": "a",
                     "attrs": {
-                      "href": "#/prompt",
-                      "id": "linkPrompt"
-                    },
-                    "text": "Gerar com IA"
-                  },
-                  {
-                    "tag": "a",
-                    "attrs": {
                       "href": "#/biblioteca",
                       "id": "linkLibrary"
                     },
                     "text": "Sermões salvos"
+                  },
+                  {
+                    "attrs": {
+                      "id": "btnLang"
+                    },
+                    "tag": "button",
+                    "text": "English"
                   }
                 ]
               },
@@ -270,18 +269,17 @@
                   {
                     "tag": "a",
                     "attrs": {
-                      "href": "#/prompt",
-                      "id": "linkPrompt"
-                    },
-                    "text": "Gerar com IA"
-                  },
-                  {
-                    "tag": "a",
-                    "attrs": {
                       "href": "#/biblioteca",
                       "id": "linkLibrary"
                     },
                     "text": "Sermões salvos"
+                  },
+                  {
+                    "attrs": {
+                      "id": "btnLang"
+                    },
+                    "tag": "button",
+                    "text": "English"
                   }
                 ]
               },

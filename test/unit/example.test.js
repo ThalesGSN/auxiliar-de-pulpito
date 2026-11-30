@@ -178,3 +178,61 @@ test(
     for (const file of published) assert.ok(!file.includes(orig.id), "the original id leaked into a published file");
   }
 );
+
+// ---------------------------------------------------------------------------
+// The English example (shown when the app is in English): examples/sermon-example.json,
+// embedded as the example-sermon-en block. Same structure as the Portuguese one, its own id,
+// and the World English Bible (public domain) for the reading.
+// ---------------------------------------------------------------------------
+const EN_EXAMPLE_PATH = path.join(ROOT, "examples", "sermon-example.json");
+const enExampleText = () => fs.readFileSync(EN_EXAMPLE_PATH, "utf8");
+const WEB = fixtureJson("web-james-2.json");
+
+test("[i18n] the English example file validates (0 errors, 0 warnings), is canonical and is embedded as example-sermon-en", () => {
+  const text = enExampleText();
+  const r = C.readSermonText(text);
+  assert.equal(r.ok, true);
+  assert.deepEqual(r.errors, []);
+  assert.deepEqual(r.warnings, []);
+  assert.equal(C.serializeSermon(r.sermon), text, "byte-for-byte");
+  assert.equal(readBlock("example-sermon-en").trim(), text.trim());
+});
+
+test("[i18n] the English example has its own id, which isExampleSermon also recognises; the Portuguese id is unchanged", () => {
+  const { sermon } = C.readSermonText(enExampleText());
+  assert.equal(sermon.id, "sermon-example");
+  assert.equal(C.EXAMPLE_ID_EN, "sermon-example");
+  assert.equal(C.EXAMPLE_ID, "sermao-exemplo");
+  assert.equal(C.isExampleSermon(sermon), true);
+  assert.equal(C.isExampleSermon({ id: "sermao-exemplo" }), true);
+  assert.equal(C.isExampleSermon({ id: "sermon-example-2" }), false);
+});
+
+test("[i18n] the English example's reading is James 2:1-13 in the World English Bible, verbatim, with its credit", () => {
+  const { sermon } = C.readSermonText(enExampleText());
+  assert.equal(sermon.passage, "James 2:1-13");
+  assert.equal(sermon.reading.reference, "James 2:1-13");
+  assert.equal(sermon.reading.version, "WEB");
+  assert.deepEqual(sermon.reading.verses, WEB.verses);
+  assert.deepEqual(WEB.verses.map((v) => v.n), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13]);
+  const slide = sermon.slides.find((s) => s.type === "reading");
+  assert.equal(slide.title, "James 2:1-13");
+  assert.equal(slide.details.length, 1);
+  assert.equal(slide.details[0].label, "Bible text");
+  assert.match(slide.details[0].text, /World English Bible \(WEB\).*public domain/);
+});
+
+test("[i18n] the English example mirrors the Portuguese one: same slide types, labels count, minutes, points and block kinds", () => {
+  const en = C.readSermonText(enExampleText()).sermon;
+  const pt = C.readSermonText(exampleText()).sermon;
+  assert.equal(C.estimatedMinutes(en), 20);
+  assert.equal(en.slides.length, pt.slides.length);
+  en.slides.forEach((slide, i) => {
+    const other = pt.slides[i];
+    assert.equal(slide.type, other.type, `slide ${i} type`);
+    assert.equal(slide.minutes, other.minutes, `slide ${i} minutes`);
+    assert.equal((slide.points ?? []).length, (other.points ?? []).length, `slide ${i} points`);
+    assert.deepEqual((slide.details ?? []).map((b) => Object.keys(b).sort()), (other.details ?? []).map((b) => Object.keys(b).sort()), `slide ${i} blocks`);
+  });
+  assert.ok(!/[ãçõé]/.test(JSON.stringify(en.slides)), "no Portuguese left in the slides");
+});

@@ -72,14 +72,6 @@
                   {
                     "tag": "a",
                     "attrs": {
-                      "href": "#/prompt",
-                      "id": "linkPrompt"
-                    },
-                    "text": "Gerar com IA"
-                  },
-                  {
-                    "tag": "a",
-                    "attrs": {
                       "href": "#/biblioteca",
                       "id": "linkLibrary"
                     },
@@ -266,14 +258,6 @@
                       "id": "linkNew"
                     },
                     "text": "Novo sermão"
-                  },
-                  {
-                    "tag": "a",
-                    "attrs": {
-                      "href": "#/prompt",
-                      "id": "linkPrompt"
-                    },
-                    "text": "Gerar com IA"
                   },
                   {
                     "tag": "a",

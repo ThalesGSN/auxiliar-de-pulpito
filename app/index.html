@@ -2890,7 +2890,8 @@ globalThis.PulpitBoot = Object.freeze({ applyAppearance });
 <section class="view" id="view-new" aria-labelledby="newHeading" hidden>
   <a class="voltar" href="#/">← Voltar à apresentação</a>
   <h1 id="newHeading" tabindex="-1">Novo sermão</h1>
-  <p>Comece pelo título. Depois você poderá adicionar os slides no editor.</p>
+  <p>Comece pelo título e adicione os slides no editor, ou gere os slides a partir do texto do sermão com IA.</p>
+  <h2>Começar pelo título</h2>
   <form id="newSermonForm" novalidate>
     <label for="newTitle">Título do sermão</label>
     <input id="newTitle" maxlength="300" autocomplete="off">
@@ -2900,6 +2901,11 @@ globalThis.PulpitBoot = Object.freeze({ applyAppearance });
       <a class="button" href="#/">Cancelar</a>
     </div>
   </form>
+  <h2>Ou gere com IA</h2>
+  <p>Já tem o texto do sermão? Use um chatbot de IA para transformá-lo em slides.</p>
+  <div class="toolbar">
+    <a class="button" id="newPrompt" href="#/prompt">Gerar slides do sermão com IA</a>
+  </div>
 </section>
 
 <!-- Sermões salvos -->
@@ -3197,7 +3203,6 @@ function tick() {
 const COVER_LINKS = [
   ["linkEdit", "Editar", "#/editar"],
   ["linkNew", "Novo sermão", "#/novo"],
-  ["linkPrompt", "Gerar com IA", "#/prompt"],
   ["linkLibrary", "Sermões salvos", "#/biblioteca"],
 ];
 

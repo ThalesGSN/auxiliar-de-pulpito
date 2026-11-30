@@ -10,7 +10,7 @@ The whole app is a single HTML file. It runs entirely in your browser: no server
 
 ## Quick start
 
-1. **Generate the prompt.** Open the app and choose **Gerar com IA**. Optionally type how many minutes the sermon should last, then click **Copiar prompt**.
+1. **Generate the prompt.** Open the app, choose **Novo sermão** and then **Gerar slides do sermão com IA**. Optionally type how many minutes the sermon should last, then click **Copiar prompt**.
 2. **Ask any chatbot.** Paste the prompt into the chatbot you use (ChatGPT, Claude, Gemini, Copilot and so on), then paste your sermon text right after it, or attach the file if the chatbot accepts files. It replies with a block of JSON.
 3. **Paste the reply back.** Paste the chatbot's reply into **Resposta do chatbot (JSON)** and click **Gerar slides**. Then click **Ir para a apresentação** and **Start**.
 
@@ -290,7 +290,7 @@ O **Lighthouse app** mostra o sermão na tela, uma parte por vez, em letras gran
 
 **Como usar com qualquer chatbot de IA:**
 
-1. Abra o [app](https://thalesgsn.github.io/lighthouse-app/app/) (ou comece pelo [sermão de exemplo](https://thalesgsn.github.io/lighthouse-app/app/#/exemplo)), clique em **Gerar com IA** e depois em **Copiar prompt**.
+1. Abra o [app](https://thalesgsn.github.io/lighthouse-app/app/) (ou comece pelo [sermão de exemplo](https://thalesgsn.github.io/lighthouse-app/app/#/exemplo)), clique em **Novo sermão**, depois em **Gerar slides do sermão com IA** e em **Copiar prompt**.
 2. Cole o prompt no chatbot (ChatGPT, Claude, Gemini…) e, logo depois, o texto do seu sermão, ou anexe o arquivo.
 3. Copie a resposta do chatbot, cole em **Resposta do chatbot (JSON)** e clique em **Gerar slides**.
 

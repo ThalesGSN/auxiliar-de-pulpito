@@ -125,9 +125,9 @@ test.describe("a sermon with its own accent", () => {
   });
 });
 
-test("[N-15.1][A-4] the cover nav has exactly Editar, Novo sermão, Gerar com IA, Sermões salvos; the Aparência link, view and heading do not exist", async ({ page }) => {
+test("[N-15.1][A-4] the cover nav has exactly Editar, Novo sermão, Sermões salvos; the Aparência link, view and heading do not exist", async ({ page }) => {
   await openApp(page);
-  await expect(page.locator("#coverNav a")).toHaveText(["Editar", "Novo sermão", "Gerar com IA", "Sermões salvos"]);
+  await expect(page.locator("#coverNav a")).toHaveText(["Editar", "Novo sermão", "Sermões salvos"]);
   await expect(page.locator("#linkAppearance")).toHaveCount(0);
   await expect(page.locator("#view-appearance")).toHaveCount(0);
   await expect(page.locator("#appearanceHeading")).toHaveCount(0);

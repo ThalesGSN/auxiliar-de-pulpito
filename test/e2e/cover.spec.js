@@ -8,7 +8,6 @@ const DICA =
 const NAV = [
   ["linkEdit", "Editar", "#/editar"],
   ["linkNew", "Novo sermão", "#/novo"],
-  ["linkPrompt", "Gerar com IA", "#/prompt"],
   ["linkLibrary", "Sermões salvos", "#/biblioteca"],
 ]; // PLAN-editor 4.4: the Aparência link is gone
 
@@ -88,7 +87,7 @@ test("[N-15.1][N-15.4] #coverNav has the four links in order; Enter on a focused
 });
 
 test("[N-15.4] every cover link reaches its view", async ({ page }) => {
-  const views = ["editor", "new", "prompt", "library"];
+  const views = ["editor", "new", "library"];
   await openApp(page);
   for (let k = 0; k < NAV.length; k++) {
     await page.locator(`#${NAV[k][0]}`).click();

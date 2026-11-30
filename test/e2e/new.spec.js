@@ -7,7 +7,7 @@ const body = (page) => page.locator("body");
 test("[N-9.7][N-9.8] Novo sermão: an empty title shows the error; a title opens the editor with only the cover and Start disabled", { tag: ["@mobile"] }, async ({ page }) => {
   await openApp(page, { hash: "#/novo" });
   await expect(page.locator("#newHeading")).toHaveText("Novo sermão");
-  await expect(page.locator("#view-new").getByText("Comece pelo título. Depois você poderá adicionar os slides no editor.", { exact: true })).toBeVisible();
+  await expect(page.locator("#view-new").getByText("Comece pelo título e adicione os slides no editor, ou gere os slides a partir do texto do sermão com IA.", { exact: true })).toBeVisible();
   await expect(page.locator("#newSermonForm")).toHaveAttribute("novalidate", "");
   await expect(page.locator("#view-new").getByLabel("Título do sermão", { exact: true })).toHaveAttribute("id", "newTitle");
   await expect(page.locator("#newTitle")).toHaveAttribute("maxlength", "300");

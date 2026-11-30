@@ -4572,7 +4572,9 @@ function importSermonText(text, container) {
   const written = activate(sermon, warning !== null);
   if (!written) return showImportResult(container, { state: "cancelled" });
   const warnings = warning ? [...read.warnings, warning] : read.warnings;
-  showImportResult(container, { state: "success", sermon, warnings, saveFailed: !written.ok });
+  const outcome = { state: "success", sermon, warnings, saveFailed: !written.ok };
+  showImportResult(container, outcome);
+  return outcome;
 }
 
 const importFailure = (container, code, message) =>
@@ -7070,7 +7072,11 @@ function bindViews() {
   for (const id of ["btnTheme", "edTheme"]) on($(id), "click", toggleTheme);
   on($("promptMinutes"), "input", refreshPrompt);
   on($("btnCopyPrompt"), "click", copyPrompt);
-  on($("btnLoadJson"), "click", () => importSermonText($("jsonInput").value, $("jsonResult")));
+  on($("btnLoadJson"), "click", () => {
+    const outcome = importSermonText($("jsonInput").value, $("jsonResult"));
+    // A clean import goes straight to the presentation; warnings or a failed save stay on screen to be read.
+    if (outcome && outcome.warnings.length === 0 && !outcome.saveFailed) location.hash = "#/";
+  });
   on($("btnLibSave"), "click", () => saveToLibrary($("libraryStatus")));
   on($("btnLibExport"), "click", () => exportWorking($("libraryStatus")));
   on($("btnLibOpen"), "click", () => $("fileInput").click());

@@ -9,7 +9,7 @@ const errorItems = (page) => result(page).locator("ul.import-issues.errors li");
 const warningItems = (page) => result(page).locator("ul.import-issues.warnings li");
 const ERROR_SUMMARY = "Não foi possível carregar o sermão. Corrija os itens abaixo e tente de novo.";
 
-test("[N-5.1] the example from the prompt loads: summary, go button, and the cover shows the new sermon", { tag: ["@mobile"] }, async ({ page }) => {
+test("[N-5.1] the example from the prompt loads: summary, then straight to the presentation with the new sermon on the cover", { tag: ["@mobile"] }, async ({ page }) => {
   await openApp(page);
   await importText(page, promptExampleText());
   await expect(result(page)).toHaveAttribute("data-state", "success");
@@ -18,7 +18,7 @@ test("[N-5.1] the example from the prompt loads: summary, go button, and the cov
   await expect(result(page).locator(".import-issues")).toHaveCount(0);
   await expect(page.locator("#jsonInput")).toHaveValue(promptExampleText());
 
-  await result(page).locator("button.import-go").click();
+  // A clean import goes straight to the presentation, without a click on the go button.
   await expect(page.locator("body")).toHaveAttribute("data-view", "presenter");
   await expect(page.locator("#stage .capa h1.titulo")).toHaveText("O Bom Pastor");
   await expect(page.locator("#stage .capa .rotulo")).toHaveText("João 10.11-18 · Tempo estimado: 12 min");

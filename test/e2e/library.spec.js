@@ -257,9 +257,12 @@ test("[N-12.3] when the browser refuses the library write, saving shows the mess
 test("[N-11.1][N-5.3] a saved sermon and an imported one with the same id never share a library slot", async ({ page }) => {
   await openApp(page);
   await importText(page, fixtureText("collision-a.json"));
+  await expect(page.locator("body")).toHaveAttribute("data-view", "presenter");
   await go(page, "#/biblioteca");
   await page.locator("#btnLibSave").click();
   await importText(page, fixtureText("collision-b.json"));
+  // The id collision is a warning, so the import stays on the prompt page to show it.
+  await expect(page.locator("#jsonResult ul.import-issues.warnings")).toBeVisible();
   await go(page, "#/biblioteca");
   await page.locator("#btnLibSave").click();
   expect(await page.locator("#libraryList li.lib-item").evaluateAll((els) => els.map((e) => e.dataset.id).sort())).toEqual(["mesmo-id", "mesmo-id-2"]);

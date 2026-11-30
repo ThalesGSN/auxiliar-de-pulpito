@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 1,
+  "id": "cronometro-invalido",
+  "title": "Cronômetro inválido",
+  "passage": "Sl 1",
+  "reading": {
+    "reference": "Sl 1",
+    "version": "TST",
+    "verses": []
+  },
+  "timers": {
+    "show": "foo",
+    "totalMode": "sideways",
+    "warnPercent": 51,
+    "colorMode": 3,
+    "blink": true
+  },
+  "slides": [
+    {
+      "type": "cover"
+    },
+    {
+      "type": "item",
+      "label": "",
+      "title": "Único",
+      "minutes": 1,
+      "points": []
+    }
+  ]
+}

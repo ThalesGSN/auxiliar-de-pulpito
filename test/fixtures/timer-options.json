@@ -1,0 +1,46 @@
+{
+  "schemaVersion": 1,
+  "id": "opcoes-cronometro",
+  "title": "Sermão com opções de cronômetro",
+  "passage": "Sl 23",
+  "reading": {
+    "reference": "Sl 23",
+    "version": "TST",
+    "verses": [
+      {
+        "n": 1,
+        "text": "Texto de teste do primeiro versículo."
+      }
+    ]
+  },
+  "appearance": {
+    "accent": "#5cc08a"
+  },
+  "timers": {
+    "show": "item",
+    "totalMode": "down",
+    "warnPercent": 30,
+    "colorMode": "gradual"
+  },
+  "slides": [
+    {
+      "type": "cover"
+    },
+    {
+      "type": "item",
+      "label": "Início",
+      "title": "Primeiro ponto",
+      "minutes": 1,
+      "points": [
+        "um lembrete"
+      ]
+    },
+    {
+      "type": "item",
+      "label": "",
+      "title": "Segundo ponto",
+      "minutes": 1,
+      "points": []
+    }
+  ]
+}

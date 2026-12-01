@@ -57,20 +57,25 @@ export interface LighthouseDesktop {
     /** Debounced write (800 ms per sermon). `rev` comes back in `onAutosaved`. */
     autosave(input: { text: string; title: string; rev?: number }): Promise<Result>;
     rename(file: string, newName: string): Promise<Result<{ file: string }>>;
-    /** Asks in the main process, then moves the file to the trash. The labels are optional. */
-    remove(file: string, labels?: { message?: string; confirm?: string; cancel?: string }): Promise<Result>;
+    /** Asks in the main process (it builds the dialog text itself), then moves the file to the trash. */
+    remove(file: string): Promise<Result>;
     openFolder(): Promise<Result>;
     /** The localStorage library, each sermon already serialized. One time only. */
     migrate(entries: Array<{ id: string; name: string; text: string }>): Promise<Result<{ imported: number; skipped: number; failed: number; alreadyDone: boolean }>>;
     onChanged(callback: () => void): () => void;
     onAutosaved(callback: (saved: { id: string; file: string; rev: number }) => void): () => void;
     onAutosaveError(callback: (failure: Failure) => void): () => void;
+    /** Main is quitting: send the pending autosave, then call `flushDone()` (main waits at most 1 s). */
+    onFlushRequest(callback: () => void): () => void;
+    flushDone(): void;
   };
   readonly files: {
     /** Native "open" dialog; the main process reads the file (at most 1 MiB). */
     open(): Promise<Result<{ name: string; text: string }>>;
     /** Native "save" dialog; the main process writes the file. */
     saveAs(text: string, suggestedName: string): Promise<Result<{ name: string }>>;
+    /** Files the system asked the app to open (double-click, "Open with", a second launch): read in main, 1 MiB at most. Subscribing says the page is listening. */
+    onOpened(callback: (file: { name: string; text: string }) => void): () => void;
   };
   readonly presentation: {
     set(presenting: boolean): Promise<Result>;
@@ -92,7 +97,7 @@ export interface LighthouseDesktop {
   readonly drive: {
     /** A desktop OAuth client id is configured (desktop/config.js or LIGHTHOUSE_DRIVE_CLIENT_ID). */
     readonly enabled: boolean;
-    /** Opens Google's sign-in in the system browser (loopback + PKCE) and resolves with a session-only access token. */
+    /** Opens Google's sign-in in the system browser (loopback + PKCE) and resolves with a session-only access token. A new call cancels a pending one (`error: "cancelled"`). */
     signIn(): Promise<Result<{ accessToken: string; expiresIn: number }>>;
   };
 }

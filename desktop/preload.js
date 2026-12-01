@@ -39,16 +39,25 @@ contextBridge.exposeInMainWorld("lighthouseDesktop", {
     save: (input) => invoke("library:save", input),
     autosave: (input) => invoke("library:autosave", input),
     rename: (file, newName) => invoke("library:rename", file, newName),
-    remove: (file, labels) => invoke("library:remove", file, labels),
+    remove: (file) => invoke("library:remove", file),
     openFolder: () => invoke("library:open-folder"),
     migrate: (entries) => invoke("library:migrate", entries),
     onChanged: (callback) => subscribe("library:changed", callback),
     onAutosaved: (callback) => subscribe("library:autosaved", callback),
     onAutosaveError: (callback) => subscribe("library:autosave-error", callback),
+    /** Main is quitting: the page sends its pending autosave, then calls flushDone(). */
+    onFlushRequest: (callback) => subscribe("library:flush-request", callback),
+    flushDone: () => ipcRenderer.send("library:flush-ack"),
   },
   files: {
     open: () => invoke("files:open"),
     saveAs: (text, suggestedName) => invoke("files:save-as", text, suggestedName),
+    /** Files the system asked the app to open (double-click, "Open with"): { name, text }. Calling it says the page is listening. */
+    onOpened: (callback) => {
+      const unsubscribe = subscribe("files:opened", callback);
+      ipcRenderer.send("files:ready");
+      return unsubscribe;
+    },
   },
   presentation: {
     set: (presenting) => invoke("presentation:set", presenting),

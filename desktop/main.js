@@ -11,17 +11,21 @@ const { promisify } = require("node:util");
 const { app, BrowserWindow, Menu, dialog, ipcMain, net, powerSaveBlocker, protocol, session, shell } = require("electron");
 
 const PKG = require("../package.json");
-const config = require("./config");
+const { getConfig } = require("./config");
 const paths = require("./lib/paths");
 const { createLibraryStore } = require("./lib/library-store");
-const { createAutosaver } = require("./lib/autosave");
+const { createLibraryService } = require("./lib/library-service");
+const { createQuitFlusher } = require("./lib/quit");
+const { installCrashHandlers } = require("./lib/crash");
+const { extractFileArgs, readTextLimited } = require("./lib/open-requests");
+const { removeConfirmOptions } = require("./lib/dialogs");
 const { createPrefs } = require("./lib/prefs");
 const { migrateLibrary } = require("./lib/migrate");
 const { createUpdateManager } = require("./lib/updates");
 const { createPresentationController } = require("./lib/presentation");
 const { createDnd, createFileMarker } = require("./lib/dnd");
 const { buildDesktopCsp } = require("./lib/csp");
-const oauth = require("./lib/drive-oauth");
+const { createSignInManager } = require("./lib/drive-oauth");
 
 const { MAX_FILE_BYTES, isTrustedSender, isAllowedExternalUrl, sanitizeFilename } = paths;
 const APP_DIR = path.join(__dirname, "..", "app");
@@ -40,14 +44,31 @@ app.setPath("userData", paths.userDataDir({ isPackaged: app.isPackaged, env: pro
 let mainWindow = null;
 let quitState = "running";
 
+// .srm files the operating system asks us to open: read here (size-limited) and sent to the page once it is ready.
+/** @type {string[]} */
+const pendingOpens = [];
+let deliverOpens = () => {};
+/** @param {string[]} files */
+function requestOpen(files) {
+  pendingOpens.push(...files);
+  deliverOpens();
+}
+
 if (!app.requestSingleInstanceLock()) {
   app.quit();
 } else {
-  app.on("second-instance", () => {
+  app.on("second-instance", (_event, argv, workingDirectory) => {
+    requestOpen(extractFileArgs(argv, { cwd: workingDirectory }));
     if (!mainWindow) return;
     if (mainWindow.isMinimized()) mainWindow.restore();
     mainWindow.focus();
   });
+  // macOS: a double-click or "Open With", also while the app is starting
+  app.on("open-file", (event, file) => {
+    event.preventDefault();
+    requestOpen(extractFileArgs(["", file]));
+  });
+  requestOpen(extractFileArgs(process.argv));
   app.whenReady().then(start).catch((error) => {
     log("start failed", error);
     app.exit(1);
@@ -76,16 +97,6 @@ const CONTENT_TYPES = {
   ".txt": "text/plain; charset=utf-8",
 };
 
-/** The id of a sermon text (what ties a file in the folder to the sermon being edited), or null. */
-function sermonId(text) {
-  try {
-    const data = JSON.parse(text);
-    return data && typeof data === "object" && typeof data.id === "string" && data.id !== "" && data.id.length <= 200 ? data.id : null;
-  } catch {
-    return null;
-  }
-}
-
 async function start() {
   const pt = String(app.getLocale()).toLowerCase().startsWith("pt");
   const userData = app.getPath("userData");
@@ -112,6 +123,7 @@ async function start() {
   });
 
   // --- storage -------------------------------------------------------------------------------------------------------
+  const driveConfig = () => getConfig({ env: process.env, isPackaged: app.isPackaged });
   const trash = testMode
     ? async (/** @type {string} */ file) => {
         await fs.promises.mkdir(trashDir, { recursive: true });
@@ -128,7 +140,6 @@ async function start() {
   let folder = await store.ensureFolder();
   /** @type {{ close(): void } | null} */
   let watcher = null;
-  const idToFile = new Map(); // sermon id -> the file it lives in (the session's current files)
 
   /** @param {string} channel @param {unknown} [payload] */
   function send(channel, payload) {
@@ -141,46 +152,27 @@ async function start() {
     watcher = folder.status === "ok" ? store.watch(() => send("library:changed")) : null;
   }
 
-  /** @type {Map<string, Promise<unknown>>} */
-  const queues = new Map();
-  /** Runs jobs for one sermon one after the other, so a save and an autosave never create two files. @template T @param {string} key @param {() => Promise<T>} job @returns {Promise<T>} */
-  function serialized(key, job) {
-    const run = (queues.get(key) || Promise.resolve()).then(job);
-    const tail = run.catch(() => {});
-    queues.set(key, tail);
-    tail.then(() => {
-      if (queues.get(key) === tail) queues.delete(key);
-    });
-    return run;
-  }
-
-  /** @param {string} id */
-  async function findFileById(id) {
-    const entry = (await store.list()).find((item) => item.id === id);
-    return entry ? entry.file : undefined;
-  }
-
-  /** Writes the sermon into its own file (found by id), or creates one named after the title. @param {{ text: string, title: string, file?: string }} input */
-  async function persistSermon({ text, title, file }) {
-    const id = sermonId(text);
-    if (!id) throw coded("E_INVALID_SERMON", "The text is not a sermon.");
-    return serialized(id, async () => {
-      const known = file || idToFile.get(id) || (await findFileById(id));
-      const written = known ? await store.write(known, text) : await store.create({ title, text });
-      idToFile.set(id, written.file);
-      return { id, file: written.file };
-    });
-  }
-
-  const autosaver = createAutosaver({
-    write: async (_key, payload) => {
-      const saved = await persistSermon(payload);
-      send("library:autosaved", { id: saved.id, file: saved.file, rev: payload.rev });
-    },
-    onError: (error, key) => {
-      log("autosave failed", key, error);
+  const library = createLibraryService({
+    store,
+    onAutosaved: (saved) => send("library:autosaved", saved),
+    onAutosaveError: (error) => {
+      log("autosave failed", error);
       send("library:autosave-error", failure(error));
     },
+  });
+
+  // The page holds its own debounce (250 ms): on quit it is asked to send what it has, then everything is written.
+  /** @type {(() => void) | null} */
+  let flushAck = null;
+  const quitFlusher = createQuitFlusher({
+    service: library,
+    requestRendererFlush: () =>
+      new Promise((resolve) => {
+        const win = mainWindow;
+        if (!win || win.isDestroyed() || win.webContents.isDestroyed()) return resolve(undefined);
+        flushAck = () => resolve(undefined);
+        win.webContents.send("library:flush-request");
+      }),
   });
 
   // --- presentation, updates -----------------------------------------------------------------------------------------
@@ -285,13 +277,13 @@ async function start() {
   }
 
   ipcMain.on("lighthouse:sync-info", (event) => {
-    event.returnValue = trusted(event) ? { version: app.getVersion(), driveEnabled: config.driveClientId !== "" } : {};
+    event.returnValue = trusted(event) ? { version: app.getVersion(), driveEnabled: driveConfig().driveClientId !== "" } : {};
   });
 
-  /** @param {unknown} value */
+  /** A file name from the page: only a plain .srm name gets any further (the store checks that it exists). @param {unknown} value */
   const checkFile = (value) => {
     if (!isText(value, 255)) throw coded("E_LIBRARY_PATH");
-    paths.resolveLibraryFile(root, value); // throws E_LIBRARY_PATH
+    paths.resolveLibraryFile(root, value);
     return /** @type {string} */ (value);
   };
   /** @param {unknown} input @param {boolean} withFile */
@@ -309,54 +301,37 @@ async function start() {
     return { ok: true, ...folder, migrationDone: (await prefs.get("migrationDone")) === true };
   });
   handle("library:list", async () => ({ ok: true, entries: await store.list() }));
-  handle("library:read", async (file) => {
-    const name = checkFile(file);
-    const text = await store.read(name);
-    const id = sermonId(text);
-    if (id) idToFile.set(id, name);
-    return { ok: true, text };
-  });
+  handle("library:read", async (file) => ({ ok: true, text: await library.read(checkFile(file)) }));
   handle("library:save", async (input) => {
     const { text, title, file } = checkSermonInput(input, true);
-    const saved = await persistSermon({ text, title, file });
+    const saved = await library.save({ text, title, file });
     return { ok: true, file: saved.file };
   });
   handle("library:autosave", async (input) => {
     const { text, title, rev } = checkSermonInput(input, false);
-    const id = sermonId(text);
-    if (!id) throw coded("E_INVALID_SERMON");
-    autosaver.schedule(id, { text, title, rev });
+    library.autosave({ text, title, rev });
     return { ok: true };
   });
   handle("library:rename", async (file, newName) => {
     const name = checkFile(file);
     if (!isText(newName, 1000)) throw coded("E_ARGS");
-    const renamed = await store.rename(name, /** @type {string} */ (newName));
-    for (const [id, known] of idToFile) if (known === name) idToFile.set(id, renamed.file);
+    const renamed = await library.rename(name, /** @type {string} */ (newName));
     return { ok: true, file: renamed.file };
   });
-  handle("library:remove", async (file, labels) => {
+  handle("library:remove", async (file) => {
     const name = checkFile(file);
-    const text = labels && typeof labels === "object" ? labels : {};
-    const label = (/** @type {unknown} */ value, /** @type {string} */ fallback) => (isText(value, 300) && value !== "" ? /** @type {string} */ (value) : fallback);
-    let confirmed;
-    if (testMode) confirmed = stubs.confirm === true;
-    else {
-      const options = {
-        type: /** @type {const} */ ("warning"),
-        buttons: [label(text.confirm, pt ? "Excluir" : "Delete"), label(text.cancel, pt ? "Cancelar" : "Cancel")],
-        defaultId: 1,
-        cancelId: 1,
-        noLink: true,
-        message: label(text.message, pt ? `Mover “${name}” para a lixeira?` : `Move “${name}” to the trash?`),
-      };
-      confirmed = (mainWindow ? await dialog.showMessageBox(mainWindow, options) : await dialog.showMessageBox(options)).response === 0;
-    }
+    const confirmed = testMode
+      ? stubs.confirm === true
+      : (await (mainWindow ? dialog.showMessageBox(mainWindow, removeConfirmOptions(name, { pt })) : dialog.showMessageBox(removeConfirmOptions(name, { pt })))).response === 0;
     if (!confirmed) return { ok: false, cancelled: true };
-    await autosaver.flush(); // a pending autosave must not bring the file back
-    await store.remove(name);
-    for (const [id, known] of idToFile) if (known === name) idToFile.delete(id);
+    await library.remove(name);
     return { ok: true };
+  });
+  ipcMain.on("library:flush-ack", (event) => {
+    if (!trusted(event) || !flushAck) return;
+    const ack = flushAck;
+    flushAck = null;
+    ack();
   });
   handle("library:open-folder", async () => {
     await store.ensureFolder();
@@ -390,10 +365,7 @@ async function start() {
       file = picked.canceled ? null : picked.filePaths[0];
     }
     if (!file) return { ok: false, cancelled: true };
-    const stat = await fs.promises.stat(file);
-    if (!stat.isFile()) throw coded("E_NOT_A_FILE");
-    if (stat.size > MAX_FILE_BYTES) throw coded("E_TOO_LARGE");
-    return { ok: true, name: path.basename(file), text: await fs.promises.readFile(file, "utf8") };
+    return { ok: true, name: path.basename(file), text: await readTextLimited(file) };
   });
   handle("files:save-as", async (text, suggestedName) => {
     if (!isText(text, MAX_FILE_BYTES) || !isText(suggestedName, 1000)) throw coded("E_ARGS");
@@ -446,38 +418,12 @@ async function start() {
     return { ok: true };
   });
 
-  let signingIn = false;
-  /** @type {{ close(): void } | null} */
-  let loopback = null;
-  handle("drive:sign-in", async () => {
-    if (config.driveClientId === "") return { ok: false, error: "not-configured" };
-    if (signingIn) return { ok: false, error: "busy" };
-    signingIn = true;
-    try {
-      const state = oauth.createState();
-      const pkce = oauth.createPkce();
-      const lb = await oauth.startLoopback({ state });
-      loopback = lb;
-      const url = oauth.buildAuthUrl({ clientId: config.driveClientId, redirectUri: lb.redirectUri, challenge: pkce.challenge, state });
-      if (!(await openExternal(url))) throw coded("E_OPEN");
-      const { code } = await lb.result;
-      const token = await oauth.exchangeCode({
-        fetch: (input, init) => net.fetch(String(input), init),
-        clientId: config.driveClientId,
-        clientSecret: config.driveClientSecret,
-        code,
-        verifier: pkce.verifier,
-        redirectUri: lb.redirectUri,
-      });
-      return { ok: true, accessToken: token.accessToken, expiresIn: token.expiresIn };
-    } catch (error) {
-      return failure(error);
-    } finally {
-      if (loopback) loopback.close();
-      loopback = null;
-      signingIn = false;
-    }
+  const signIns = createSignInManager({
+    getConfig: driveConfig,
+    openExternal,
+    fetch: (input, init) => net.fetch(String(input), init),
   });
+  handle("drive:sign-in", () => signIns.signIn());
 
   // --- window and its guards -----------------------------------------------------------------------------------------
   const NETWORK_HOSTS = new Set(["www.googleapis.com", "oauth2.googleapis.com", "accounts.google.com"]);
@@ -512,6 +458,31 @@ async function start() {
     });
   });
 
+  // Files the OS asked us to open are sent once the page says it is listening ("files:ready"); each page load starts over.
+  let pageReady = false;
+  let delivering = false;
+  deliverOpens = async () => {
+    if (delivering || !pageReady) return;
+    delivering = true;
+    try {
+      while (pageReady && pendingOpens.length > 0) {
+        const file = /** @type {string} */ (pendingOpens.shift());
+        try {
+          send("files:opened", { name: path.basename(file), text: await readTextLimited(file) });
+        } catch (error) {
+          log("could not read", file, error);
+        }
+      }
+    } finally {
+      delivering = false;
+    }
+  };
+  ipcMain.on("files:ready", (event) => {
+    if (!trusted(event)) return;
+    pageReady = true;
+    deliverOpens();
+  });
+
   function createWindow() {
     const win = new BrowserWindow({
       width: 1280,
@@ -533,6 +504,16 @@ async function start() {
     });
     mainWindow = win;
     win.once("ready-to-show", () => win.show());
+    win.on("close", (event) => {
+      // closing the last window quits: go through before-quit, so the page can hand over its latest edit first
+      if (quitState === "running") {
+        event.preventDefault();
+        app.quit();
+      }
+    });
+    win.webContents.on("did-start-loading", () => {
+      pageReady = false;
+    });
     win.on("closed", () => {
       if (mainWindow === win) mainWindow = null;
       presentation.exit();
@@ -558,24 +539,16 @@ async function start() {
     event.preventDefault();
     if (quitState === "flushing") return;
     quitState = "flushing";
-    Promise.allSettled([autosaver.flush(), presentation.exit()]).finally(() => {
+    signIns.cancel();
+    Promise.allSettled([quitFlusher.run(), presentation.exit()]).finally(() => {
       if (watcher) watcher.close();
-      if (loopback) loopback.close();
       updates.stop();
       quitState = "done";
       app.quit();
     });
   });
   app.on("window-all-closed", () => app.quit());
-  const shutdown = () => {
-    presentation.exit().finally(() => app.quit());
-  };
-  process.on("SIGINT", shutdown);
-  process.on("SIGTERM", shutdown);
-  process.on("uncaughtException", (error) => {
-    log("uncaught exception", error);
-    presentation.exit();
-  });
+  installCrashHandlers({ process, presentation, app, log });
 
   watchFolder();
   createWindow();

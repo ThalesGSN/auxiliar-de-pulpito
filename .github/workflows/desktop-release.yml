@@ -1,0 +1,76 @@
+# Builds the Lighthouse Sermons desktop installers and publishes them to a GitHub Release when a version tag is pushed.
+# It never touches GitHub Pages (the web app is served straight from the main branch).
+#
+#   git tag v2.1.0 && git push origin v2.1.0          -> normal release (seen by every installed app)
+#   git tag v2.1.0-beta.1 && git push origin v2.1.0-beta.1  -> pre-release (seen only by installed pre-release builds)
+#
+# The tag must equal "v" + the version in package.json.
+name: Desktop release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write # create the Release and upload the installers
+
+concurrency:
+  group: desktop-release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    outputs:
+      release_type: ${{ steps.version.outputs.release_type }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: version
+        name: Tag matches package.json
+        run: |
+          tag="${GITHUB_REF_NAME#v}"
+          pkg="$(node -p "require('./package.json').version")"
+          if [ "$tag" != "$pkg" ]; then
+            echo "::error::Tag v$tag does not match package.json version $pkg"
+            exit 1
+          fi
+          case "$tag" in
+            *-*) echo "release_type=prerelease" >> "$GITHUB_OUTPUT" ;;
+            *)   echo "release_type=release" >> "$GITHUB_OUTPUT" ;;
+          esac
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run test:unit
+      - run: npm run test:desktop:unit
+
+  build:
+    needs: check
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, windows-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Build and publish installers
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # Unsigned builds: do not look for a signing identity in the keychain.
+          CSC_IDENTITY_AUTO_DISCOVERY: "false"
+          # --- Optional code signing (add these repository secrets, then remove CSC_IDENTITY_AUTO_DISCOVERY above
+          # and set "lighthouseSigned": true in package.json build.extraMetadata so macOS auto-installs updates) ---
+          # CSC_LINK: ${{ secrets.CSC_LINK }}                       # base64 .p12 (Developer ID Application / Windows cert)
+          # CSC_KEY_PASSWORD: ${{ secrets.CSC_KEY_PASSWORD }}
+          # APPLE_ID: ${{ secrets.APPLE_ID }}                       # notarization
+          # APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
+          # APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: npx electron-builder --publish always -c.publish.releaseType=${{ needs.check.outputs.release_type }}

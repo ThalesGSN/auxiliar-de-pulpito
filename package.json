@@ -47,14 +47,12 @@
     "extraMetadata": {
       "lighthouseSigned": false
     },
-    "publish": [
-      {
-        "provider": "github",
-        "owner": "ThalesGSN",
-        "repo": "lighthouse-app",
-        "releaseType": "release"
-      }
-    ],
+    "publish": {
+      "provider": "github",
+      "owner": "ThalesGSN",
+      "repo": "lighthouse-app",
+      "releaseType": "release"
+    },
     "mac": {
       "target": [
         {

@@ -14,3 +14,7 @@ private/
 
 # Taste Skill working files (checker output, history, Chrome profiles)
 .taste-skill/
+
+# desktop build output
+dist/
+desktop/drive-client.json

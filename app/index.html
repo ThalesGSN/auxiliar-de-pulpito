@@ -730,7 +730,7 @@ const STORAGE_KEYS = deepFreeze({
 
 const DEFAULT_SETTINGS = deepFreeze({ theme: "system", accent: "#e3b35b", font: "padrao" });
 /** The optional per-sermon timer options (see `timers` in the file format). */
-const DEFAULT_TIMERS = deepFreeze({ enabled: true, showTotal: true, showItem: true, totalMode: "up", itemMode: "down", warnPercent: 20, colorMode: "abrupt" });
+const DEFAULT_TIMERS = deepFreeze({ enabled: true, showTotal: true, showItem: true, totalMode: "up", itemMode: "down", totalWarn: true, totalLate: true, itemWarn: true, itemLate: true, warnPercent: 20, colorMode: "abrupt" });
 const TIMER_LIMITS = deepFreeze({ warnPercentMin: 5, warnPercentMax: 50 });
 const TIMER_MODES = ["up", "down"];
 const TIMER_COLOR_MODES = ["abrupt", "gradual"];
@@ -741,6 +741,10 @@ const TIMER_CHECKS = {
   showItem: (v) => typeof v === "boolean",
   totalMode: (v) => TIMER_MODES.includes(v),
   itemMode: (v) => TIMER_MODES.includes(v),
+  totalWarn: (v) => typeof v === "boolean",
+  totalLate: (v) => typeof v === "boolean",
+  itemWarn: (v) => typeof v === "boolean",
+  itemLate: (v) => typeof v === "boolean",
   warnPercent: isWarnPercent,
   colorMode: (v) => TIMER_COLOR_MODES.includes(v),
 };
@@ -1217,7 +1221,7 @@ const KNOWN_KEYS = {
   root: ["schemaVersion", "id", "title", "passage", "reading", "appearance", "timers", "slides"],
   reading: ["reference", "version", "verses"],
   appearance: ["accent", "font", "hideCounter"],
-  timers: ["enabled", "showTotal", "showItem", "totalMode", "itemMode", "warnPercent", "colorMode"],
+  timers: ["enabled", "showTotal", "showItem", "totalMode", "itemMode", "totalWarn", "totalLate", "itemWarn", "itemLate", "warnPercent", "colorMode"],
   verse: ["n", "text", "t"],
   slide: ["type", "label", "title", "minutes", "points", "details"],
   block: ["label", "items", "text", "paragraphs"],
@@ -1401,6 +1405,10 @@ const TIMER_WARNINGS = {
   showItem: ["invalid-timers-show-item", "deve ser verdadeiro ou falso (mostrar o cronômetro do item); foi ignorado."],
   totalMode: ["invalid-timers-total-mode", 'deve ser "up" ou "down" (cronômetro geral); foi ignorado.'],
   itemMode: ["invalid-timers-item-mode", 'deve ser "up" ou "down" (cronômetro do item); foi ignorado.'],
+  totalWarn: ["invalid-timers-total-warn", "deve ser verdadeiro ou falso (cor de aviso do cronômetro geral); foi ignorado."],
+  totalLate: ["invalid-timers-total-late", "deve ser verdadeiro ou falso (cor de atraso do cronômetro geral); foi ignorado."],
+  itemWarn: ["invalid-timers-item-warn", "deve ser verdadeiro ou falso (cor de aviso do cronômetro do item); foi ignorado."],
+  itemLate: ["invalid-timers-item-late", "deve ser verdadeiro ou falso (cor de atraso do cronômetro do item); foi ignorado."],
   warnPercent: ["invalid-timers-warn-percent", "deve ser um número inteiro de {min} a {max}; foi ignorado."],
   colorMode: ["invalid-timers-color-mode", 'deve ser "abrupt" ou "gradual"; foi ignorado.'],
 };
@@ -1788,38 +1796,59 @@ function coverLabelLine(sermon) {
   return sermon.passage === "" ? estimate : sermon.passage + " · " + estimate;
 }
 
-/**
- * The item countdown: rounded up while time is left, "+" overrun afterwards. Yellow in the last `warnPercent` (default 20%),
- * all at once ("abrupt") or fading in with the elapsed share of the plan ("gradual"). Without `opts` the result keeps its
- * original shape; with `opts` it also carries `intensity` (0..1), how much of the warning colour to show.
- */
-function itemTimerState(planMs, elapsedMs, opts) {
-  const withOpts = opts !== undefined && opts !== null;
-  const extra = (intensity) => (withOpts ? { intensity, mode: "down" } : {});
-  if (isObject(opts) && opts.itemMode === "up") {
-    return { visible: true, text: formatClock(elapsedMs), warn: false, over: false, intensity: 0, mode: "up" };
-  }
-  if (!(planMs > 0)) return { visible: false, text: "", warn: false, over: false, ...extra(0) };
-  const left = planMs - elapsedMs;
-  const over = left < 0;
-  const text = over ? "+" + formatClock(-left) : formatClock(left + 999);
-  const options = isObject(opts) ? opts : {};
-  if (options.colorMode === "gradual") {
-    const intensity = over ? 1 : clamp(elapsedMs / planMs, 0, 1);
-    return { visible: true, text, warn: !over && intensity > 0, over, ...extra(intensity) };
-  }
-  const percent = isWarnPercent(options.warnPercent) ? options.warnPercent : DEFAULT_TIMERS.warnPercent;
-  const warn = !over && left <= (planMs * percent) / 100;
-  return { visible: true, text, warn, over, ...extra(warn ? 1 : 0) };
+/** A toggle from the options: the timer's own key, else the generic one (`warn` / `late`), else on. */
+function colourToggle(options, own, generic) {
+  if (typeof options[own] === "boolean") return options[own];
+  return typeof options[generic] === "boolean" ? options[generic] : true;
 }
 
-/** The total timer: counts up (the elapsed clock) or, with a plan, down like the item timer; `mode` says which. */
+/**
+ * One timer's clock and colours. A countdown shows the time left (rounded up, "+" overrun after the plan) and is hidden
+ * without a plan. A count-up shows the elapsed time, always visible, and has colours only with a plan. Both use the
+ * same thresholds on elapsed time: warn in the last `warnPercent` of the plan, all at once ("abrupt") or fading in with
+ * the elapsed share of the plan ("gradual"), and late past the plan (`over`). Warn off: no warn, intensity 0. Late off:
+ * `over` stays false (the countdown keeps its "+" text) and a timer with warn on stays at the warn colour.
+ */
+function colourState(planMs, elapsedMs, { up, withOpts, options, warnOn, lateOn }) {
+  const extra = (intensity) => (withOpts ? { intensity, mode: up ? "up" : "down" } : {});
+  const hasPlan = planMs > 0;
+  if (!hasPlan) {
+    return up
+      ? { visible: true, text: formatClock(elapsedMs), warn: false, over: false, ...extra(0) }
+      : { visible: false, text: "", warn: false, over: false, ...extra(0) };
+  }
+  const left = planMs - elapsedMs;
+  const late = left < 0;
+  const text = up ? formatClock(elapsedMs) : late ? "+" + formatClock(-left) : formatClock(left + 999);
+  const gradual = options.colorMode === "gradual";
+  const percent = isWarnPercent(options.warnPercent) ? options.warnPercent : DEFAULT_TIMERS.warnPercent;
+  const share = late ? 1 : clamp(elapsedMs / planMs, 0, 1);
+  const rawWarn = !late && (gradual ? share > 0 : left <= (planMs * percent) / 100);
+  const warn = warnOn && (late ? !lateOn : rawWarn);
+  const intensity = !warnOn ? 0 : gradual ? share : warn ? 1 : 0;
+  return { visible: true, text, warn, over: late && lateOn, ...extra(intensity) };
+}
+
+/**
+ * The item timer: a countdown (default) or a count-up with `itemMode: "up"`. Without `opts` the result keeps its
+ * original shape; with `opts` it also carries `intensity` (0..1, how much of the warn colour to show) and `mode`.
+ * `itemWarn` / `itemLate` (else `warn` / `late`, else true) turn the colours on or off.
+ */
+function itemTimerState(planMs, elapsedMs, opts) {
+  const options = isObject(opts) ? opts : {};
+  return colourState(planMs, elapsedMs, {
+    up: options.itemMode === "up", withOpts: opts !== undefined && opts !== null, options,
+    warnOn: colourToggle(options, "itemWarn", "warn"), lateOn: colourToggle(options, "itemLate", "late"),
+  });
+}
+
+/** The total timer: counts up (the elapsed clock) or down; `mode` says which. Without a plan it counts up with no colours. */
 function totalTimerState(planMs, elapsedMs, opts) {
   const options = isObject(opts) ? opts : {};
-  if (options.totalMode !== "down" || !(planMs > 0)) {
-    return { visible: true, text: formatClock(elapsedMs), warn: false, over: false, intensity: 0, mode: "up" };
-  }
-  return { ...itemTimerState(planMs, elapsedMs, { ...options, itemMode: "down" }), visible: true, mode: "down" };
+  return colourState(planMs, elapsedMs, {
+    up: options.totalMode !== "down" || !(planMs > 0), withOpts: true, options,
+    warnOn: colourToggle(options, "totalWarn", "warn"), lateOn: colourToggle(options, "totalLate", "late"),
+  });
 }
 
 /** The editor minutes field: "2,5" is 2.5; empty, invalid or not positive means no minutes. */
@@ -2710,6 +2739,10 @@ const EN = deepFreeze({
   "deve ser verdadeiro ou falso (usar cronômetros); foi ignorado.": "must be true or false (use timers); it was ignored.",
   "deve ser verdadeiro ou falso (mostrar o cronômetro geral); foi ignorado.": "must be true or false (show the general timer); it was ignored.",
   "deve ser verdadeiro ou falso (mostrar o cronômetro do item); foi ignorado.": "must be true or false (show the item timer); it was ignored.",
+  "deve ser verdadeiro ou falso (cor de aviso do cronômetro geral); foi ignorado.": "must be true or false (warn colour of the general timer); it was ignored.",
+  "deve ser verdadeiro ou falso (cor de atraso do cronômetro geral); foi ignorado.": "must be true or false (late colour of the general timer); it was ignored.",
+  "deve ser verdadeiro ou falso (cor de aviso do cronômetro do item); foi ignorado.": "must be true or false (warn colour of the item timer); it was ignored.",
+  "deve ser verdadeiro ou falso (cor de atraso do cronômetro do item); foi ignorado.": "must be true or false (late colour of the item timer); it was ignored.",
   "deve ser \"up\" ou \"down\" (cronômetro geral); foi ignorado.": "must be \"up\" or \"down\" (general timer); it was ignored.",
   "deve ser \"up\" ou \"down\" (cronômetro do item); foi ignorado.": "must be \"up\" or \"down\" (item timer); it was ignored.",
   "deve ser um número inteiro de {min} a {max}; foi ignorado.": "must be a whole number from {min} to {max}; it was ignored.",
@@ -2724,14 +2757,21 @@ const EN = deepFreeze({
   "Modo do cronômetro do item": "Item timer mode",
   "Usar cronômetros": "Use timers",
   "Os cronômetros não aparecem na apresentação.": "Timers do not appear in the presentation.",
-  "As cores só valem para cronômetros regressivos.": "Colours only apply to countdown timers.",
   "Mostrar o contador de slides": "Show the slide counter",
   "Prévia da barra da apresentação": "Presentation bar preview",
   "Progressivo": "Count up",
   "Regressivo": "Countdown",
-  "Amarelo nos últimos (%)": "Yellow in the last (%)",
-  "Transição gradual para o amarelo": "Gradual fade to yellow",
-  "No modo gradual, o limite de amarelo não se aplica.": "In gradual mode the yellow threshold does not apply.",
+  "Aviso nos últimos (%)": "Warn in the last (%)",
+  "Transição gradual para a cor de aviso": "Gradual fade to the warn colour",
+  "No modo gradual, o limite do aviso não se aplica.": "In gradual mode the warn threshold does not apply.",
+  "Nenhum cronômetro visível usa a cor de aviso.": "No visible timer uses the warn colour.",
+  "Cores": "Colours",
+  "Aviso (amarelo)": "Warn (yellow)",
+  "Atraso (vermelho)": "Late (red)",
+  "Cor de aviso no cronômetro geral": "Warn colour on the general timer",
+  "Cor de atraso no cronômetro geral": "Late colour on the general timer",
+  "Cor de aviso no cronômetro do item": "Warn colour on the item timer",
+  "Cor de atraso no cronômetro do item": "Late colour on the item timer",
   "não é uma cor válida (use o formato #rrggbb); foi ignorado.": "is not a valid color (use the #rrggbb format); it was ignored.",
   "não é uma fonte conhecida; foi ignorado.": "is not a known font; it was ignored.",
   "o texto \"{text}\" foi convertido para o número {value}.": "the text \"{text}\" was converted to the number {value}.",
@@ -2957,6 +2997,7 @@ const EN = deepFreeze({
   "Apresentar": "Present",
   "Salvar na biblioteca": "Save to library",
   "Salvar arquivo": "Save file",
+  "Salvar sermão": "Save sermon",
   "Este é o sermão de exemplo. Ao alterar qualquer campo, uma cópia sua será criada e o exemplo original continuará disponível.": "This is the example sermon. When you change any field, a copy of your own is created and the original example stays available.",
   "Este sermão ainda não tem slides.": "This sermon has no slides yet.",
   "Adicionar slide": "Add slide",
@@ -2986,6 +3027,39 @@ const EN = deepFreeze({
   "Desconectar do Google Drive": "Disconnect from Google Drive",
   "Biblioteca": "Library",
   "Nenhum sermão salvo ainda.": "No saved sermons yet.",
+  "Seus sermões ficam como arquivos .srm nesta pasta do computador:": "Your sermons are kept as .srm files in this folder on your computer:",
+  "Sermões salvos em um navegador não aparecem aqui. No site, use “Salvar arquivo no computador” e depois “Abrir arquivo” aqui, ou copie o arquivo .srm para esta pasta.": "Sermons saved in a browser do not show up here. On the website, use “Save file to computer”, then “Open file” here, or copy the .srm file into this folder.",
+  "Abrir pasta": "Open folder",
+  "Tentar novamente": "Try again",
+  "Há sermões guardados dentro do app (no armazenamento interno). Quer copiá-los para a pasta de sermões?": "There are sermons stored inside the app (in its internal storage). Copy them to the sermons folder?",
+  "Baixar": "Download",
+  "Abrir página de download": "Open download page",
+  "Reiniciar para instalar": "Restart to install",
+  "Depois": "Later",
+  "Entendi": "Got it",
+  "Importar 1 sermão": "Import 1 sermon",
+  "Importar {n} sermões": "Import {n} sermons",
+  "1 sermão importado para a pasta.": "1 sermon imported into the folder.",
+  "{n} sermões importados para a pasta.": "{n} sermons imported into the folder.",
+  "Alguns sermões não puderam ser importados. Tente de novo.": "Some sermons could not be imported. Try again.",
+  "Versão {version}": "Version {version}",
+  "Versão {version} disponível.": "Version {version} is available.",
+  "Baixando a atualização… {percent}%": "Downloading the update… {percent}%",
+  "Versão {version} pronta para instalar.": "Version {version} is ready to install.",
+  "Não foi possível baixar a atualização. Tente de novo mais tarde.": "The update could not be downloaded. Try again later.",
+  "A pasta de sermões não pôde ser usada: {path}. Verifique se ela existe e se o app pode gravar nela. Enquanto isso, use “Salvar arquivo” para guardar uma cópia.": "The sermons folder could not be used: {path}. Check that it exists and that the app can write to it. Meanwhile, use “Save file” to keep a copy.",
+  "Não foi possível salvar automaticamente na pasta de sermões. Use “Salvar arquivo” para guardar uma cópia.": "The sermon could not be saved automatically in the sermons folder. Use “Save file” to keep a copy.",
+  "Não foi possível salvar na pasta de sermões. Use “Salvar arquivo” para guardar uma cópia.": "The sermon could not be saved in the sermons folder. Use “Save file” to keep a copy.",
+  "Não foi possível alterar a pasta de sermões. Nada foi mudado.": "The sermons folder could not be changed. Nothing was changed.",
+  "Não foi possível ler este arquivo da pasta de sermões.": "This file in the sermons folder could not be read.",
+  "Arquivo “{filename}” salvo.": "File “{filename}” saved.",
+  "“{name}” foi movido para a lixeira.": "“{name}” was moved to the trash.",
+  "Arquivo que não é um sermão válido": "Not a valid sermon file",
+  "Abrimos o Google no seu navegador. Entre lá e volte para este app.": "We opened Google in your browser. Sign in there and come back to this app.",
+  "O tempo para entrar no Google Drive acabou. Tente de novo.": "Time to sign in to Google Drive ran out. Try again.",
+  "Para não ser interrompido durante o sermão, ative um Foco (Não perturbe) no Centro de Controle antes de começar.": "To avoid interruptions during the sermon, turn on a Focus (Do Not Disturb) in Control Center before you start.",
+  "Para não ser interrompido durante o sermão, ative o Assistente de foco antes de começar. O Windows também o liga sozinho quando você usa um app em tela cheia, se essa regra estiver ativa.": "To avoid interruptions during the sermon, turn on Focus Assist before you start. Windows also turns it on by itself when you use an app in full screen, if that rule is on.",
+  "Para não ser interrompido durante o sermão, ative o modo Não perturbe do seu ambiente de trabalho antes de começar.": "To avoid interruptions during the sermon, turn on your desktop's Do Not Disturb mode before you start.",
 });
 
 /* ---------- Public API ---------- */
@@ -3440,6 +3514,23 @@ globalThis.PulpitBoot = Object.freeze({ applyAppearance });
   .lib-current { color: var(--accent); font-size: 14px; font-weight: 600; }
   .lib-actions { display: flex; flex-wrap: wrap; gap: 8px; }
   .lib-flag { color: var(--accent); font-weight: 600; margin-left: 8px; }
+  .lib-item[data-invalid="true"] .lib-name { color: var(--muted); }
+
+  /* app de computador (o que só existe no app instalado fica oculto na web) */
+  .lib-panel code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 13px; overflow-wrap: anywhere; user-select: all; }
+  .desktop-banner {
+    position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%); z-index: 90; width: max-content; max-width: min(640px, calc(100vw - 32px));
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px 12px; padding: 12px 16px;
+    border: 1px solid var(--accent); border-radius: 14px; background: var(--panel); color: var(--fg); font-size: 15px; box-shadow: 0 10px 30px rgba(0, 0, 0, .35);
+  }
+  .desktop-banner button { min-height: 36px; padding: .3em 1em; border: 1px solid var(--muted); border-radius: 999px; background: transparent; color: var(--fg); font: inherit; cursor: pointer; }
+  .desktop-banner button.primary { background: var(--fg); color: var(--bg); border-color: var(--fg); font-weight: 600; }
+  .desktop-tip { max-width: 36em; margin: 2em auto 0; padding: 12px 16px; border: 1px solid var(--faint); border-radius: 12px; color: var(--fg-2); font-size: 15px; line-height: 1.5; text-align: center; }
+  .desktop-tip p { margin: 0 0 10px; }
+  .desktop-tip button { min-height: 36px; padding: .3em 1.2em; border: 1px solid var(--muted); border-radius: 999px; background: transparent; color: var(--fg); font: inherit; cursor: pointer; }
+  dialog.desktop-rename { width: min(420px, calc(100vw - 32px)); }
+  .desktop-rename label { display: block; margin: 0 0 8px; font-weight: 600; overflow-wrap: anywhere; }
+  .desktop-rename input { display: block; width: 100%; box-sizing: border-box; min-height: 42px; padding: 10px 12px; border: 1px solid var(--kbd-border); border-radius: 10px; background: var(--panel); color: var(--fg); font: inherit; }
 
   /* Google Drive */
   .drive-list { display: grid; gap: 12px; margin-top: 14px !important; }
@@ -3606,6 +3697,16 @@ globalThis.PulpitBoot = Object.freeze({ applyAppearance });
     .ed-icon-btn .ed-btn-label { position: absolute !important; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
   }
 
+  /* Salvar (janela modal) */
+  dialog.ed-save { width: min(360px, calc(100vw - 32px)); padding: 16px; border: 1px solid var(--faint); border-radius: 14px; background: var(--bg); color: var(--fg); }
+  dialog.ed-save::backdrop { background: var(--scrim); }
+  .ed-save-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .ed-save h2 { margin: 0; font-size: 18px; }
+  .ed-save-list { display: grid; gap: 8px; margin-top: 12px; }
+  #view-editor .ed-save button { min-height: var(--ed-tap); padding: .3em 1em; font-size: 15px; }
+  #view-editor .ed-save .ed-save-list button { text-align: left; }
+  #view-editor .ed-save-head button { min-width: var(--ed-tap); padding: 0; border-color: transparent; color: var(--muted); }
+
   /* Design (popover) */
   .ed-design-wrap { position: relative; }
   .ed-design {
@@ -3646,12 +3747,21 @@ globalThis.PulpitBoot = Object.freeze({ applyAppearance });
   .ed-timers .tswitch input:focus-visible + .ts-track { outline: 2px solid var(--accent); outline-offset: 2px; }
   .ed-timers .tswitch:hover .ts-track { border-color: var(--fg); }
   .ed-timers label.choice:has(input:disabled), .ed-timers .timer-row:has(:disabled) label { opacity: .55; }
+  /* Cores: uma grade compacta, uma linha por cronômetro e uma coluna por cor (aviso, atraso) */
+  .ed-timers .cg { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 2px 14px; margin-top: 4px; }
+  .ed-timers .cg-head { display: flex; align-items: center; justify-content: center; gap: 6px; font-size: 12px; color: var(--muted); text-align: center; }
+  .ed-timers .cg-sw { flex: none; width: 10px; height: 10px; border-radius: 50%; border: 1px solid var(--muted); }
+  .ed-timers .cg-sw.warn { background: var(--warn-bg); }
+  .ed-timers .cg-sw.late { background: var(--over-bg); }
+  .ed-timers .cg input[type=checkbox] { justify-self: center; }
+  .ed-timers .cg-name:has(+ input:disabled) { opacity: .55; }
   /* a prévia da barra da apresentação, no alto da capa do editor */
   .ed-bar-preview {
     position: absolute; top: 18px; left: 24px; right: 24px; z-index: 1; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px;
     text-align: left; pointer-events: none; -webkit-user-select: none; user-select: none;
   }
-  .ed-bar-preview .count { position: static; margin-right: auto; font-size: 20px; }
+  .ed-bar-preview .count { position: static; font-size: 20px; }
+  .ed-bar-preview [data-preview="total"] { margin-left: auto; }
   .ed-bar-preview .slide-timer strong { font-weight: 600; letter-spacing: .02em; }
   .ed-bar-preview .slide-timer strong, .ed-bar-preview .timer { font-size: 28px; }
   .ed-bar-preview .slide-timer span { font-size: 13px; }
@@ -3899,9 +4009,22 @@ globalThis.PulpitBoot = Object.freeze({ applyAppearance });
     #view-editor #edAddPoint { min-width: 44px; min-height: 44px; }
     #view-editor input[type=color] { height: 44px; }
   }
+
+  /* ---------- app de desktop no macOS: sem barra de título, os semáforos ficam dentro da página ---------- */
+  .titlebar-drag { display: none; }
+  :root.mac-titlebar:not(.mac-fullscreen) {
+    --tl-inset: 84px; /* largura dos semáforos (x 18 + 3 botões) e um respiro */
+    .titlebar-drag { display: block; position: fixed; inset: 0 0 auto 0; height: 44px; z-index: 1000; pointer-events: none; -webkit-app-region: drag; }
+    :is(button, a, input, select, textarea, summary, label, dialog, [role="button"], [role="switch"], [contenteditable], [data-field]) { -webkit-app-region: no-drag; }
+    .home-bar, .top { padding-top: 7px; padding-left: var(--tl-inset); }
+    .ed-top { padding-left: var(--tl-inset); }
+    .lib-head { padding-left: var(--tl-inset); }
+    .view:not(.view-editor) { padding-top: 52px; }
+  }
 </style>
 </head>
 <body class="on-capa" data-view="presenter">
+<div class="titlebar-drag" aria-hidden="true"></div>
 
 <div class="top">
   <div class="top-left">
@@ -3951,6 +4074,20 @@ globalThis.PulpitBoot = Object.freeze({ applyAppearance });
   <div class="lib-body" id="libraryBody">
     <div id="storageNotice" class="notice" role="note">Atenção: os sermões salvos aqui ficam guardados apenas neste navegador, neste aparelho. Eles não são permanentes: limpar os dados de navegação, usar uma janela privada (anônima) ou trocar de navegador ou de aparelho pode apagá-los. Para não perder nada, use “Salvar arquivo no computador” e guarde os arquivos em uma pasta fácil de encontrar.</div>
     <p id="storageUnavailable" class="notice" role="alert" hidden></p>
+    <div id="desktopFolderNotice" class="notice" role="note" hidden>
+      <p>Seus sermões ficam como arquivos .srm nesta pasta do computador:</p>
+      <p><code id="desktopFolderPath"></code></p>
+      <p class="hint">Sermões salvos em um navegador não aparecem aqui. No site, use “Salvar arquivo no computador” e depois “Abrir arquivo” aqui, ou copie o arquivo .srm para esta pasta.</p>
+      <button type="button" id="btnOpenFolder">Abrir pasta</button>
+    </div>
+    <div id="desktopFolderError" class="notice" role="alert" hidden>
+      <p id="desktopFolderErrorText"></p>
+      <button type="button" id="btnFolderRetry">Tentar novamente</button>
+    </div>
+    <div id="desktopMigrate" class="notice" role="note" hidden>
+      <p>Há sermões guardados dentro do app (no armazenamento interno). Quer copiá-los para a pasta de sermões?</p>
+      <button type="button" id="btnDesktopMigrate" class="primary"></button>
+    </div>
 
     <h3>Sermão atual</h3>
     <p id="libCurrent"><span id="libCurrentTitle"></span><span id="libCurrentExample" class="lib-flag" hidden>Sermão de exemplo</span><span id="libCurrentDirty" class="lib-flag" hidden>Alterações não salvas</span></p>
@@ -3989,7 +4126,28 @@ globalThis.PulpitBoot = Object.freeze({ applyAppearance });
         <svg data-icon="file" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6"/></svg>
       </template>
     </div>
+    <p id="desktopVersion" class="hint" hidden></p>
   </div>
+  <dialog id="desktopRenameDialog" class="ed-save desktop-rename" aria-labelledby="desktopRenameLabel" hidden>
+    <label id="desktopRenameLabel" for="desktopRenameInput"></label>
+    <input id="desktopRenameInput" type="text" maxlength="200" autocomplete="off">
+    <div class="toolbar">
+      <button type="button" id="btnDesktopRenameOk" class="primary">Renomear</button>
+      <button type="button" id="btnDesktopRenameCancel">Cancelar</button>
+    </div>
+  </dialog>
+</aside>
+
+<div id="desktopUpdateBanner" class="desktop-banner" role="status" hidden>
+  <span id="desktopUpdateText"></span>
+  <button type="button" id="btnUpdateDownload" class="primary">Baixar</button>
+  <button type="button" id="btnUpdateOpenPage" class="primary">Abrir página de download</button>
+  <button type="button" id="btnUpdateInstall" class="primary">Reiniciar para instalar</button>
+  <button type="button" id="btnUpdateLater">Depois</button>
+</div>
+<aside id="desktopDndTip" class="desktop-tip" role="note" hidden>
+  <p id="desktopDndTipText"></p>
+  <button type="button" id="btnDndTipDismiss">Entendi</button>
 </aside>
 
 <!-- Gerar slides com IA -->
@@ -4086,11 +4244,25 @@ globalThis.PulpitBoot = Object.freeze({ applyAppearance });
           <select id="timerTotalMode"><option value="up">Progressivo</option><option value="down">Regressivo</option></select></div>
         <div class="timer-row"><label for="timerItemMode">Modo do cronômetro do item</label>
           <select id="timerItemMode"><option value="up">Progressivo</option><option value="down">Regressivo</option></select></div>
-        <div class="timer-row"><label for="timerWarnPercent">Amarelo nos últimos (%)</label>
+        <fieldset id="timerColorsGroup">
+          <legend>Cores</legend>
+          <div class="cg">
+            <span></span>
+            <span class="cg-head"><i class="cg-sw warn" aria-hidden="true"></i>Aviso (amarelo)</span>
+            <span class="cg-head"><i class="cg-sw late" aria-hidden="true"></i>Atraso (vermelho)</span>
+            <span class="cg-name">Cronômetro geral</span>
+            <input id="timerTotalWarn" type="checkbox" aria-label="Cor de aviso no cronômetro geral">
+            <input id="timerTotalLate" type="checkbox" aria-label="Cor de atraso no cronômetro geral">
+            <span class="cg-name">Cronômetro do item</span>
+            <input id="timerItemWarn" type="checkbox" aria-label="Cor de aviso no cronômetro do item">
+            <input id="timerItemLate" type="checkbox" aria-label="Cor de atraso no cronômetro do item">
+          </div>
+        </fieldset>
+        <div class="timer-row"><label for="timerWarnPercent">Aviso nos últimos (%)</label>
           <input id="timerWarnPercent" type="number" min="5" max="50" step="1" inputmode="numeric"></div>
-        <label class="choice" for="timerGradual"><input id="timerGradual" type="checkbox"><span>Transição gradual para o amarelo</span></label>
+        <label class="choice" for="timerGradual"><input id="timerGradual" type="checkbox"><span>Transição gradual para a cor de aviso</span></label>
         <p id="timerWarnNote" class="hint" aria-live="polite" hidden></p>
-        <p id="timerColorNote" class="hint" aria-live="polite" hidden>As cores só valem para cronômetros regressivos.</p>
+        <p id="timerColorNote" class="hint" aria-live="polite" hidden>Nenhum cronômetro visível usa a cor de aviso.</p>
       </div>
     </div>
     <div class="ed-prefs">
@@ -4098,9 +4270,19 @@ globalThis.PulpitBoot = Object.freeze({ applyAppearance });
       <button type="button" id="edTheme" class="theme-switch" role="switch" aria-checked="false" aria-label="Tema escuro" title="Tema claro ou escuro, neste aparelho"><span class="ts-track" aria-hidden="true"><span class="ts-thumb"></span><svg class="ts-sun" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg><svg class="ts-moon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5Z"/></svg></span></button>
     </div>
     <button id="btnEditorPresent" class="primary" type="button">Apresentar</button>
-    <button id="btnEditorSave" type="button">Salvar na biblioteca</button>
-    <button id="btnEditorExport" type="button">Salvar arquivo</button>
+    <button id="btnEditorSaveMenu" type="button" aria-haspopup="dialog" aria-controls="edSaveDialog">Salvar</button>
   </header>
+  <dialog id="edSaveDialog" class="ed-save" aria-labelledby="edSaveHeading">
+    <div class="ed-save-head">
+      <h2 id="edSaveHeading">Salvar sermão</h2>
+      <button id="btnEdSaveClose" type="button" aria-label="Fechar">✕</button>
+    </div>
+    <div class="ed-save-list">
+      <button id="btnEditorExport" type="button">Salvar arquivo</button>
+      <button id="btnEditorSave" type="button">Salvar na biblioteca</button>
+      <button id="btnEditorDrive" type="button" hidden>Salvar no Google Drive</button>
+    </div>
+  </dialog>
   <div class="ed-notices">
     <p id="editorExampleNotice" class="notice" hidden>Este é o sermão de exemplo. Ao alterar qualquer campo, uma cópia sua será criada e o exemplo original continuará disponível.</p>
     <p id="editorStatus" role="status"></p>
@@ -4177,6 +4359,8 @@ globalThis.PulpitBoot = Object.freeze({ applyAppearance });
 
 const core = PulpitCore;
 const { LIMITS } = core;
+/** The desktop app's bridge (its preload exposes it); on the web it is absent and every code path below stays the browser's own. */
+const desktop = window.lighthouseDesktop || null;
 
 /* ---------- 1. Messages (written in Portuguese; core.t gives the current language) ---------- */
 
@@ -4250,6 +4434,28 @@ const MSG = {
   driveNotFound: t("O arquivo ou a pasta não foi encontrado no Google Drive. Atualize a lista e tente de novo."),
   driveServer: t("O Google Drive respondeu com um erro. Tente de novo em alguns instantes."),
   driveSessionUnavailable: t("Este navegador não permite guardar a conexão com o Google Drive (por exemplo, em uma janela privada)."),
+  driveSigningIn: t("Abrimos o Google no seu navegador. Entre lá e volte para este app."),
+  driveSignInTimeout: t("O tempo para entrar no Google Drive acabou. Tente de novo."),
+  folderUnavailable: (path) =>
+    t("A pasta de sermões não pôde ser usada: {path}. Verifique se ela existe e se o app pode gravar nela. Enquanto isso, use “Salvar arquivo” para guardar uma cópia.", { path }),
+  autosaveFailed: t("Não foi possível salvar automaticamente na pasta de sermões. Use “Salvar arquivo” para guardar uma cópia."),
+  folderSaveFailed: t("Não foi possível salvar na pasta de sermões. Use “Salvar arquivo” para guardar uma cópia."),
+  folderWriteFailed: t("Não foi possível alterar a pasta de sermões. Nada foi mudado."),
+  folderFileUnreadable: t("Não foi possível ler este arquivo da pasta de sermões."),
+  fileSaved: (filename) => t("Arquivo “{filename}” salvo.", { filename }),
+  trashed: (name) => t("“{name}” foi movido para a lixeira.", { name }),
+  invalidFile: t("Arquivo que não é um sermão válido"),
+  migrateButton: (n) => t(n === 1 ? "Importar 1 sermão" : "Importar {n} sermões", { n }),
+  migrated: (n) => t(n === 1 ? "1 sermão importado para a pasta." : "{n} sermões importados para a pasta.", { n }),
+  migrateFailed: t("Alguns sermões não puderam ser importados. Tente de novo."),
+  version: (version) => t("Versão {version}", { version }),
+  updateAvailable: (version) => t("Versão {version} disponível.", { version }),
+  updateDownloading: (percent) => t("Baixando a atualização… {percent}%", { percent }),
+  updateReady: (version) => t("Versão {version} pronta para instalar.", { version }),
+  updateFailed: t("Não foi possível baixar a atualização. Tente de novo mais tarde."),
+  dndTipMac: t("Para não ser interrompido durante o sermão, ative um Foco (Não perturbe) no Centro de Controle antes de começar."),
+  dndTipWindows: t("Para não ser interrompido durante o sermão, ative o Assistente de foco antes de começar. O Windows também o liga sozinho quando você usa um app em tela cheia, se essa regra estiver ativa."),
+  dndTipOther: t("Para não ser interrompido durante o sermão, ative o modo Não perturbe do seu ambiente de trabalho antes de começar."),
 };
 
 /* ---------- 2. DOM helpers ---------- */
@@ -4412,6 +4618,7 @@ function saveWorking() {
   const status = $("editorStatus");
   if (!result.ok) status.textContent = MSG.workingSaveFailed;
   else if (status.textContent.includes(MSG.workingSaveFailed)) status.textContent = "";
+  if (desktop) queueAutosave();
   return result;
 }
 
@@ -4444,7 +4651,7 @@ function activate(sermon, fresh = false) {
   return written;
 }
 
-const takenIds = () => [example.id, otherExample.id, working.sermon.id, ...core.libraryIds(storage)];
+const takenIds = () => [example.id, otherExample.id, working.sermon.id, ...(desktop ? desktopEntries.flatMap((entry) => (entry.id ? [entry.id] : [])) : core.libraryIds(storage))];
 
 /* ---------- 4. Presenter: clock, wake lock, full screen ---------- */
 
@@ -4485,8 +4692,9 @@ function tick() {
   const title = total.mode === "down" ? t("Tempo restante · pausar / retomar (T)") : t("Tempo total · pausar / retomar (T)");
   if (timer.title !== title) timer.title = title;
   timer.classList.toggle("paused", paused);
-  paintTimer(timer, total, gradual && total.mode === "down");
-  const state = core.itemTimerState((currentSlide().minutes || 0) * 60000, core.sessionSlideElapsed(session, now), options);
+  paintTimer(timer, total, gradual);
+  const itemPlanMs = (currentSlide().minutes || 0) * 60000;
+  const state = core.itemTimerState(itemPlanMs, core.sessionSlideElapsed(session, now), options);
   const box = $("slideTimerBox");
   box.hidden = !shown.item;
   // with the general timer hidden, the item timer is the on-screen pause control (touch screens have no T key)
@@ -4498,7 +4706,7 @@ function tick() {
   if (state.visible) $("slideTimer").textContent = state.text;
   box.classList.toggle("paused", paused);
   box.dataset.mode = state.mode || "down";
-  paintTimer(box, state, gradual && state.mode === "down");
+  paintTimer(box, state, gradual && itemPlanMs > 0); // without a plan the item timer has no colours, so no gradual styling either
 }
 
 /** The share of yellow from which the gradual timers switch to the dark warning ink (the best contrast crossover). */
@@ -4537,7 +4745,7 @@ function coverSlide() {
   on(start, "click", startSession);
   const reset = el("button", { id: "btnReset" }, t("Reiniciar do zero"));
   on(reset, "click", resetSession);
-  return el(
+  const cover = el(
     "section", { class: "slide capa" },
     core.isExampleSermon(sermon) && el("p", { class: "exemplo", id: "exampleBadge" }, t("Sermão de exemplo")),
     el("div", { class: "rotulo" }, core.coverLabelLine(sermon)),
@@ -4548,6 +4756,8 @@ function coverSlide() {
     el("nav", { class: "aux nav", id: "coverNav", "aria-label": t("Mais opções") }, COVER_LINKS.map(([id, text, href]) => el("a", { id, href }, text))),
     keyboardHint()
   );
+  if (desktop) attachDndTip(cover);
+  return cover;
 }
 
 function readingSlide(slide) {
@@ -4659,6 +4869,7 @@ function render() {
   $("count").textContent = session.i > 0 && !end ? `${session.i} / ${total}` : "";
   $("bar").style.width = (total > 0 ? (Math.min(session.i, total) / total) * 100 : 0) + "%";
   tick();
+  syncPresenting();
 }
 
 function showPasteError(error, message) {
@@ -4836,10 +5047,11 @@ function showImportResult(container, outcome) {
 }
 
 /** Reads sermon text (pasted or from a file), resolves id collisions, activates it and reports in `container`. */
-function importSermonText(text, container) {
+function importSermonText(text, container, folderSermons = []) {
   const read = core.readSermonText(text);
   if (!read.ok) return showImportResult(container, { state: "error", errors: read.errors });
-  const holders = [example, otherExample, working.sermon, ...core.readLibrary(storage).map((entry) => entry.sermon)];
+  const known = new Set([working.sermon.id, ...folderSermons.map((sermon) => sermon.id)]);
+  const holders = [example, otherExample, working.sermon, ...folderSermons, ...(desktop ? desktopEntries.flatMap((entry) => (entry.id && !known.has(entry.id) ? [{ id: entry.id }] : [])) : core.readLibrary(storage).map((entry) => entry.sermon))];
   const { sermon, warning } = core.resolveIdCollision(read.sermon, holders);
   const written = activate(sermon, warning !== null);
   if (!written) return showImportResult(container, { state: "cancelled" });
@@ -4867,6 +5079,7 @@ async function importFile(file, container) {
 /* ---------- 9. Saving: library and files ---------- */
 
 function saveToLibrary(status) {
+  if (desktop) return desktopSaveToLibrary(status);
   if (core.isExampleSermon(working.sermon)) {
     status.textContent = MSG.exampleNotSaved;
     return;
@@ -4881,6 +5094,7 @@ function saveToLibrary(status) {
 }
 
 function exportWorking(status) {
+  if (desktop) return desktopExport(status);
   const filename = core.exportFilename(working.sermon);
   const url = URL.createObjectURL(new Blob([core.serializeSermon(working.sermon)], { type: "application/octet-stream" }));
   const link = el("a", { href: url, download: filename });
@@ -4900,7 +5114,9 @@ function exportWorking(status) {
 
 const DRIVE_KEYS = { token: "pulpito-app:drive-token", pending: "pulpito-app:drive-pending", folder: "pulpito-app:drive-folder" };
 const DRIVE_ACTIONS = ["save", "list"];
-const driveEnabled = () => core.DRIVE.clientId !== "";
+const driveEnabled = () => (desktop ? desktop.drive.enabled === true : core.DRIVE.clientId !== "");
+let driveStatusOverride = null; // the editor passes its own status line while it runs a Drive save
+const driveStatusEl = () => driveStatusOverride || $("driveStatus");
 let driveFiles = new Map(); // id -> { id, name, modifiedTime, size } of the listed files
 let driveBusy = false;
 
@@ -4940,10 +5156,11 @@ function forgetDrive() {
 
 /** Leaves for Google's sign-in page; the reply comes back to this page and resumes `action`. */
 function driveSignIn(action) {
+  if (desktop) return desktopDriveSignIn(action);
   const nonce = randomHex();
   const returnHash = LIBRARY_ROUTE; // the Drive controls only live in the side panel
   if (!sessionWrite(DRIVE_KEYS.pending, { nonce, action, returnHash })) {
-    $("driveStatus").textContent = MSG.driveSessionUnavailable;
+    driveStatusEl().textContent = MSG.driveSessionUnavailable;
     return;
   }
   location.assign(core.buildOAuthUrl({ clientId: core.DRIVE.clientId, redirectUri: location.origin + location.pathname, state: nonce }));
@@ -5024,7 +5241,7 @@ async function driveFolderId() {
 }
 
 async function saveToDrive() {
-  const status = $("driveStatus");
+  const status = driveStatusEl();
   status.textContent = MSG.driveSaving;
   const sermon = working.sermon;
   const name = core.exportFilename(sermon);
@@ -5091,7 +5308,7 @@ function driveItem(file) {
 }
 
 async function listDrive(announce = true) {
-  const status = $("driveStatus");
+  const status = driveStatusEl();
   if (announce) status.textContent = MSG.driveListing;
   const folder = await driveFolderId();
   const result = await driveJson(driveSearch({
@@ -5110,7 +5327,7 @@ async function listDrive(announce = true) {
 
 async function openFromDrive(file) {
   const container = $("libraryImportResult");
-  const status = $("driveStatus");
+  const status = driveStatusEl();
   if (Number(file.size) > LIMITS.maxFileBytes) {
     status.textContent = "";
     return importFailure(container, "file-too-large", MSG.fileTooLarge);
@@ -5133,7 +5350,7 @@ async function openFromDrive(file) {
 async function trashOnDrive(file) {
   const { title } = core.driveFileSummary(file);
   if (!window.confirm(MSG.driveTrashConfirm(title))) return;
-  const status = $("driveStatus");
+  const status = driveStatusEl();
   status.textContent = MSG.driveTrashing(title);
   await driveFetch(`drive/v3/files/${encodeURIComponent(file.id)}?fields=id`, {
     method: "PATCH",
@@ -5152,12 +5369,13 @@ const DRIVE_FAILURE_MESSAGES = {
 
 function setDriveBusy(busy) {
   driveBusy = busy;
-  for (const id of ["btnDriveSave", "btnDriveList", "btnDriveDisconnect"]) $(id).disabled = busy;
+  for (const id of ["btnDriveSave", "btnDriveList", "btnDriveDisconnect", "btnEditorDrive"]) $(id).disabled = busy;
   $("driveSection").setAttribute("aria-busy", busy ? "true" : "false");
 }
 
 function refreshDrive() {
   $("driveSection").hidden = !driveEnabled();
+  $("btnEditorDrive").hidden = !driveEnabled();
   $("btnDriveDisconnect").hidden = driveToken() === null;
 }
 
@@ -5171,7 +5389,7 @@ async function runDrive(action, task) {
   } catch (e) {
     const kind = e && e.driveFailure;
     if (!kind) throw e;
-    $("driveStatus").textContent = DRIVE_FAILURE_MESSAGES[kind]();
+    driveStatusEl().textContent = DRIVE_FAILURE_MESSAGES[kind]();
   } finally {
     setDriveBusy(false);
     refreshDrive();
@@ -5187,7 +5405,7 @@ const driveRunners = {
 function resumeDrive(reply) {
   if (!reply) return;
   refreshDrive();
-  if (reply.message) $("driveStatus").textContent = reply.message;
+  if (reply.message) driveStatusEl().textContent = reply.message;
   if (reply.action) driveRunners[reply.action]();
 }
 
@@ -5196,8 +5414,515 @@ function disconnectDrive() {
   driveFiles = new Map();
   $("driveList").replaceChildren();
   $("driveList").hidden = true;
-  $("driveStatus").textContent = MSG.driveDisconnected;
+  driveStatusEl().textContent = MSG.driveDisconnected;
   refreshDrive();
+}
+
+/* ---------- 9c. Desktop app ----------
+   Only runs when the desktop preload exposed window.lighthouseDesktop. Sermons live as .srm files in a folder the main
+   process owns: this code never sees a path, only file names it was given by the folder listing. */
+
+let desktopEntries = []; // the folder listing: { file, name, savedAt, size, invalid, id?, title?, passage? }
+let desktopFolder = { status: "ok", path: "" };
+let desktopListRequest = 0;
+let autosaveRevision = 0;
+let autosaveTimer = null;
+let presentingNow = null; // null until the first report, so the main process always hears the page's state once
+let updateNotice = null; // the last "available" or "downloaded" notice
+let updateProgress = null;
+let updateDismissed = false;
+let updateFailed = false;
+let dndTipWanted = false;
+let dndTipNode = null; // kept here: while the tip sits in a cover that is replaced, it is out of the page
+let renameDone = null;
+
+/** The markup parts that are part of the desktop app are shown, the browser-only warnings are not. Runs before the first view. */
+function prepareDesktop() {
+  dndTipNode = $("desktopDndTip");
+  if (desktop.platform === "darwin") {
+    document.documentElement.classList.add("mac-titlebar");
+    if (desktop.window) desktop.window.onFullScreen((full) => document.documentElement.classList.toggle("mac-fullscreen", full === true));
+  }
+  $("storageNotice").hidden = true;
+  $("editorStorageNotice").hidden = true;
+  $("desktopFolderNotice").hidden = false;
+  $("desktopVersion").textContent = MSG.version(desktop.version);
+  $("desktopVersion").hidden = false;
+  $("desktopDndTipText").textContent = desktop.platform === "darwin" ? MSG.dndTipMac : desktop.platform === "win32" ? MSG.dndTipWindows : MSG.dndTipOther;
+}
+
+/* -- folder and list -- */
+
+function applyFolderInfo(info) {
+  if (!info || info.ok === false || typeof info.path !== "string") return;
+  desktopFolder = info;
+  $("desktopFolderPath").textContent = info.path;
+  showFolderError(info.status === "ok" ? "" : MSG.folderUnavailable(info.path));
+}
+
+function showFolderError(message) {
+  $("desktopFolderErrorText").textContent = message;
+  $("desktopFolderError").hidden = message === "";
+}
+
+const entryShape = (e) => e && typeof e === "object" && typeof e.file === "string" && typeof e.name === "string" && typeof e.savedAt === "string";
+
+async function desktopRefreshList() {
+  const request = ++desktopListRequest;
+  try {
+    const result = await desktop.library.list();
+    if (request !== desktopListRequest) return; // a newer listing is on its way
+    if (result && result.ok && Array.isArray(result.entries)) desktopEntries = result.entries.filter(entryShape);
+  } catch (e) {
+    // keep the last listing
+  }
+  desktopRenderLibrary();
+}
+
+function desktopLibraryItem(entry) {
+  const saved = new Date(entry.savedAt);
+  const savedText = Number.isNaN(saved.getTime()) ? "" : t("salvo em {date}", { date: core.formatDateTimeBR(saved) });
+  const meta = entry.invalid ? MSG.invalidFile : [entry.passage, savedText].filter(Boolean).join(" · ");
+  const action = (name, text) => el("button", { type: "button", "data-action": name, "aria-label": `${text} ${entry.name}` }, text);
+  return el(
+    "li", { class: "lib-item", "data-file": entry.file, "data-id": entry.id, "data-invalid": entry.invalid ? "true" : null },
+    el("span", { class: "lib-name" }, entry.name),
+    el("span", { class: "lib-meta" }, meta),
+    entry.id && entry.id === working.sermon.id && el("span", { class: "lib-current" }, t("(atual)")),
+    el("span", { class: "lib-actions" }, action("open", t("Abrir")), action("rename", t("Renomear")), action("delete", t("Excluir")))
+  );
+}
+
+function desktopRenderLibrary() {
+  $("libCurrentTitle").textContent = working.sermon.title;
+  $("libCurrentExample").hidden = !core.isExampleSermon(working.sermon);
+  $("libCurrentDirty").hidden = !working.dirty;
+  $("libraryEmpty").hidden = desktopEntries.length > 0;
+  const list = $("libraryList");
+  list.replaceChildren();
+  appendNodes(list, desktopEntries.map(desktopLibraryItem));
+}
+
+/** Puts focus on the Renomear button of the entry for `file` (the list is rebuilt after every change); false when it is gone. */
+function focusDesktopAction(file) {
+  const button = [...$("libraryList").querySelectorAll("li")].find((li) => li.dataset.file === file)?.querySelector('button[data-action="rename"]');
+  if (button) button.focus({ preventScroll: true });
+  return Boolean(button);
+}
+
+/* -- saving the current sermon -- */
+
+function queueAutosave() {
+  if (!working.dirty || core.isExampleSermon(working.sermon)) return;
+  autosaveRevision += 1;
+  clearTimeout(autosaveTimer);
+  autosaveTimer = setTimeout(sendAutosave, 250);
+}
+
+function sendAutosave() {
+  clearTimeout(autosaveTimer);
+  autosaveTimer = null;
+  if (!working.dirty || core.isExampleSermon(working.sermon)) return;
+  const sermon = working.sermon;
+  return desktop.library.autosave({ text: core.serializeSermon(sermon), title: sermon.title.trim() || sermon.id, rev: autosaveRevision }).catch(() => {});
+}
+
+/** The main process wrote the sermon: when nothing changed since, the working copy counts as saved. */
+function onAutosaved(saved) {
+  if (!saved || saved.id !== working.sermon.id || saved.rev !== autosaveRevision || !working.dirty) return;
+  working.dirty = false;
+  core.writeWorkingCopy(storage, working);
+  $("libCurrentDirty").hidden = true;
+}
+
+async function onAutosaveError() {
+  try {
+    applyFolderInfo(await desktop.library.retry());
+  } catch (e) {
+    // the message below says enough
+  }
+  if ($("desktopFolderError").hidden) showFolderError(MSG.autosaveFailed);
+}
+
+async function desktopSaveToLibrary(status) {
+  if (core.isExampleSermon(working.sermon)) {
+    status.textContent = MSG.exampleNotSaved;
+    return;
+  }
+  const sermon = working.sermon;
+  let result = null;
+  try {
+    result = await desktop.library.save({ text: core.serializeSermon(sermon), title: sermon.title.trim() || sermon.id });
+  } catch (e) {
+    result = null;
+  }
+  if (!result || !result.ok) {
+    status.textContent = MSG.folderSaveFailed;
+    return;
+  }
+  if (core.sermonsEqual(working.sermon, sermon)) working.dirty = false;
+  showStatus(status, MSG.saved, saveWorking());
+  await desktopRefreshList();
+}
+
+async function desktopExport(status) {
+  const sermon = working.sermon;
+  let result = null;
+  try {
+    result = await desktop.files.saveAs(core.serializeSermon(sermon), core.exportFilename(sermon));
+  } catch (e) {
+    result = null;
+  }
+  if (result && result.cancelled) return;
+  if (!result || !result.ok) {
+    status.textContent = MSG.folderSaveFailed;
+    return;
+  }
+  if (core.sermonsEqual(working.sermon, sermon)) working.dirty = false;
+  showStatus(status, MSG.fileSaved(result.name), saveWorking());
+  renderLibrary();
+}
+
+async function desktopOpenFile() {
+  const container = $("libraryImportResult");
+  let result = null;
+  try {
+    result = await desktop.files.open();
+  } catch (e) {
+    result = null;
+  }
+  if (result && result.cancelled) return;
+  if (!result || !result.ok) {
+    const tooLarge = result && result.error === "E_TOO_LARGE";
+    return importFailure(container, tooLarge ? "file-too-large" : "file-read", tooLarge ? MSG.fileTooLarge : MSG.fileRead);
+  }
+  return importDesktopText(result.text, container);
+}
+
+/**
+ * Imports text that came from a file outside the folder. A sermon in the folder with the same id is read first, so the web's
+ * rule applies to it too: identical content keeps the id, different content is imported under a new id.
+ */
+async function importDesktopText(text, container) {
+  const read = core.readSermonText(text);
+  const sermons = [];
+  if (read.ok) {
+    for (const entry of desktopEntries.filter((item) => item.id === read.sermon.id && !item.invalid).slice(0, 5)) {
+      try {
+        const result = await desktop.library.read(entry.file);
+        const parsed = result && result.ok ? core.readSermonText(result.text) : null;
+        if (parsed && parsed.ok) sermons.push(parsed.sermon);
+      } catch (e) {
+        // an unreadable file cannot clash: the id is compared with what could be read
+      }
+    }
+  }
+  return importSermonText(text, container, sermons);
+}
+
+/** A file the system asked the app to open (double-click, "Open with"): imported like Abrir arquivo, then shown. */
+async function onFileOpened(file) {
+  if (!file || typeof file.text !== "string" || presentingNow === true) return; // never swap the sermon in the middle of a presentation
+  const outcome = await importDesktopText(file.text, $("libraryImportResult"));
+  if (!outcome || outcome.state !== "success") {
+    openLibrary({ opener: $("btnLibrary") }); // the errors are in the panel
+    return;
+  }
+  if (inPresenter()) closeLibrary();
+  else location.hash = "#/";
+}
+
+/** Main is quitting: the pending autosave goes out now, then main may continue. */
+async function onFlushRequest() {
+  try {
+    await sendAutosave();
+  } finally {
+    desktop.library.flushDone();
+  }
+}
+
+/* -- the list's buttons -- */
+
+/** In-page rename box (Electron has no window.prompt). Resolves the typed name, or null when cancelled. */
+function askDesktopName(entry) {
+  const dialog = $("desktopRenameDialog");
+  const input = $("desktopRenameInput");
+  $("desktopRenameLabel").textContent = MSG.rename(entry.name);
+  input.value = entry.name;
+  dialog.hidden = false;
+  dialog.showModal();
+  input.focus();
+  input.select();
+  return new Promise((resolve) => {
+    renameDone = resolve;
+  });
+}
+
+function finishRename(value) {
+  if (!renameDone) return;
+  const done = renameDone;
+  renameDone = null;
+  const dialog = $("desktopRenameDialog");
+  if (dialog.open) dialog.close();
+  dialog.hidden = true;
+  done(value);
+}
+
+const desktopActions = {
+  async open(entry) {
+    const container = $("libraryImportResult");
+    let result = null;
+    try {
+      result = await desktop.library.read(entry.file);
+    } catch (e) {
+      result = null;
+    }
+    if (!result || !result.ok) {
+      const tooLarge = result && result.error === "E_TOO_LARGE";
+      return importFailure(container, tooLarge ? "file-too-large" : "file-read", tooLarge ? MSG.fileTooLarge : MSG.folderFileUnreadable);
+    }
+    const read = core.readSermonText(result.text);
+    if (!read.ok) return showImportResult(container, { state: "error", errors: read.errors });
+    openSermon(read.sermon);
+  },
+  async rename(entry) {
+    const name = await askDesktopName(entry);
+    if (name === null) return focusDesktopAction(entry.file);
+    const status = $("libraryStatus");
+    if (name.trim() === "") status.textContent = MSG.emptyName;
+    else {
+      let result = null;
+      try {
+        result = await desktop.library.rename(entry.file, name);
+      } catch (e) {
+        result = null;
+      }
+      status.textContent = result && result.ok ? MSG.renamed : result && result.error === "E_EMPTY_NAME" ? MSG.emptyName : MSG.folderWriteFailed;
+      await desktopRefreshList();
+      return focusDesktopAction(result && result.ok ? result.file : entry.file);
+    }
+    focusDesktopAction(entry.file);
+  },
+  async delete(entry) {
+    let result = null;
+    try {
+      result = await desktop.library.remove(entry.file);
+    } catch (e) {
+      result = null;
+    }
+    if (result && result.cancelled) return;
+    if (!result || !result.ok) {
+      $("libraryStatus").textContent = MSG.folderWriteFailed;
+      return;
+    }
+    $("libraryStatus").textContent = MSG.trashed(entry.name);
+    await desktopRefreshList();
+    if (!focusDesktopAction(entry.file)) $("libraryHeading").focus({ preventScroll: true });
+  },
+};
+
+function desktopLibraryClick(button) {
+  const entry = button && desktopEntries.find((item) => item.file === button.closest("li").dataset.file);
+  if (entry) desktopActions[button.dataset.action](entry);
+}
+
+/* -- presenting: the main process keeps the display awake and holds notices back -- */
+
+function syncPresenting() {
+  if (!desktop) return;
+  const next = inPresenter() && Boolean(session && session.started);
+  if (next === presentingNow) return;
+  presentingNow = next;
+  desktop.presentation.set(next).catch(() => {});
+  renderUpdateBanner();
+}
+
+/** The one-time tip about Do Not Disturb, on the cover before Start, where the app cannot switch it on itself. */
+function attachDndTip(cover) {
+  if (!dndTipWanted || session.started) return;
+  dndTipNode.hidden = false;
+  cover.appendChild(dndTipNode);
+}
+
+function dismissDndTip() {
+  dndTipWanted = false;
+  dndTipNode.hidden = true;
+  desktop.prefs.set("dndTipSeen", true).catch(() => {});
+}
+
+/* -- updates -- */
+
+function onUpdateNotice(notice) {
+  if (!notice || typeof notice !== "object") return;
+  if (notice.kind === "progress") updateProgress = Math.max(0, Math.min(100, Math.round(Number(notice.percent) || 0)));
+  else if (notice.kind === "available" || notice.kind === "downloaded") {
+    updateNotice = notice;
+    updateProgress = null;
+    updateDismissed = false;
+    updateFailed = false;
+  }
+  renderUpdateBanner();
+}
+
+function renderUpdateBanner() {
+  if (!desktop) return;
+  const notice = updateNotice;
+  $("desktopUpdateBanner").hidden = !notice || updateDismissed || presentingNow === true;
+  if (!notice) return;
+  const version = String(notice.version || "");
+  const ready = notice.kind === "downloaded";
+  const available = notice.kind === "available";
+  $("desktopUpdateText").textContent = updateFailed ? MSG.updateFailed : ready ? MSG.updateReady(version) : updateProgress !== null ? MSG.updateDownloading(updateProgress) : MSG.updateAvailable(version);
+  $("btnUpdateDownload").hidden = !(available && notice.mode === "install" && updateProgress === null);
+  $("btnUpdateOpenPage").hidden = !(available && notice.mode !== "install");
+  $("btnUpdateInstall").hidden = !ready;
+}
+
+async function downloadUpdate() {
+  updateProgress = 0;
+  updateFailed = false;
+  renderUpdateBanner();
+  let result = null;
+  try {
+    result = await desktop.updates.download();
+  } catch (e) {
+    result = null;
+  }
+  if (!result || !result.ok) {
+    updateProgress = null;
+    updateFailed = true;
+    renderUpdateBanner();
+  }
+}
+
+/* -- one-time import of what the app's own storage holds -- */
+
+function offerMigration(info) {
+  const entries = core.readLibrary(storage);
+  if (!info || info.migrationDone === true || entries.length === 0) return;
+  $("btnDesktopMigrate").textContent = MSG.migrateButton(entries.length);
+  $("desktopMigrate").hidden = false;
+}
+
+async function migrateLibrary() {
+  const entries = core.readLibrary(storage).map((entry) => ({ id: entry.id, name: entry.name, text: core.serializeSermon(entry.sermon) }));
+  const button = $("btnDesktopMigrate");
+  button.disabled = true;
+  let result = null;
+  try {
+    result = await desktop.library.migrate(entries);
+  } catch (e) {
+    result = null;
+  }
+  button.disabled = false;
+  if (result && result.ok && result.failed === 0) {
+    $("desktopMigrate").hidden = true;
+    $("libraryStatus").textContent = MSG.migrated(result.imported);
+  } else {
+    $("libraryStatus").textContent = MSG.migrateFailed;
+  }
+  await desktopRefreshList();
+}
+
+/* -- Google Drive: the system browser does the sign-in, the app only receives the token -- */
+
+async function desktopDriveSignIn(action) {
+  const status = driveStatusEl();
+  setDriveBusy(true);
+  status.textContent = MSG.driveSigningIn;
+  let result = null;
+  try {
+    result = await desktop.drive.signIn();
+  } catch (e) {
+    result = null;
+  }
+  setDriveBusy(false);
+  if (result && result.ok && typeof result.accessToken === "string") {
+    const stored = sessionWrite(DRIVE_KEYS.token, { token: result.accessToken, expiresAt: Date.now() + (Number(result.expiresIn) || 3600) * 1000 });
+    status.textContent = stored ? "" : MSG.driveSessionUnavailable;
+    refreshDrive();
+    if (stored && DRIVE_ACTIONS.includes(action)) driveRunners[action]();
+    return;
+  }
+  const error = result && result.error;
+  if (error === "cancelled") {
+    status.textContent = "";
+    refreshDrive();
+    return;
+  }
+  status.textContent = error === "E_DENIED" ? MSG.driveDenied : error === "E_TIMEOUT" ? MSG.driveSignInTimeout : error === "E_STATE" ? MSG.driveStateMismatch : MSG.driveAuthFailed;
+  refreshDrive();
+}
+
+/* -- start-up and wiring -- */
+
+function bindDesktop() {
+  on($("btnOpenFolder"), "click", () => desktop.library.openFolder().catch(() => {}));
+  on($("btnFolderRetry"), "click", async () => {
+    try {
+      applyFolderInfo(await desktop.library.retry());
+    } catch (e) {
+      // still unavailable: the banner stays
+    }
+    await desktopRefreshList();
+  });
+  on($("btnDesktopMigrate"), "click", migrateLibrary);
+  on($("btnUpdateDownload"), "click", downloadUpdate);
+  on($("btnUpdateOpenPage"), "click", () => desktop.updates.openReleasePage().catch(() => {}));
+  on($("btnUpdateInstall"), "click", () => desktop.updates.install().catch(() => {}));
+  on($("btnUpdateLater"), "click", () => {
+    updateDismissed = true;
+    renderUpdateBanner();
+  });
+  on($("btnDndTipDismiss"), "click", dismissDndTip);
+  const dialog = $("desktopRenameDialog");
+  const input = $("desktopRenameInput");
+  on($("btnDesktopRenameOk"), "click", () => finishRename(input.value));
+  on($("btnDesktopRenameCancel"), "click", () => finishRename(null));
+  on(input, "keydown", (e) => {
+    if (e.key !== "Enter") return;
+    e.preventDefault();
+    finishRename(input.value);
+  });
+  on(dialog, "keydown", (e) => {
+    if (e.key !== "Escape") return;
+    e.preventDefault();
+    e.stopPropagation();
+    finishRename(null);
+  });
+  on(dialog, "cancel", (e) => {
+    e.preventDefault();
+    finishRename(null);
+  });
+  on(window, "pagehide", sendAutosave);
+  desktop.library.onChanged(desktopRefreshList);
+  desktop.library.onAutosaved(onAutosaved);
+  desktop.library.onAutosaveError(onAutosaveError);
+  desktop.library.onFlushRequest(onFlushRequest);
+  desktop.files.onOpened(onFileOpened);
+  desktop.updates.onNotice(onUpdateNotice);
+}
+
+/** After the first view: reads the folder state, offers the import, decides on the tip, and saves what an earlier run left unsaved. */
+async function startDesktop() {
+  bindDesktop();
+  let info = null;
+  try {
+    info = await desktop.library.info();
+  } catch (e) {
+    info = null;
+  }
+  applyFolderInfo(info);
+  await desktopRefreshList();
+  offerMigration(info);
+  queueAutosave(); // a copy left dirty by a crash is written at once
+  try {
+    const [seen, support] = await Promise.all([desktop.prefs.get("dndTipSeen"), desktop.presentation.info()]);
+    dndTipWanted = !(seen && seen.value === true) && Boolean(support) && support.dndSupported === false;
+  } catch (e) {
+    dndTipWanted = false;
+  }
+  if (dndTipWanted && inPresenter()) render();
 }
 
 /* ---------- 10. View: Gerar slides com IA ---------- */
@@ -5251,6 +5976,7 @@ function libraryItem(entry) {
 }
 
 function renderLibrary() {
+  if (desktop) return desktopRenderLibrary();
   const entries = core.readLibrary(storage);
   $("libCurrentTitle").textContent = working.sermon.title;
   $("libCurrentExample").hidden = !core.isExampleSermon(working.sermon);
@@ -5324,6 +6050,7 @@ function openLibrary({ opener = document.activeElement } = {}) {
   if (libraryOpen()) return;
   if (body.classList.contains("panel-open") && !body.classList.contains("pinned")) setPanel(false);
   renderLibrary();
+  if (desktop) desktopRefreshList();
   refreshDrive();
   body.classList.add("library-open");
   $("libraryPanel").inert = false;
@@ -5502,7 +6229,7 @@ function showCover() {
 function refreshTimerControls() {
   const timers = core.resolveTimers(working.sermon);
   const gradual = timers.colorMode === "gradual";
-  const counts = (timers.showTotal && timers.totalMode === "down") || (timers.showItem && timers.itemMode === "down");
+  const warns = (timers.showTotal && timers.totalWarn) || (timers.showItem && timers.itemWarn); // a visible timer uses the warn colour
   const off = !timers.enabled;
   $("timersEnabled").checked = timers.enabled;
   $("timerShowTotal").checked = timers.showTotal;
@@ -5514,12 +6241,16 @@ function refreshTimerControls() {
   $("timerShowTotal").disabled = $("timerShowItem").disabled = off;
   $("timerTotalMode").disabled = off || !timers.showTotal;
   $("timerItemMode").disabled = off || !timers.showItem;
-  $("timerWarnPercent").disabled = off || !counts || gradual;
-  $("timerGradual").disabled = off || !counts;
+  for (const [id, key, shown] of [["timerTotalWarn", "totalWarn", "showTotal"], ["timerTotalLate", "totalLate", "showTotal"], ["timerItemWarn", "itemWarn", "showItem"], ["timerItemLate", "itemLate", "showItem"]]) {
+    $(id).checked = timers[key];
+    $(id).disabled = off || !timers[shown];
+  }
+  $("timerWarnPercent").disabled = off || !warns || gradual;
+  $("timerGradual").disabled = off || !warns;
   $("timersOffNote").hidden = !off;
-  $("timerWarnNote").textContent = gradual ? t("No modo gradual, o limite de amarelo não se aplica.") : "";
+  $("timerWarnNote").textContent = gradual ? t("No modo gradual, o limite do aviso não se aplica.") : "";
   $("timerWarnNote").hidden = !gradual || off;
-  $("timerColorNote").hidden = off || counts;
+  $("timerColorNote").hidden = off || warns;
   fillBarPreview();
   $("btnTimersReset").hidden = !working.sermon.timers;
 }
@@ -5602,6 +6333,9 @@ function bindDesign() {
   on($("timerShowItem"), "change", (e) => changeTimerOptions({ showItem: e.target.checked }));
   on($("timerTotalMode"), "change", (e) => changeTimerOptions({ totalMode: e.target.value }));
   on($("timerItemMode"), "change", (e) => changeTimerOptions({ itemMode: e.target.value }));
+  for (const [id, key] of [["timerTotalWarn", "totalWarn"], ["timerTotalLate", "totalLate"], ["timerItemWarn", "itemWarn"], ["timerItemLate", "itemLate"]]) {
+    on($(id), "change", (e) => changeTimerOptions({ [key]: e.target.checked }));
+  }
   on($("timerGradual"), "change", (e) => changeTimerOptions({ colorMode: e.target.checked ? "gradual" : "abrupt" }));
   on($("timerWarnPercent"), "change", (e) => {
     const typed = Number(e.target.value);
@@ -7349,8 +8083,32 @@ function bindEditor() {
   on($("btnEditorPresent"), "click", () => {
     location.hash = "#/";
   });
-  on($("btnEditorSave"), "click", () => saveToLibrary($("editorStatus")));
-  on($("btnEditorExport"), "click", () => exportWorking($("editorStatus")));
+  const saveDialog = $("edSaveDialog");
+  on($("btnEditorSaveMenu"), "click", () => {
+    refreshDrive();
+    saveDialog.showModal();
+  });
+  on($("btnEdSaveClose"), "click", () => saveDialog.close());
+  on(saveDialog, "click", (e) => {
+    if (e.target === saveDialog) saveDialog.close();
+  });
+  on($("btnEditorSave"), "click", () => {
+    saveDialog.close();
+    saveToLibrary($("editorStatus"));
+  });
+  on($("btnEditorExport"), "click", () => {
+    saveDialog.close();
+    exportWorking($("editorStatus"));
+  });
+  on($("btnEditorDrive"), "click", async () => {
+    saveDialog.close();
+    driveStatusOverride = $("editorStatus");
+    try {
+      await driveRunners.save();
+    } finally {
+      driveStatusOverride = null;
+    }
+  });
   on($("edDuplicate"), "click", () => duplicateAt(selected));
   on($("edDelete"), "click", () => deleteAt(selected));
   on($("edLayout"), "click", (e) => (menuState && menuState.anchor === e.currentTarget ? closeMenu({ focus: true }) : openLayoutMenu(e.currentTarget, selected)));
@@ -7439,6 +8197,7 @@ function route() {
   if (target.view !== "editor") clearEditor();
   document.querySelectorAll(".view").forEach((section) => (section.hidden = section.id !== `view-${target.view}`));
   target.enter();
+  syncPresenting();
   if (!library) closeLibrary({ restoreFocus: false });
   if (target === PRESENTER_ROUTE) {
     if (library) openLibrary({ opener: $("btnLibrary") });
@@ -7490,7 +8249,7 @@ function bindViews() {
   });
   on($("btnLibSave"), "click", () => saveToLibrary($("libraryStatus")));
   on($("btnLibExport"), "click", () => exportWorking($("libraryStatus")));
-  on($("btnLibOpen"), "click", () => $("fileInput").click());
+  on($("btnLibOpen"), "click", () => (desktop ? desktopOpenFile() : $("fileInput").click()));
   on($("btnLoadExample"), "click", loadExample);
   on($("fileInput"), "change", (e) => {
     const [file] = e.target.files;
@@ -7498,6 +8257,7 @@ function bindViews() {
   });
   on($("libraryList"), "click", (e) => {
     const button = e.target.closest("button[data-action]");
+    if (desktop) return desktopLibraryClick(button);
     const entry = button && core.libraryGet(storage, button.closest("li").dataset.id);
     if (entry) libraryActions[button.dataset.action](entry);
   });
@@ -7519,6 +8279,7 @@ function main() {
   translateStatic(body);
   refreshLanguageButtons();
   initStorage();
+  if (desktop) prepareDesktop();
   example = freshExample();
   otherExample = freshExample(core.getLocale() === "en" ? "pt" : "en");
   working = loadWorking();
@@ -7535,11 +8296,11 @@ function main() {
   bindPresenter();
   bindViews();
   applyLook();
-  const oauth = driveEnabled() ? consumeOAuthReply() : null;
+  const oauth = driveEnabled() && !desktop ? consumeOAuthReply() : null;
   refreshDrive();
   on(window, "hashchange", () => {
     // Google's reply usually reloads the page; when it lands as a hash change instead, handle it here.
-    const reply = driveEnabled() ? consumeOAuthReply() : null;
+    const reply = driveEnabled() && !desktop ? consumeOAuthReply() : null;
     route();
     resumeDrive(reply);
   });
@@ -7547,11 +8308,12 @@ function main() {
   resumeDrive(oauth);
   setInterval(tick, 250);
   registerServiceWorker();
+  if (desktop) startDesktop();
 }
 
 /** Installable app (N-1.7): the service worker keeps the hosted copy working offline. A copy opened from disk skips it. */
 function registerServiceWorker() {
-  if (!("serviceWorker" in navigator) || location.protocol === "file:") return;
+  if (desktop || !("serviceWorker" in navigator) || location.protocol === "file:") return;
   navigator.serviceWorker.register("sw.js").catch(() => {});
 }
 

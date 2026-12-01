@@ -114,6 +114,9 @@
 .lang-switch { font: 500 14px/1 var(--font-mono); letter-spacing: .06em; background: none; border: 1px solid color-mix(in oklab, var(--ink) 25%, transparent);
   color: var(--ink); border-radius: 999px; min-height: 44px; min-width: 44px; padding: 0 14px; cursor: pointer; }
 .lang-switch:hover { border-color: var(--ink); }
+/* the desktop downloads */
+.dl__buttons { display: grid; gap: var(--s-3); }
+.dl__note { font-size: var(--t-small); color: var(--muted); max-width: 52ch; }
 </style>
 </head>
 <body>
@@ -282,7 +285,61 @@
       </div>
     </div>
   </section>
+
+  <section class="section" id="download" aria-labelledby="download-h">
+    <div class="wrap">
+      <div class="grid grid--top">
+        <div class="span-6 stack-4">
+          <h2 id="download-h"><span data-i18n="dlH">Também no computador.</span> <span class="muted" data-i18n="dlH2">Um app para Mac, Windows e Linux.</span></h2>
+          <p class="t-lead" data-i18n="dlP">O app de computador guarda cada sermão como um arquivo .srm na pasta Documentos/Lighthouse Sermons, mantém a tela acesa enquanto você prega e avisa quando há uma versão nova.</p>
+          <ul class="rows">
+            <li><span class="rows__name" data-i18n="dlR1">Seus sermões em arquivos</span><p data-i18n="dlR1p">Cada sermão é um arquivo numa pasta que você vê e copia. As alterações são salvas na hora.</p></li>
+            <li><span class="rows__name" data-i18n="dlR2">Quieto na hora de pregar</span><p data-i18n="dlR2p">A tela não apaga durante a apresentação, e as notificações do sistema são silenciadas onde ele permite.</p></li>
+            <li><span class="rows__name" data-i18n="dlR3">Avisa quando há versão nova</span><p data-i18n="dlR3p">O aviso é discreto e nunca aparece no meio do sermão.</p></li>
+          </ul>
+        </div>
+        <div class="span-5 start-8 stack-4 dl">
+          <div class="dl__buttons" id="downloadButtons">
+            <a class="btn btn--secondary btn--xl btn--wide" id="dlMacArm" data-os="mac" href="https://github.com/ThalesGSN/lighthouse-app/releases/latest/download/Lighthouse-Sermons-mac-arm64.dmg">macOS · Apple silicon</a>
+            <a class="btn btn--secondary btn--xl btn--wide" id="dlMacIntel" data-os="mac" href="https://github.com/ThalesGSN/lighthouse-app/releases/latest/download/Lighthouse-Sermons-mac-x64.dmg">macOS · Intel</a>
+            <a class="btn btn--secondary btn--xl btn--wide" id="dlWindows" data-os="windows" href="https://github.com/ThalesGSN/lighthouse-app/releases/latest/download/Lighthouse-Sermons-win-x64.exe">Windows</a>
+            <a class="btn btn--secondary btn--xl btn--wide" id="dlLinux" data-os="linux" href="https://github.com/ThalesGSN/lighthouse-app/releases/latest/download/Lighthouse-Sermons-linux-x86_64.AppImage">Linux · AppImage</a>
+          </div>
+          <p class="dl__note" id="downloadMobileNote" hidden><span data-i18n="dlMobile">O app de desktop é para computadores. No celular ou no tablet, use o app no navegador:</span> <a class="link" href="app/" data-i18n="ctaOpen">Abrir o app</a></p>
+          <p class="dl__note" data-i18n="dlNote">Os instaladores ainda não são assinados. No macOS, na primeira vez, clique com o botão direito no app e escolha Abrir. No Windows, em “Mais informações”, escolha “Executar assim mesmo”.</p>
+          <p><a class="link" id="dlAll" href="https://github.com/ThalesGSN/lighthouse-app/releases" data-i18n="dlAll">Todas as versões</a></p>
+        </div>
+      </div>
+    </div>
+  </section>
 </main>
+
+<!-- Which download comes first: the visitor's own system, from navigator.userAgentData or the user agent. Nothing is requested;
+     without JavaScript the four links stay in their written order, none of them primary. -->
+<script>
+(function () {
+  var box = document.getElementById("downloadButtons");
+  if (!box) return;
+  var data = navigator.userAgentData, ua = navigator.userAgent || "";
+  var platform = data && data.platform ? String(data.platform) : "";
+  var mobile = (data && data.mobile === true) || /Android|iPhone|iPad|iPod/i.test(ua) || (/Macintosh|Mac OS X/.test(ua) && navigator.maxTouchPoints > 1);
+  if (mobile) {
+    var note = document.getElementById("downloadMobileNote");
+    if (note) note.hidden = false;
+    return;
+  }
+  var os = /mac/i.test(platform) ? "mac" : /^win/i.test(platform) ? "windows" : /linux/i.test(platform) ? "linux" : "";
+  if (!os) os = /Windows/.test(ua) ? "windows" : /Macintosh|Mac OS X/.test(ua) ? "mac" : /Linux|X11/.test(ua) && !/CrOS/.test(ua) ? "linux" : "";
+  if (!os) return;
+  var links = Array.prototype.filter.call(box.children, function (a) { return a.getAttribute("data-os") === os; });
+  for (var i = links.length - 1; i >= 0; i--) box.insertBefore(links[i], box.firstChild);
+  links.forEach(function (a) {
+    a.setAttribute("data-primary", "true");
+    a.classList.remove("btn--secondary");
+    a.classList.add("btn--primary");
+  });
+})();
+</script>
 
 <footer class="footer closing footer--dark ground-inverse" id="contact" aria-labelledby="close-h">
   <div class="wrap">
@@ -303,6 +360,7 @@
           <li><a href="app/#/exemplo" id="footExample" data-i18n="ctaExample">Ver o sermão de exemplo</a></li>
           <li><a href="app/#/biblioteca" id="footLoad" data-i18n="ctaLoad">Carregar um sermão</a></li>
           <li><a href="app/#/prompt" data-i18n="ctaPrompt">Gerar slides com IA</a></li>
+          <li><a href="#download" data-i18n="ctaDownload">Baixar para o computador</a></li>
         </ul></div>
         <div class="span-2 footer__col footer__col--page"><h3 data-i18n="colPage">Nesta página</h3><ul>
           <li><a href="#como" data-i18n="navHow">Como funciona</a></li>
@@ -341,7 +399,15 @@
     skip: "Skip to content", navLabel: "Main",
     navHow: "How it works", navFeatures: "Features", navPrivacy: "Privacy",
     ctaOpen: "Open the app", ctaExample: "See the example sermon", ctaLoad: "Load a sermon", ctaPrompt: "Generate slides with AI",
-    ctaCode: "See the code on GitHub",
+    ctaCode: "See the code on GitHub", ctaDownload: "Download for desktop",
+    dlH: "On your computer too.", dlH2: "An app for Mac, Windows and Linux.",
+    dlP: "The desktop app keeps each sermon as a .srm file in the Documents/Lighthouse Sermons folder, keeps the screen awake while you preach and tells you when a new version is out.",
+    dlR1: "Your sermons as files", dlR1p: "Each sermon is a file in a folder you can see and copy. Changes are saved as you type.",
+    dlR2: "Quiet while you preach", dlR2p: "The screen stays on during the presentation, and system notifications are silenced where the system allows it.",
+    dlR3: "Tells you about new versions", dlR3p: "The notice is discreet and never shows up in the middle of a sermon.",
+    dlMobile: "The desktop app is for computers. On a phone or tablet, use the app in your browser:",
+    dlNote: "The installers are not signed yet. On macOS, the first time, right-click the app and choose Open. On Windows, under “More info”, choose “Run anyway”.",
+    dlAll: "All releases",
     h1: "Sermon presenter for preachers",
     lead: "Shows one part of the sermon at a time in very large type, counts down the time for each part and keeps your notes one tap away, on iPad, iPhone, Android, Mac or Windows.",
     proof: "Free, no account. Already have a .srm file?",

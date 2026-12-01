@@ -20,7 +20,7 @@ for (const locale of ["pt-BR", "en-US"]) {
         const m = await page.evaluate(() => {
           const top = document.querySelector("header.ed-top");
           const rect = (id) => document.getElementById(id).getBoundingClientRect();
-          return { height: top.getBoundingClientRect().height, lang: rect("edLang").top, theme: rect("edTheme").top, save: rect("btnEditorExport").top };
+          return { height: top.getBoundingClientRect().height, lang: rect("edLang").top, theme: rect("edTheme").top, save: rect("btnEditorSaveMenu").top };
         });
         expect(m.height).toBeLessThanOrEqual(max);
         expect(Math.abs(m.lang - m.theme), "language button and switch share a row").toBeLessThan(20);

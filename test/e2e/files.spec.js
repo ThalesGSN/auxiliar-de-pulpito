@@ -1,5 +1,6 @@
 const { test, expect } = require("@playwright/test");
 const fs = require("node:fs");
+const { saveVia } = require("./helpers/editor");
 const { openApp, go, workingCopy, failWrites, restoreWrites, KEYS } = require("./helpers/app");
 const { fixtureText, fixtureJson, exampleText } = require("./helpers/fixtures");
 const { richSermon } = require("./helpers/sermons");
@@ -96,7 +97,7 @@ test("[N-10.1] Salvar arquivo from the editor downloads the working copy in cano
   await openApp(page, { hash: "#/editar" });
   await page.locator("#edTitle").fill("Meu sermão baixado");
   expect((await workingCopy(page)).dirty).toBe(true);
-  const [download] = await Promise.all([page.waitForEvent("download"), page.locator("#btnEditorExport").click()]);
+  const [download] = await Promise.all([page.waitForEvent("download"), saveVia(page, "#btnEditorExport")]);
   expect(download.suggestedFilename()).toBe("meu-sermao-baixado.srm");
   const body = fs.readFileSync(await download.path(), "utf8");
   const parsed = JSON.parse(body);

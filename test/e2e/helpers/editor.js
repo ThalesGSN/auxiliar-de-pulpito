@@ -160,8 +160,14 @@ async function openDesign(page) {
 const cssVar = (page, name) =>
   page.evaluate((n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim(), name);
 
+/** The editor's single Salvar button opens a modal; click one of its options (#btnEditorExport, #btnEditorSave, #btnEditorDrive). */
+const saveVia = async (page, selector) => {
+  await page.locator("#btnEditorSaveMenu").click();
+  await page.locator(selector).click();
+};
+
 module.exports = {
-  MSG, FORK_ID, openEditor, thumbs, thumb, selectedThumb, thumbTitles, canvas, point, points, ghostPoint, note, notes,
+  saveVia, MSG, FORK_ID, openEditor, thumbs, thumb, selectedThumb, thumbTitles, canvas, point, points, ghostPoint, note, notes,
   toast, toastText, toastUndo, menu, menuItem, live, design, selectSlide, storedTitles, storedSermon, storedSlide,
   caret, caretOffset, retype, typeAtEnd, paste, drop, center, mouseDragThumb, touchSession, openThumbMenu, openDesign, cssVar,
 };

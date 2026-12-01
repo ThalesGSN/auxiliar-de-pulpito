@@ -51,7 +51,7 @@
       "provider": "github",
       "owner": "ThalesGSN",
       "repo": "lighthouse-app",
-      "releaseType": "release"
+      "releaseType": "draft"
     },
     "mac": {
       "target": [
@@ -97,7 +97,8 @@
       ],
       "category": "Office",
       "icon": "app/icons/icon-512.png",
-      "artifactName": "Lighthouse-Sermons-linux-${arch}.${ext}"
+      "artifactName": "Lighthouse-Sermons-linux-${arch}.${ext}",
+      "maintainer": "Thales Nunes <ThalesGSN@users.noreply.github.com>"
     },
     "fileAssociations": [
       {

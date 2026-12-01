@@ -180,10 +180,10 @@ You can sync the folder with any cloud client, such as Google Drive for desktop,
 ### While presenting
 
 When a presentation starts, the app:
-- keeps the display awake and prevents the screen from locking (Electron's `powerSaveBlocker`), and goes full screen;
+- keeps the display awake and prevents the screen from locking (Electron's `powerSaveBlocker`), and asks for full screen, as the web app does;
 - shows no update banners or other notices of its own.
 
-Everything is restored when the presentation ends, when you quit, or after a crash: the power block ends with the app's process, and any change to the system's notifications is undone on the next launch.
+Everything is restored when the presentation ends or when you quit. If the app crashes or is killed, the power block ends with the process, and a change to GNOME's notification banners is undone the next time the app starts.
 
 **Do Not Disturb.** Electron has no official API for the system's Do Not Disturb, so the app only changes it where that can be done safely:
 
@@ -191,10 +191,10 @@ Everything is restored when the presentation ends, when you quit, or after a cra
 |---|---|
 | Linux (GNOME) | Turned on automatically by hiding notification banners (`org.gnome.desktop.notifications show-banners`), and restored afterwards. If you changed it yourself in the meantime, your setting is kept. |
 | macOS | No public API exists for Focus. The app shows a one-time tip: turn on **Focus → Do Not Disturb** in Control Center before preaching. |
-| Windows | No public API exists for Focus Assist or Do Not Disturb. The app shows a one-time tip: turn it on from the notification center. Windows' automatic rule **"When using an app in full screen mode"** also covers the presentation. |
+| Windows | No public API exists for Focus Assist or Do Not Disturb. The app shows a one-time tip: turn on Focus Assist (Do Not Disturb on Windows 11) before you start. Windows' automatic rule **"When using an app in full screen mode"** also covers the presentation, if that rule is on. |
 | Other Linux desktops (KDE and others) | One-time tip. |
 
-The app never leaves your system settings changed after it exits.
+A normal exit never leaves your system settings changed. After a crash or a forced kill on GNOME, they are restored at the next launch.
 
 ### Google Drive on desktop
 

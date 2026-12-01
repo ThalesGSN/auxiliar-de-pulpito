@@ -89,6 +89,10 @@ export interface LighthouseDesktop {
     install(): Promise<Result>;
     openReleasePage(): Promise<Result>;
   };
+  readonly window: {
+    /** The window entered or left full screen; also sent after each page load. */
+    onFullScreen(callback: (fullScreen: boolean) => void): () => void;
+  };
   readonly prefs: {
     /** Only "dndTipSeen". */
     get(key: "dndTipSeen"): Promise<Result<{ value: boolean | undefined }>>;

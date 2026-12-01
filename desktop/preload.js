@@ -76,6 +76,10 @@ contextBridge.exposeInMainWorld("lighthouseDesktop", {
     install: () => invoke("updates:install"),
     openReleasePage: () => invoke("updates:open-release-page"),
   },
+  window: {
+    /** The window entered or left full screen (macOS hides the traffic lights there): called with a boolean. */
+    onFullScreen: (callback) => subscribe("window:fullscreen", callback),
+  },
   prefs: {
     get: (key) => invoke("prefs:get", key),
     set: (key, value) => invoke("prefs:set", key, value),

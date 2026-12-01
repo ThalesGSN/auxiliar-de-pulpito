@@ -17,12 +17,22 @@ function scriptHashes(html) {
   return hashes;
 }
 
-/** @param {string} html @returns {string} */
+/**
+ * The page's policy with its script-src ('unsafe-inline') replaced by the inline scripts' hashes. Fails closed: when the
+ * policy is not the expected one, it throws instead of returning something that still allows inline scripts.
+ * @param {string} html @returns {string}
+ */
 function buildDesktopCsp(html) {
   const meta = CSP_META.exec(html);
   if (!meta) throw new Error("The page has no Content-Security-Policy meta.");
+  const directives = meta[1].split(";");
+  const scripts = directives.filter((directive) => /^\s*script-src(\s|$)/i.test(directive));
+  if (scripts.length !== 1 || scripts[0].trim().replace(/\s+/g, " ") !== "script-src 'unsafe-inline'") {
+    throw new Error("The page's policy must have exactly \"script-src 'unsafe-inline'\".");
+  }
   const hashes = scriptHashes(html);
-  return meta[1].replace("script-src 'unsafe-inline'", () => `script-src ${hashes.length > 0 ? hashes.join(" ") : "'none'"}`);
+  const replacement = `script-src ${hashes.length > 0 ? hashes.join(" ") : "'none'"}`;
+  return directives.map((directive) => (directive === scripts[0] ? directive.replace(/script-src[\s\S]*$/i, () => replacement) : directive)).join(";");
 }
 
 module.exports = { scriptHashes, buildDesktopCsp };

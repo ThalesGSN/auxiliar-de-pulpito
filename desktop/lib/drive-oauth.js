@@ -159,4 +159,50 @@ async function exchangeCode({ fetch: fetchImpl, clientId, clientSecret, code, ve
   return { accessToken: data.access_token, expiresIn: Number(data.expires_in) || 3600, tokenType: typeof data.token_type === "string" ? data.token_type : "Bearer" };
 }
 
-module.exports = { DRIVE_SCOPE, AUTH_URL, TOKEN_URL, createPkce, createState, buildAuthUrl, startLoopback, exchangeCode };
+/**
+ * One sign-in at a time. A new signIn() cancels the pending one (which resolves { ok: false, error: "cancelled" } and stops
+ * listening at once), so a closed browser tab never leaves the next attempt "busy".
+ * @param {{ getConfig: () => { driveClientId: string, driveClientSecret: string }, openExternal: (url: string) => Promise<unknown> | unknown, fetch: typeof fetch }} options
+ */
+function createSignInManager({ getConfig, openExternal, fetch: fetchImpl }) {
+  /** @type {{ cancelled: boolean, loopback: { close(): void } | null } | null} */
+  let current = null;
+
+  function cancel() {
+    if (!current) return;
+    current.cancelled = true;
+    if (current.loopback) current.loopback.close();
+  }
+
+  async function signIn() {
+    const config = getConfig();
+    if (!config.driveClientId) return { ok: false, error: "not-configured" };
+    cancel();
+    /** @type {{ cancelled: boolean, loopback: { close(): void } | null }} */
+    const mine = { cancelled: false, loopback: null };
+    current = mine;
+    try {
+      const state = createState();
+      const pkce = createPkce();
+      const loopback = await startLoopback({ state });
+      mine.loopback = loopback;
+      if (mine.cancelled) loopback.close();
+      else if ((await openExternal(buildAuthUrl({ clientId: config.driveClientId, redirectUri: loopback.redirectUri, challenge: pkce.challenge, state }))) === false) {
+        throw oauthError("E_OPEN", "The browser could not be opened.");
+      }
+      const { code } = await loopback.result;
+      const token = await exchangeCode({ fetch: fetchImpl, clientId: config.driveClientId, clientSecret: config.driveClientSecret, code, verifier: pkce.verifier, redirectUri: loopback.redirectUri });
+      return { ok: true, accessToken: token.accessToken, expiresIn: token.expiresIn };
+    } catch (error) {
+      const code = error && typeof error === "object" && "code" in error ? String(/** @type {any} */ (error).code) : "E_FAILED";
+      return { ok: false, error: mine.cancelled || code === "E_CANCELLED" ? "cancelled" : code };
+    } finally {
+      if (mine.loopback) mine.loopback.close();
+      if (current === mine) current = null;
+    }
+  }
+
+  return { signIn, cancel };
+}
+
+module.exports = { createSignInManager, DRIVE_SCOPE, AUTH_URL, TOKEN_URL, createPkce, createState, buildAuthUrl, startLoopback, exchangeCode };

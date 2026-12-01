@@ -72,7 +72,7 @@
       ],
       "category": "public.app-category.productivity",
       "identity": "-",
-      "icon": "app/icons/icon-512.png",
+      "icon": "desktop/build/icon.icns",
       "artifactName": "Lighthouse-Sermons-mac-${arch}.${ext}"
     },
     "win": {
@@ -107,6 +107,26 @@
         "name": "Lighthouse sermon",
         "role": "Editor"
       }
-    ]
+    ],
+    "dmg": {
+      "background": "desktop/build/dmg-background.png",
+      "window": {
+        "width": 660,
+        "height": 421
+      },
+      "contents": [
+        {
+          "x": 150,
+          "y": 205,
+          "type": "file"
+        },
+        {
+          "x": 510,
+          "y": 205,
+          "type": "link",
+          "path": "/Applications"
+        }
+      ]
+    }
   }
 }

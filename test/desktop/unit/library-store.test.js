@@ -24,7 +24,7 @@ function fakeTrash(dir) {
   return { trash, calls };
 }
 
-function setup({ fsImpl, maxBytes } = {}) {
+function setup({ fsImpl, maxBytes, platform } = {}) {
   const docs = mkTmp();
   const trashDir = mkTmp();
   const root = path.join(docs, "Lighthouse Sermons");
@@ -32,6 +32,7 @@ function setup({ fsImpl, maxBytes } = {}) {
   const options = { root, trash };
   if (fsImpl) options.fs = fsImpl;
   if (maxBytes) options.maxBytes = maxBytes;
+  if (platform) options.platform = platform;
   const store = S.createLibraryStore(options);
   return { docs, root, trashDir, trashCalls: calls, store };
 }
@@ -268,7 +269,8 @@ test("atomic write: the temp file is written in the same folder and renamed onto
   assert.equal(renames.length, 1);
   const [from, to] = renames[0];
   assert.equal(path.dirname(from), root);
-  assert.match(path.basename(from), /^\.Estudo\.srm\..+\.tmp$/);
+  assert.match(path.basename(from), /^\.lh-[0-9a-f]+\.tmp$/, "a short temp name, whatever the title");
+  assert.ok(path.basename(from).length <= 32);
   assert.equal(to, path.join(root, "Estudo.srm"));
 });
 
@@ -381,4 +383,201 @@ test("watch: temp files and dotfiles are ignored; close cancels a pending call",
   handle.close();
   mock.timers.tick(1000);
   assert.equal(calls, 0, "closed before the debounce fired");
+});
+
+// ---------------------------------------------------------------------------
+// Review findings: names the app did not generate, long titles, retries, watcher recovery
+// ---------------------------------------------------------------------------
+
+test("files with non-canonical names (NFD accents, double spaces, long) are listed, read, renamed and removed", async () => {
+  const { root, store, trashCalls } = setup();
+  await store.ensureFolder();
+  const nfd = "Serma\u0303o de Pa\u0301scoa.srm";
+  const spaces = "Dois  espaços.srm";
+  const long = "y".repeat(180) + ".srm";
+  for (const [name, id] of [[nfd, "nfd"], [spaces, "spaces"], [long, "long"]]) fs.writeFileSync(path.join(root, name), sermonText({ id }));
+  const list = await store.list();
+  assert.deepEqual(list.map((e) => e.file).sort(), [nfd, spaces, long].sort());
+  assert.equal(list.find((e) => e.file === nfd).name, nfd.slice(0, -4), "the name keeps the file's own spelling");
+  assert.equal(JSON.parse(await store.read(nfd)).id, "nfd");
+  assert.equal(JSON.parse(await store.read(spaces)).id, "spaces");
+  assert.equal(JSON.parse(await store.read(long)).id, "long");
+  assert.deepEqual(await store.rename(spaces, "Um espaço"), { file: "Um espaço.srm" });
+  assert.deepEqual(await store.remove(nfd), { ok: true });
+  assert.deepEqual(trashCalls, [path.join(root, nfd)]);
+  assert.deepEqual(await store.remove(long), { ok: true });
+  assert.deepEqual(files(root), ["Um espaço.srm"]);
+});
+
+test("read/rename/remove need the exact on-disk spelling: the NFC spelling of an NFD file is not found", async () => {
+  const { root, store, trashCalls } = setup();
+  await store.ensureFolder();
+  fs.writeFileSync(path.join(root, "Serma\u0303o.srm"), sermonText());
+  await assert.rejects(store.read("Sermão.srm"), (e) => e.code === "ENOENT");
+  await assert.rejects(store.remove("Sermão.srm"), (e) => e.code === "ENOENT");
+  assert.deepEqual(trashCalls, []);
+});
+
+test("a 120-character CJK or emoji title creates a file whose name fits in 255 bytes", async () => {
+  const { root, store } = setup();
+  await store.ensureFolder();
+  const { file } = await store.create({ title: "主".repeat(120), text: "a" });
+  assert.equal(file, "主".repeat(66) + ".srm");
+  const second = await store.create({ title: "主".repeat(120), text: "b" });
+  assert.equal(second.file, "主".repeat(66) + " (2).srm");
+  const emoji = await store.create({ title: "🙏".repeat(120), text: "c" });
+  assert.ok(Buffer.byteLength(emoji.file) <= 255);
+  assert.deepEqual(files(root).sort(), [file, second.file, emoji.file].sort());
+  assert.equal(fs.readFileSync(path.join(root, file), "utf8"), "a");
+});
+
+test("listing and the watcher ignore the short temp files", async () => {
+  const { fake, state } = watchableFs();
+  const { root, store } = setup({ fsImpl: fake });
+  fs.mkdirSync(root, { recursive: true });
+  fs.writeFileSync(path.join(root, ".lh-0a1b2c3d4e5f.tmp"), "x");
+  fs.writeFileSync(path.join(root, "Bom.srm"), sermonText());
+  assert.deepEqual((await store.list()).map((e) => e.file), ["Bom.srm"]);
+  mock.timers.enable({ apis: ["setTimeout"] });
+  let calls = 0;
+  store.watch(() => calls++);
+  state.listener("rename", ".lh-0a1b2c3d4e5f.tmp");
+  mock.timers.tick(1000);
+  assert.equal(calls, 0);
+});
+
+/** An fs whose rename fails with `code` for the first `failures` calls; records each attempt with the (mocked) time. */
+function flakyRenameFs(code, failures) {
+  const attempts = [];
+  const fake = {
+    ...fs,
+    promises: {
+      ...fs.promises,
+      rename: async (from, to) => {
+        attempts.push(Date.now());
+        if (attempts.length <= failures) throw Object.assign(new Error(`simulated ${code}`), { code });
+        return fs.promises.rename(from, to);
+      },
+    },
+  };
+  return { fake, attempts };
+}
+
+/** Real I/O completes between event-loop turns; setImmediate is not mocked. */
+const turn = () => new Promise((r) => setImmediate(r));
+
+/**
+ * Lets real I/O and microtasks run between fake-clock steps until `promise` settles (or 5 fake seconds pass).
+ * Call with mock.timers already enabled for setTimeout and Date.
+ */
+async function drive(promise, attempts) {
+  let settled = false;
+  promise.then(() => (settled = true), () => (settled = true));
+  for (let k = 0; k < 2000 && attempts.length === 0 && !settled; k++) await turn(); // the temp file is written with real I/O
+  for (let elapsed = 0; !settled && elapsed < 5000; elapsed += 5) {
+    for (let k = 0; k < 5; k++) await turn();
+    mock.timers.tick(5);
+  }
+  for (let k = 0; k < 5; k++) await turn();
+}
+
+test("win32: a rename failing with EPERM/EBUSY/EACCES is retried with growing waits and then succeeds", async () => {
+  for (const code of ["EPERM", "EBUSY", "EACCES"]) {
+    const { fake, attempts } = flakyRenameFs(code, 3);
+    const { root, store } = setup({ fsImpl: fake, platform: "win32" });
+    fs.mkdirSync(root, { recursive: true });
+    mock.timers.enable({ apis: ["setTimeout", "Date"], now: 0 });
+    const p = store.write("Estudo.srm", "novo");
+    await drive(p, attempts);
+    assert.deepEqual(await p, { file: "Estudo.srm" }, code);
+    assert.equal(attempts.length, 4, `${code}: 3 failures then success`);
+    assert.equal(fs.readFileSync(path.join(root, "Estudo.srm"), "utf8"), "novo");
+    mock.timers.reset();
+  }
+});
+
+test("win32: after 6 retries the error is passed on, the temp file is removed, and the waits grow (about 1.5 s in all)", async () => {
+  const { fake, attempts } = flakyRenameFs("EBUSY", Infinity);
+  const { root, store } = setup({ fsImpl: fake, platform: "win32" });
+  fs.mkdirSync(root, { recursive: true });
+  fs.writeFileSync(path.join(root, "Estudo.srm"), "original");
+  mock.timers.enable({ apis: ["setTimeout", "Date"], now: 0 });
+  const p = store.write("Estudo.srm", "novo");
+  await drive(p, attempts);
+  await assert.rejects(p, (e) => e.code === "EBUSY");
+  assert.equal(attempts.length, 7, "1 attempt + 6 retries");
+  const gaps = attempts.slice(1).map((t, i) => t - attempts[i]);
+  for (let i = 1; i < gaps.length; i++) assert.ok(gaps[i] > gaps[i - 1], `waits grow: ${gaps}`);
+  const total = attempts.at(-1) - attempts[0];
+  assert.ok(total >= 1000 && total <= 2500, `total ${total} ms`);
+  assert.equal(fs.readFileSync(path.join(root, "Estudo.srm"), "utf8"), "original");
+  assert.deepEqual(files(root), ["Estudo.srm"], "no temp file is left");
+});
+
+test("other platforms and other errors are not retried", async () => {
+  {
+    const { fake, attempts } = flakyRenameFs("EPERM", Infinity);
+    const { root, store } = setup({ fsImpl: fake, platform: "darwin" });
+    fs.mkdirSync(root, { recursive: true });
+    await assert.rejects(store.write("A.srm", "x"), (e) => e.code === "EPERM");
+    assert.equal(attempts.length, 1);
+  }
+  {
+    const { fake, attempts } = flakyRenameFs("ENOSPC", Infinity);
+    const { root, store } = setup({ fsImpl: fake, platform: "win32" });
+    fs.mkdirSync(root, { recursive: true });
+    await assert.rejects(store.write("A.srm", "x"), (e) => e.code === "ENOSPC");
+    assert.equal(attempts.length, 1);
+  }
+});
+
+/** fs.watch that records every watcher created; `failNext` makes the next fs.watch call throw ENOENT. */
+function recoveringFs() {
+  const state = { watchers: [], failNext: 0 };
+  const fake = {
+    ...fs,
+    watch(dir, ...rest) {
+      if (state.failNext > 0) {
+        state.failNext -= 1;
+        throw Object.assign(new Error("no such folder"), { code: "ENOENT" });
+      }
+      const w = new EventEmitter();
+      w.listener = rest.find((r) => typeof r === "function");
+      w.closed = false;
+      w.close = () => {
+        w.closed = true;
+      };
+      state.watchers.push(w);
+      return w;
+    },
+  };
+  return { fake, state };
+}
+
+test("watch: a watcher error (folder deleted or replaced) closes it and watches again, retrying every second; changes are reported", async () => {
+  const { fake, state } = recoveringFs();
+  const { root, store } = setup({ fsImpl: fake });
+  fs.mkdirSync(root, { recursive: true });
+  mock.timers.enable({ apis: ["setTimeout", "setInterval"] });
+  let calls = 0;
+  const handle = store.watch(() => calls++);
+  assert.equal(state.watchers.length, 1);
+  state.failNext = 1; // the folder is gone at the first retry
+  state.watchers[0].emit("error", Object.assign(new Error("EPERM"), { code: "EPERM" }));
+  assert.equal(state.watchers[0].closed, true, "the broken watcher is closed");
+  mock.timers.tick(1000);
+  assert.equal(state.watchers.length, 1, "first retry failed");
+  mock.timers.tick(1000);
+  assert.equal(state.watchers.length, 2, "watching again");
+  mock.timers.tick(300);
+  assert.ok(calls >= 1, "the list is refreshed after recovering (its content may have changed)");
+  const before = calls;
+  state.watchers[1].listener("rename", "Novo.srm");
+  mock.timers.tick(300);
+  assert.equal(calls, before + 1, "the new watcher reports changes");
+  handle.close();
+  assert.equal(state.watchers[1].closed, true);
+  state.watchers[1].emit("error", new Error("late"));
+  mock.timers.tick(5000);
+  assert.equal(state.watchers.length, 2, "closed: no more retries");
 });

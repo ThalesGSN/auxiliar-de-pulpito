@@ -52,3 +52,22 @@ test("buildDesktopCsp works on a small page and throws without a CSP meta", () =
   assert.equal(C.buildDesktopCsp(page), `default-src 'none'; script-src ${h}; style-src 'unsafe-inline'`);
   assert.throws(() => C.buildDesktopCsp("<html><script>1</script></html>"));
 });
+
+test("buildDesktopCsp fails closed: a policy without script-src 'unsafe-inline' to replace throws", () => {
+  const page = (policy) => `<html><head><meta http-equiv="Content-Security-Policy" content="${policy}"><script id="s">1</script></head></html>`;
+  assert.throws(() => C.buildDesktopCsp(page("default-src 'none'; style-src 'unsafe-inline'")), "no script-src at all");
+  assert.throws(() => C.buildDesktopCsp(page("default-src 'none'; script-src 'self'")), "script-src without 'unsafe-inline'");
+  assert.throws(() => C.buildDesktopCsp(page("default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval'")), "other script sources would survive");
+  assert.throws(() => C.buildDesktopCsp(page("default-src 'none'; script-src-elem 'unsafe-inline'; script-src 'self'")), "only script-src-elem");
+});
+
+test("buildDesktopCsp: a page with no executable script still gets a hash-only (no 'unsafe-inline') script-src or throws", () => {
+  const page = `<html><head><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'"><script type="application/json" id="d">{}</script></head></html>`;
+  let out;
+  try {
+    out = C.buildDesktopCsp(page);
+  } catch {
+    return; // throwing is fine
+  }
+  assert.ok(!/script-src[^;]*unsafe-inline/.test(out), out);
+});

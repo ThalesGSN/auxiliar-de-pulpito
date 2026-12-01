@@ -27,17 +27,22 @@ APP_ORIGIN       // "app://lighthouse"
 RELEASES_URL     // "https://github.com/ThalesGSN/lighthouse-app/releases/latest"
 ```
 
-### `sanitizeFilename(title, { fallback = "Sermão", maxLength = 120 } = {}) → string`
+### `sanitizeFilename(title, { fallback = "Sermão", maxBytes = 200 } = {}) → string`
 
-Returns a file **base name without extension**. Steps, in order:
+Only for names the **app generates** (create, rename targets, save-as suggestions). Existing
+files are never re-sanitized (see `resolveLibraryFile`). Returns a file **base name without
+extension**. Steps, in order:
 
 1. Non-strings are treated as `""`. Unicode NFC normalisation.
 2. Remove `< > : " / \ | ? *` and control characters (U+0000–U+001F, U+007F). They are removed,
    not replaced.
 3. Collapse every run of whitespace to one space; trim.
 4. Remove leading dots; remove trailing dots and spaces.
-5. Cut to at most `maxLength` UTF-16 code units, never splitting a surrogate pair (the result is
-   always well-formed), then remove trailing dots and spaces again.
+5. Cut to at most `maxBytes` **UTF-8 bytes** (not UTF-16 length: a CJK character is 3 bytes, an
+   emoji 4), never splitting a surrogate pair and never separating a base character from its
+   combining marks (if the cut falls inside a combining sequence, the whole sequence goes), then
+   remove trailing dots and spaces again. With the ` (n)` suffix and `.srm`, generated names stay
+   well under 255 bytes.
 6. If the result (case-insensitive, and also the part before the first dot) is a Windows reserved
    name (`CON PRN AUX NUL COM1–COM9 LPT1–LPT9`), append `_` to the whole result: `"con"` →
    `"con_"`, `"COM1"` → `"COM1_"`, `"nul.backup"` → `"nul.backup_"`.
@@ -45,20 +50,29 @@ Returns a file **base name without extension**. Steps, in order:
 
 Accents, emoji, parentheses, apostrophes, `#`, `&`, `-`, `,` are kept.
 
-### `resolveLibraryFile(root, name) → string` (synchronous)
+### `resolveLibraryFile(root, name, { platform = process.platform, mustExist = false } = {}) → string` (synchronous)
 
-Returns the absolute path of `name` inside `root`, or **throws** an error with
+Validates a name that may belong to a file **the user made** (it is not compared with
+`sanitizeFilename`, so NFD accents, double spaces, long names and, outside Windows, `? * | " < >`
+are fine). Returns the absolute path of `name` inside `root`, or **throws** an error with
 `code === "E_LIBRARY_PATH"`. `name` is accepted only when all hold:
 
-- it is a string of 1–255 UTF-16 code units with no NUL byte;
-- it contains no `/` or `\`, is not absolute, is not a UNC path, is not `.` or `..`, and does not
-  start with `.`;
+- it is a string of at most **255 UTF-8 bytes**, with no NUL and no control character
+  (U+0000–U+001F);
+- it contains no `/`, `\` or `:` (no paths, no UNC, no drive letters, no alternate data streams),
+  is not absolute and does not start with `.`;
 - it ends with `.srm` (case-insensitive) and the base before `.srm` is non-empty;
-- `sanitizeFilename(base, { maxLength: 200 }) === base` (so reserved names, trailing dots, `:` and
-  the other forbidden characters are refused);
+- the base (and the part before its first dot) is not a Windows reserved name
+  (`CON PRN AUX NUL COM1–COM9 LPT1–LPT9`, any case), on every platform;
+- on `platform === "win32"` only: the base does not end with a dot or a space and the name has
+  none of `< > " | ? *`;
 - if the file exists, `fs.realpathSync(file)` is inside `fs.realpathSync(root)` (a symlink that
   points outside the folder is refused). When `root` exists it is resolved with `realpathSync`;
   the returned path is `path.join(realRoot, name)`.
+
+With `mustExist: true` the name must also be **exactly** (code unit for code unit: no Unicode
+normalization, no case folding) one of `fs.readdirSync(realRoot)`; otherwise it throws with
+`code === "ENOENT"`. An invalid name still throws `E_LIBRARY_PATH` first.
 
 ### `resolveAppAsset(appDir, requestUrl) → string | null` (synchronous)
 
@@ -80,7 +94,8 @@ password or port. Everything else (other hosts, `lighthouse.evil`, `file:`, `htt
 ### `isAllowedExternalUrl(url) → boolean`
 
 `true` only for `https:` URLs on `github.com` whose path starts with
-`/ThalesGSN/lighthouse-app/releases`, and `https:` URLs on `accounts.google.com`. Everything else
+`/ThalesGSN/lighthouse-app/releases`, and `https:` URLs on `accounts.google.com` whose path starts
+with `/o/oauth2/` (the sign-in page only). Everything else
 (`http:`, other hosts, look-alike hosts, `javascript:`, `file:`) is `false`.
 
 ### `libraryRoot({ isPackaged, env, documentsDir }) → string`
@@ -97,7 +112,7 @@ password or port. Everything else (other hosts, `lighthouse.evil`, `file:`, `htt
 ## `desktop/lib/library-store.js`
 
 ```js
-createLibraryStore({ root, fs = require("node:fs"), trash, fallbackName = "Sermão", maxBytes = MAX_FILE_BYTES })
+createLibraryStore({ root, fs = require("node:fs"), trash, fallbackName = "Sermão", maxBytes = MAX_FILE_BYTES, platform = process.platform })
 ```
 
 - `root`: the folder (`…/Lighthouse Sermons`).
@@ -107,7 +122,10 @@ createLibraryStore({ root, fs = require("node:fs"), trash, fallbackName = "Serm�
 - `trash(absolutePath) → Promise`: `shell.trashItem` in the app; a fake in tests.
 
 All methods are async. File names (`file`) are always basenames such as `"Estudo A.srm"` and are
-validated with `resolveLibraryFile`; an invalid name rejects with `code === "E_LIBRARY_PATH"`.
+validated with `resolveLibraryFile(root, file, { platform })`; an invalid name rejects with
+`code === "E_LIBRARY_PATH"`. `read`, `rename` (its source) and `remove` use `mustExist: true`: they
+need the exact on-disk spelling and reject `ENOENT` otherwise (the NFC spelling of an NFD file is
+not found). `list()` returns names with their on-disk spelling, so they round-trip.
 
 | method | contract |
 | --- | --- |
@@ -118,7 +136,7 @@ validated with `resolveLibraryFile`; an invalid name rejects with `code === "E_L
 | `write(file, text)` | Atomic replace (see below). Re-creates `root` if it was deleted. Rejects `E_TOO_LARGE` when `Buffer.byteLength(text) > maxBytes`. Resolves `{ file }`. |
 | `rename(file, newName)` | `newName` is a display name without extension. Rejects `code === "E_EMPTY_NAME"` when it is blank after trimming. Target = sanitized name + `.srm`; if it is the same file, nothing changes; if another file has that name, ` (2)`, ` (3)`… are added. Never overwrites. Resolves `{ file: newFile }`. |
 | `remove(file)` | Calls `trash(absolutePath)` and resolves `{ ok: true }`. It never deletes the file itself. |
-| `watch(onChange)` | `fs.watch(root, listener)`; calls `onChange()` once, 300 ms after the last relevant event (debounced). Events whose filename ends with `.tmp` or starts with `.` are ignored. Returns `{ close() }`, which closes the watcher and cancels a pending call. |
+| `watch(onChange)` | `fs.watch(root, listener)`; calls `onChange()` once, 300 ms after the last relevant event (debounced). Events whose filename ends with `.tmp` or starts with `.` are ignored. When the watcher emits `"error"` (folder deleted or replaced), it is closed and `fs.watch` is tried again every **1000 ms** (setTimeout) until it works; after recovering, `onChange()` is called (debounced) because the content may have changed. Returns `{ close() }`, which closes the watcher, cancels a pending call and stops the retries. |
 
 Entry shape:
 
@@ -132,10 +150,15 @@ Entry shape:
 `invalid: true` and those three are absent. The renderer validates a sermon fully
 (`readSermonText`) only when it is opened.
 
-**Atomic write**: write to `.<file>.<random>.tmp` in `root`, fsync, `fs.promises.rename` onto
-the target. If any step fails, the temp file is removed, the original file is unchanged, and the
-promise rejects with the original error. On win32 a rename failing with EPERM/EBUSY is retried up
-to 3 times (not unit-tested).
+**Atomic write**: write to a short temp file `.lh-<hex>.tmp` (at most 32 characters, whatever the
+title) in `root`, fsync, `fs.promises.rename` onto the target. If any step fails, the temp file is
+removed, the original file is unchanged, and the promise rejects with the original error.
+
+**Windows retry**: when `platform === "win32"`, a `fs.promises.rename` failing with `EPERM`,
+`EBUSY` or `EACCES` (antivirus, indexer, a file open in an editor) is retried **6 times** with
+growing (exponential) waits that add up to about 1.5 s, using `setTimeout` (for example 25, 50,
+100, 200, 400, 800 ms). Other errors and other platforms are not retried. The same retry applies to
+`rename()`.
 
 ---
 
@@ -302,6 +325,119 @@ exchangeCode({ fetch, clientId, clientSecret, code, verifier, redirectUri, token
 
 ---
 
+### `createSignInManager({ getConfig, openExternal, fetch }) → { signIn(), cancel() }`
+
+What main's `drive:sign-in` handler calls. `getConfig()` returns `{ driveClientId,
+driveClientSecret }` (from `desktop/config.js`).
+
+- `signIn()` → `Promise<{ ok: true, accessToken, expiresIn } | { ok: false, error }>`. Not configured
+  (empty client id) → `{ ok: false, error: "not-configured" }` and nothing is opened. Otherwise: PKCE
+  + state, `startLoopback`, `openExternal(buildAuthUrl(…))`, wait for the code, `exchangeCode`.
+- Only one sign-in at a time, but **never "busy"**: a new `signIn()` cancels the pending one, which
+  resolves `{ ok: false, error: "cancelled" }` and whose loopback stops listening at once.
+- `cancel()` ends a pending sign-in the same way (main calls it on quit).
+- Other failures resolve `{ ok: false, error: <code> }` (`E_STATE`, `E_DENIED`, `E_TIMEOUT`, `E_TOKEN`…).
+
+---
+
+## `desktop/config.js`
+
+```js
+getConfig({ env, isPackaged }) → { driveClientId, driveClientSecret }
+```
+
+Built-in values (empty strings until the maintainer fills them in). `LIGHTHOUSE_DRIVE_CLIENT_ID` /
+`LIGHTHOUSE_DRIVE_CLIENT_SECRET` override them only when `!isPackaged` and non-empty. Nothing is
+read from `process.env` at require time.
+
+---
+
+## `desktop/lib/library-service.js`
+
+```js
+createLibraryService({ store, delayMs = 800, onAutosaved, onAutosaveError })
+→ { save(input), autosave(input), read(file), rename(file, newName), remove(file), flush(), setQuitting(bool) }
+```
+
+Coordinates the store and an autosaver; main's `library:*` IPC handlers call it. All jobs for one
+sermon id run one after the other (serialized), so a save, an autosave and a rename never race.
+
+- `save({ text, title, file? })` → `{ id, file }`. The id comes from the text (`E_INVALID_SERMON`
+  when the text is not JSON with a non-empty string `id`). Target: `file`, else the file this
+  session knows for the id, else a folder file whose entry has that id, else `store.create`.
+- `autosave({ text, title, rev })`: debounced `delayMs` per sermon id (latest wins), then written as
+  `save` does; `onAutosaved({ id, file, rev })` after the write, `onAutosaveError(error)` on
+  failure. Throws `E_INVALID_SERMON` synchronously for a text without an id.
+- `read(file)` → text; remembers that the sermon id in it lives in `file`.
+- `rename(file, newName)` → `{ file }`: **first flushes pending autosaves**, then renames inside the
+  sermon's serialized queue and updates the id → file map. An edit followed at once by a rename ends
+  with exactly one file, the renamed one, holding the latest content; later autosaves go to it.
+- `remove(file)` → `{ ok: true }`: flushes pending autosaves first, then `store.remove`, and
+  forgets the file.
+- `flush()` → resolves when every pending and in-flight write has settled.
+- `setQuitting(true)`: from then on autosaves are written at once (no debounce); pending ones are
+  started immediately.
+
+---
+
+## `desktop/lib/quit.js`
+
+```js
+createQuitFlusher({ requestRendererFlush, service, timeoutMs = 1000 }) → { run() }
+```
+
+Main's `before-quit` handler: `event.preventDefault()`, `await flusher.run()`, then quit.
+`run()`: `service.setQuitting(true)`; `requestRendererFlush()` (main asks the page to send its own
+debounced autosave now and resolves on the page's answer), waiting at most `timeoutMs`; a rejection
+or a synchronous throw counts as answered; then `await service.flush()`. Idempotent: later calls
+return the same promise and do not ask the renderer again.
+
+---
+
+## `desktop/lib/crash.js`
+
+```js
+installCrashHandlers({ process, presentation, app, log })
+```
+
+- `uncaughtException`: `log(…)`, `await presentation.exit()` (a rejection is ignored), then
+  `app.exit(1)`.
+- `SIGINT` / `SIGTERM`: `await presentation.exit()` (rejection ignored), then `app.quit()`.
+
+---
+
+## `desktop/lib/open-requests.js`
+
+```js
+extractFileArgs(argv, { cwd = process.cwd() } = {}) → string[]
+readTextLimited(file, { maxBytes = MAX_FILE_BYTES, fs = require("node:fs") } = {}) → Promise<string>
+```
+
+- `extractFileArgs`: skips `argv[0]` (the executable); keeps arguments that do not start with `-`,
+  end with `.srm` (case-insensitive), and resolve (against `cwd`) to an existing **regular file** of
+  at most 1 MiB. Absolute paths, in order, without duplicates. Non-arrays give `[]`.
+- `readTextLimited`: `E_NOT_A_FILE` for anything but a regular file; reads through a file handle
+  and stops after `maxBytes + 1` bytes, so a file that is (or grows) over the limit rejects
+  `E_TOO_LARGE` whatever `stat` said. Used by `files:open` and for OS open requests.
+- Main: the initial `process.argv`, `second-instance` argv (Windows/Linux) and macOS `open-file`
+  events (queued until the window is ready) are read with `readTextLimited` and sent to the page,
+  which imports them through `importSermonText` (the same path as Abrir arquivo) and shows the
+  presenter.
+
+---
+
+## `desktop/lib/dialogs.js`
+
+```js
+removeConfirmOptions(name, { pt }) → Electron MessageBoxOptions
+```
+
+`{ type: "warning", buttons: [<delete>, <cancel>], defaultId: 1, cancelId: 1, message }`; the
+message names the file; Portuguese (`"Cancelar"`) or English (`"Cancel"`). Built in main only: the
+preload's `library.remove(file)` takes **just the file name** (no labels from the page).
+
+---
+
 ## `desktop/lib/csp.js`
 
 ```js
@@ -313,8 +449,11 @@ buildDesktopCsp(html) → string
   SHA-256 of the exact text between `<script …>` and `</script>`, base64 (standard, padded).
 - `buildDesktopCsp` returns the `content` of the page's CSP `<meta>` with
   `script-src 'unsafe-inline'` replaced by `script-src <hash> <hash> <hash>` (one space between).
-  Every other directive is unchanged (`style-src 'unsafe-inline'` stays). Throws when the page has
-  no CSP meta.
+  Every other directive is unchanged (`style-src 'unsafe-inline'` stays).
+- **Fails closed**: throws when the page has no CSP meta, or when its policy has no `script-src`
+  directive that is exactly `script-src 'unsafe-inline'` (no script-src, other sources such as
+  `'self'` or `'unsafe-eval'` next to it, only `script-src-elem`…). It never returns a policy whose
+  `script-src` contains `'unsafe-inline'`.
 - Main sends it as the `Content-Security-Policy` header for `index.html` on `app://lighthouse`.
 
 ---
@@ -328,7 +467,7 @@ The implementer documents the exact types in `desktop/api.d.ts`. Namespaces:
 - `version` (the `package.json` version), `platform` (`process.platform`);
 - `library`: `info()` (folder status `{ status, path }`), `retry()`, `list()`, `read(file)`,
   `save({ text, title, file? })`, `autosave({ text, title })` (main tracks the file the current
-  sermon came from), `rename(file, newName)`, `remove(file)`, `openFolder()`, `onChanged(cb)`,
+  sermon came from), `rename(file, newName)`, `remove(file)` (file only: no labels), `openFolder()`, `onChanged(cb)`,
   `migrate(entries)`;
 - `files`: `open()` (main shows the dialog and reads, at most 1 MiB; the renderer never sends a
   path), `saveAs(text, suggestedName)`;
@@ -399,6 +538,14 @@ known); an unparseable file has `data-invalid="true"`. The buttons keep the web'
 - **Delete**: `library.remove(file)` asks in **main** with a native message box (stubbed in test
   mode by `stubDialogs({ confirm })`), then trashes. The renderer does not call `window.confirm`
   for it.
+- **Id collisions on import** (Abrir arquivo, OS open requests): the web's `resolveIdCollision`
+  semantics apply to the folder's sermons too. If a folder file has the same id **and** the same
+  canonical content, the imported sermon keeps its id (it just opens); if the content differs, it
+  is imported under a new id (`dup` → `dup-2`…) with the web's "id-renamed" warning. Never a page
+  error.
+- **Quitting**: on `before-quit` main asks the page to send its pending (debounced) autosave at
+  once and waits for the answer (at most 1 s, `quit.js`), then writes everything: an edit made
+  just before quitting is in the file.
 - Opening an entry reads the file through `library.read(file)` and the web's
   `readSermonText` path; an unreadable file shows the error in `#libraryImportResult`
   (`data-state="error"`).

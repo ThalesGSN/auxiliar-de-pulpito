@@ -161,3 +161,78 @@ test("exchangeCode rejects with E_TOKEN on an error response or a missing token"
   const empty = async () => new Response(JSON.stringify({ token_type: "Bearer" }), { status: 200 });
   await assert.rejects(O.exchangeCode({ ...args, fetch: empty }), (e) => e.code === "E_TOKEN");
 });
+
+// ---------------------------------------------------------------------------
+// createSignInManager: one sign-in at a time; a new one cancels the pending one
+// ---------------------------------------------------------------------------
+
+function manager() {
+  const opened = [];
+  const tokens = [];
+  const fakeFetch = async (_url, init) => {
+    tokens.push(new URLSearchParams(String(init.body)).get("code"));
+    return new Response(JSON.stringify({ access_token: "tok-" + tokens.length, expires_in: 3600, token_type: "Bearer" }), { status: 200 });
+  };
+  const m = O.createSignInManager({
+    getConfig: () => ({ driveClientId: "cid", driveClientSecret: "sec" }),
+    openExternal: async (url) => {
+      opened.push(url);
+      return true;
+    },
+    fetch: fakeFetch,
+  });
+  return { m, opened };
+}
+
+async function waitFor(fn) {
+  for (let k = 0; k < 200 && !fn(); k++) await new Promise((r) => setTimeout(r, 5));
+  assert.ok(fn(), "condition reached");
+}
+
+test("signIn: opens the auth URL and resolves the token after the loopback callback", async () => {
+  const { m, opened } = manager();
+  const pending = m.signIn();
+  await waitFor(() => opened.length === 1);
+  const url = new URL(opened[0]);
+  const redirect = url.searchParams.get("redirect_uri");
+  await get(`${redirect}?code=abc&state=${url.searchParams.get("state")}`);
+  assert.deepEqual(await pending, { ok: true, accessToken: "tok-1", expiresIn: 3600 });
+});
+
+test("signIn: a second sign-in cancels the first (no 'busy'), closes its loopback, and completes", async () => {
+  const { m, opened } = manager();
+  const first = m.signIn();
+  await waitFor(() => opened.length === 1);
+  const firstRedirect = new URL(new URL(opened[0]).searchParams.get("redirect_uri"));
+  const second = m.signIn();
+  assert.deepEqual(await first, { ok: false, error: "cancelled" });
+  await waitFor(() => opened.length === 2);
+  const refused = await new Promise((resolve) => {
+    const socket = net.connect(Number(firstRedirect.port), "127.0.0.1");
+    socket.once("connect", () => {
+      socket.destroy();
+      resolve(false);
+    });
+    socket.once("error", () => resolve(true));
+  });
+  assert.equal(refused, true, "the first loopback no longer listens");
+  const url = new URL(opened[1]);
+  await get(`${url.searchParams.get("redirect_uri")}?code=xyz&state=${url.searchParams.get("state")}`);
+  const result = await second;
+  assert.equal(result.ok, true);
+});
+
+test("signIn: not configured → not-configured, without opening anything", async () => {
+  const opened = [];
+  const m = O.createSignInManager({ getConfig: () => ({ driveClientId: "", driveClientSecret: "" }), openExternal: async (u) => opened.push(u), fetch: async () => {} });
+  assert.deepEqual(await m.signIn(), { ok: false, error: "not-configured" });
+  assert.deepEqual(opened, []);
+});
+
+test("cancel(): ends a pending sign-in (used on quit)", async () => {
+  const { m, opened } = manager();
+  const pending = m.signIn();
+  await waitFor(() => opened.length === 1);
+  m.cancel();
+  assert.deepEqual(await pending, { ok: false, error: "cancelled" });
+});

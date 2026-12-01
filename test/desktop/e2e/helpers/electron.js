@@ -25,9 +25,9 @@ function cleanupTmp() {
  * `docs` / `userData` can be given to relaunch on the same dirs. Portuguese is forced through the
  * app's own language key so text assertions do not depend on the machine's locale.
  */
-async function launch({ docs = mkTmp(), userData = mkTmp(), env = {} } = {}) {
+async function launch({ docs = mkTmp(), userData = mkTmp(), env = {}, args = [] } = {}) {
   const app = await electron.launch({
-    args: ["."],
+    args: [".", ...args],
     cwd: ROOT,
     env: {
       ...process.env,
@@ -47,6 +47,16 @@ async function launch({ docs = mkTmp(), userData = mkTmp(), env = {} } = {}) {
     await win.waitForLoadState("domcontentloaded");
   }
   return { app, win, docs, userData, root: path.join(docs, FOLDER) };
+}
+
+/** Collects page errors and console errors of a window; assertNone() at the end. */
+function trackErrors(win) {
+  const errors = [];
+  win.on("pageerror", (e) => errors.push(`pageerror: ${e.message}`));
+  win.on("console", (m) => {
+    if (m.type() === "error") errors.push(`console.error: ${m.text()}`);
+  });
+  return { errors, assertNone: () => expect(errors, "page and console errors").toEqual([]) };
 }
 
 /** Reads globalThis.__lighthouse in the main process. */
@@ -90,4 +100,4 @@ function srmFiles(dir) {
 }
 const readJson = (file) => JSON.parse(fs.readFileSync(file, "utf8"));
 
-module.exports = { ROOT, PKG, FOLDER, KEYS, mkTmp, cleanupTmp, launch, lh, seed, go, openLibrary, sermon, sermonText, workingCopy, srmFiles, readJson };
+module.exports = { trackErrors, ROOT, PKG, FOLDER, KEYS, mkTmp, cleanupTmp, launch, lh, seed, go, openLibrary, sermon, sermonText, workingCopy, srmFiles, readJson };

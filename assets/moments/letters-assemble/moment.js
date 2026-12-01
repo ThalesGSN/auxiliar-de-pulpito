@@ -14,7 +14,7 @@
     </section>
 
   opts: heading selector (default .mo-la__type, then h2, h1), spread 0.4-1.6 (how far the letters start
-        from home, default 1), from 1 and to 0.5 (where the statement's top is, as a share of the
+        from home, default 1), from 1 and to 0.5 (where the statement's bottom (its last line) is, as a share of the
         screen's height, when the first letter starts and when the last has landed).
   Phones, reduced motion, no script, a failed module: the statement stands as written, nothing split.
   A statement of up to about 28 letters reads best (two to five words).
@@ -35,7 +35,7 @@ export default function (root, opts, lib) {
   root.classList.add('is-live');
   const s = lib.scrub(type, (p, r) => {
     const vh = innerHeight;
-    const t = lib.clamp((vh * from - r.top) / Math.max(1, vh * (from - to)));
+    const t = lib.clamp((vh * from - r.bottom) / Math.max(1, vh * (from - to)));
     chars.forEach((c, i) => {
       const k = seeds[i];
       const e = lib.ease.quint(lib.clamp((t - k.at * 0.6) / 0.4));

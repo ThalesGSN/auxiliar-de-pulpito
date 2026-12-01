@@ -71,6 +71,7 @@
         }
       ],
       "category": "public.app-category.productivity",
+      "identity": "-",
       "icon": "app/icons/icon-512.png",
       "artifactName": "Lighthouse-Sermons-mac-${arch}.${ext}"
     },

@@ -4,7 +4,7 @@ A distraction-free presenter for preaching from a laptop, tablet or phone. It sh
 
 The whole app is a single HTML file. It runs entirely in your browser: no server, no account, no tracking.
 
-**[Open the app](https://thalesgsn.github.io/lighthouse-app/app/)** · [See the example sermon](https://thalesgsn.github.io/lighthouse-app/app/#/exemplo) · [Generate slides with AI](https://thalesgsn.github.io/lighthouse-app/app/#/prompt) · [Landing page](https://thalesgsn.github.io/lighthouse-app/) · [Resumo em português](#resumo-em-português)
+**[Open the app](https://lighthouseapp.online/app)** · [See the example sermon](https://lighthouseapp.online/app/#/exemplo) · [Generate slides with AI](https://lighthouseapp.online/app/#/prompt) · [Landing page](https://lighthouseapp.online) · [Resumo em português](#resumo-em-português)
 
 ![Demo: presenting the example sermon with its timers and notes, copying the prompt, pasting a chatbot's JSON reply, presenting the new sermon, editing a slide in the editor, and switching to the light theme](docs/screenshots/demo.png)
 

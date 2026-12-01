@@ -4009,9 +4009,22 @@ globalThis.PulpitBoot = Object.freeze({ applyAppearance });
     #view-editor #edAddPoint { min-width: 44px; min-height: 44px; }
     #view-editor input[type=color] { height: 44px; }
   }
+
+  /* ---------- app de desktop no macOS: sem barra de título, os semáforos ficam dentro da página ---------- */
+  .titlebar-drag { display: none; }
+  :root.mac-titlebar:not(.mac-fullscreen) {
+    --tl-inset: 84px; /* largura dos semáforos (x 18 + 3 botões) e um respiro */
+    .titlebar-drag { display: block; position: fixed; inset: 0 0 auto 0; height: 44px; z-index: 1000; pointer-events: none; -webkit-app-region: drag; }
+    :is(button, a, input, select, textarea, summary, label, dialog, [role="button"], [role="switch"], [contenteditable], [data-field]) { -webkit-app-region: no-drag; }
+    .home-bar, .top { padding-top: 7px; padding-left: var(--tl-inset); }
+    .ed-top { padding-left: var(--tl-inset); }
+    .lib-head { padding-left: var(--tl-inset); }
+    .view:not(.view-editor) { padding-top: 52px; }
+  }
 </style>
 </head>
 <body class="on-capa" data-view="presenter">
+<div class="titlebar-drag" aria-hidden="true"></div>
 
 <div class="top">
   <div class="top-left">
@@ -5426,6 +5439,10 @@ let renameDone = null;
 /** The markup parts that are part of the desktop app are shown, the browser-only warnings are not. Runs before the first view. */
 function prepareDesktop() {
   dndTipNode = $("desktopDndTip");
+  if (desktop.platform === "darwin") {
+    document.documentElement.classList.add("mac-titlebar");
+    if (desktop.window) desktop.window.onFullScreen((full) => document.documentElement.classList.toggle("mac-fullscreen", full === true));
+  }
   $("storageNotice").hidden = true;
   $("editorStorageNotice").hidden = true;
   $("desktopFolderNotice").hidden = false;

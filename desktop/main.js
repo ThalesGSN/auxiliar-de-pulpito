@@ -493,6 +493,8 @@ async function start() {
       backgroundColor: "#0e0f11",
       title: PKG.productName || "Lighthouse Sermons",
       autoHideMenuBar: true,
+      // macOS: no title bar strip; the traffic lights sit inside the page, which leaves room for them and drags the window
+      ...(process.platform === "darwin" ? { titleBarStyle: /** @type {const} */ ("hidden"), trafficLightPosition: { x: 18, y: 22 } } : {}),
       webPreferences: {
         preload: path.join(__dirname, "preload.js"),
         contextIsolation: true,
@@ -504,6 +506,10 @@ async function start() {
     });
     mainWindow = win;
     win.once("ready-to-show", () => win.show());
+    const sendFullScreen = () => send("window:fullscreen", win.isFullScreen());
+    win.on("enter-full-screen", sendFullScreen);
+    win.on("leave-full-screen", sendFullScreen);
+    win.webContents.on("did-finish-load", sendFullScreen);
     win.on("close", (event) => {
       // closing the last window quits: go through before-quit, so the page can hand over its latest edit first
       if (quitState === "running") {

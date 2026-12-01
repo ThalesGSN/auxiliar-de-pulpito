@@ -50,6 +50,14 @@ npx electron-builder --win nsis      # Windows installer (from Windows, or macOS
 npx electron-builder --linux AppImage
 ```
 
+To include Google Drive in a local build, write the client first. The file is git-ignored; delete it when you are done:
+
+```bash
+DRIVE_DESKTOP_CLIENT_ID=… DRIVE_DESKTOP_CLIENT_SECRET=… node scripts/write-drive-config.js
+```
+
+In `npm run desktop:dev`, set `LIGHTHOUSE_DRIVE_CLIENT_ID` and `LIGHTHOUSE_DRIVE_CLIENT_SECRET` instead. The release workflow reads the client from the repository secrets `DRIVE_DESKTOP_CLIENT_ID` and `DRIVE_DESKTOP_CLIENT_SECRET`.
+
 The builds are unsigned (see the README for how to open them the first time). On macOS, `CSC_IDENTITY_AUTO_DISCOVERY=false npm run desktop:dist` stops electron-builder from picking up a signing identity from your keychain.
 
 ## Test an update with a pre-release

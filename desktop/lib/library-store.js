@@ -9,7 +9,10 @@ const { MAX_FILE_BYTES, resolveLibraryFile, sanitizeFilename } = require("./path
 
 const EXTENSION = ".srm";
 const WATCH_DEBOUNCE_MS = 300;
-const WINDOWS_RETRIES = 3;
+const WATCH_RETRY_MS = 1000;
+// Windows: antivirus, the search indexer or an editor can hold a file for a moment. 25 + 50 + ... + 800 ms is about 1.5 s.
+const WINDOWS_RETRY_WAITS = [25, 50, 100, 200, 400, 800];
+const WINDOWS_RETRY_CODES = ["EPERM", "EBUSY", "EACCES"];
 
 /**
  * @typedef {{ file: string, name: string, savedAt: string, size: number, invalid: boolean, id?: string, title?: string, passage?: string }} LibraryEntry
@@ -26,13 +29,15 @@ const codeOf = (error) => (error && typeof error === "object" && "code" in error
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /**
- * @param {{ root: string, fs?: typeof nodeFs, trash: (absolutePath: string) => Promise<unknown>, fallbackName?: string, maxBytes?: number }} options
+ * @param {{ root: string, fs?: typeof nodeFs, trash: (absolutePath: string) => Promise<unknown>, fallbackName?: string, maxBytes?: number, platform?: string }} options
  */
-function createLibraryStore({ root, fs = nodeFs, trash, fallbackName = "Sermão", maxBytes = MAX_FILE_BYTES }) {
+function createLibraryStore({ root, fs = nodeFs, trash, fallbackName = "Sermão", maxBytes = MAX_FILE_BYTES, platform = process.platform }) {
   const io = fs.promises;
 
-  /** @param {string} file */
-  const resolve = (file) => resolveLibraryFile(root, file);
+  /** A name that may be used (validated); it need not exist yet. @param {string} file */
+  const resolve = (file) => resolveLibraryFile(root, file, { platform });
+  /** The exact name of a file that exists in the folder. @param {string} file */
+  const resolveExisting = (file) => resolveLibraryFile(root, file, { platform, mustExist: true });
 
   async function ensureFolder() {
     try {
@@ -105,7 +110,7 @@ function createLibraryStore({ root, fs = nodeFs, trash, fallbackName = "Sermão"
 
   /** @param {string} file */
   async function read(file) {
-    const absolute = resolve(file);
+    const absolute = resolveExisting(file);
     const stat = await io.stat(absolute);
     if (stat.size > maxBytes) throw codedError("E_TOO_LARGE", "The file is larger than the size limit.");
     return io.readFile(absolute, "utf8");
@@ -117,21 +122,20 @@ function createLibraryStore({ root, fs = nodeFs, trash, fallbackName = "Sermão"
       try {
         return await io.rename(from, to);
       } catch (error) {
-        const retryable = process.platform === "win32" && (codeOf(error) === "EPERM" || codeOf(error) === "EBUSY") && attempt < WINDOWS_RETRIES;
+        const retryable = platform === "win32" && WINDOWS_RETRY_CODES.includes(codeOf(error) || "") && attempt < WINDOWS_RETRY_WAITS.length;
         if (!retryable) throw error;
-        await sleep(40 * (attempt + 1));
+        await sleep(WINDOWS_RETRY_WAITS[attempt]);
       }
     }
   }
 
   /**
-   * Writes `text` to a fresh temp file in the folder (written and fsynced); the caller moves it into place.
+   * Writes `text` to a fresh, short-named temp file in the folder (written and fsynced); the caller moves it into place.
    * @param {string} text
-   * @param {string} file base name the temp file is derived from
    * @returns {Promise<string>} the temp file
    */
-  async function writeTemp(text, file) {
-    const temp = path.join(root, `.${file}.${crypto.randomBytes(6).toString("hex")}.tmp`);
+  async function writeTemp(text) {
+    const temp = path.join(root, `.lh-${crypto.randomBytes(6).toString("hex")}.tmp`);
     let handle;
     try {
       handle = await io.open(temp, "wx");
@@ -151,7 +155,7 @@ function createLibraryStore({ root, fs = nodeFs, trash, fallbackName = "Sermão"
   async function atomicWrite(file, text) {
     const target = resolve(file);
     await io.mkdir(root, { recursive: true });
-    const temp = await writeTemp(text, file);
+    const temp = await writeTemp(text);
     try {
       await renameRetrying(temp, target);
     } catch (error) {
@@ -197,7 +201,7 @@ function createLibraryStore({ root, fs = nodeFs, trash, fallbackName = "Sermão"
     checkSize(text);
     await io.mkdir(root, { recursive: true });
     const base = sanitizeFilename(title, { fallback: fallbackName });
-    const temp = await writeTemp(text, base + EXTENSION);
+    const temp = await writeTemp(text);
     try {
       return { file: await placeWithoutOverwrite(temp, base) };
     } catch (error) {
@@ -216,7 +220,7 @@ function createLibraryStore({ root, fs = nodeFs, trash, fallbackName = "Sermão"
 
   /** @param {string} file @param {string} newName */
   async function rename(file, newName) {
-    const from = resolve(file);
+    const from = resolveExisting(file);
     const display = typeof newName === "string" ? newName.trim() : "";
     if (display === "") throw codedError("E_EMPTY_NAME", "The name is empty.");
     const base = sanitizeFilename(display, { fallback: fallbackName });
@@ -250,7 +254,7 @@ function createLibraryStore({ root, fs = nodeFs, trash, fallbackName = "Sermão"
 
   /** @param {string} file */
   async function remove(file) {
-    await trash(resolve(file));
+    await trash(resolveExisting(file));
     return { ok: true };
   }
 
@@ -258,12 +262,12 @@ function createLibraryStore({ root, fs = nodeFs, trash, fallbackName = "Sermão"
   function watch(onChange) {
     /** @type {any} */
     let timer = null;
+    /** @type {any} */
+    let retry = null;
     let closed = false;
     /** @type {any} */
     let watcher = null;
-    const listener = (_event, filename) => {
-      const name = filename == null ? "" : String(filename);
-      if (name.endsWith(".tmp") || name.startsWith(".")) return;
+    const changed = () => {
       if (closed) return;
       if (timer) clearTimeout(timer);
       timer = setTimeout(() => {
@@ -271,23 +275,56 @@ function createLibraryStore({ root, fs = nodeFs, trash, fallbackName = "Sermão"
         if (!closed) onChange();
       }, WATCH_DEBOUNCE_MS);
     };
-    try {
-      watcher = fs.watch(root, listener);
-      if (watcher && typeof watcher.on === "function") watcher.on("error", () => {});
-    } catch {
-      watcher = null;
+    const listener = (_event, filename) => {
+      const name = filename == null ? "" : String(filename);
+      if (name.endsWith(".tmp") || name.startsWith(".")) return;
+      changed();
+    };
+    // The folder was deleted or replaced (or the disk went away): the watcher is dead, so try again until it works.
+    const lost = () => {
+      if (closed) return;
+      if (watcher) {
+        try {
+          watcher.close();
+        } catch {
+          // already closed
+        }
+        watcher = null;
+      }
+      if (retry) clearTimeout(retry);
+      retry = setTimeout(() => {
+        retry = null;
+        if (start()) changed(); // what is in the folder may have changed meanwhile
+      }, WATCH_RETRY_MS);
+      if (retry && typeof retry.unref === "function") retry.unref();
+    };
+    function start() {
+      if (closed) return false;
+      try {
+        watcher = fs.watch(root, listener);
+        if (watcher && typeof watcher.on === "function") watcher.on("error", lost);
+        return true;
+      } catch {
+        watcher = null;
+        lost();
+        return false;
+      }
     }
+    start();
     return {
       close() {
         closed = true;
         if (timer) clearTimeout(timer);
+        if (retry) clearTimeout(retry);
         timer = null;
+        retry = null;
         if (watcher) {
           try {
             watcher.close();
           } catch {
             // already closed
           }
+          watcher = null;
         }
       },
     };

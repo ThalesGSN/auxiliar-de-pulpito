@@ -12,29 +12,47 @@ const EXTENSION = ".srm";
 
 const FORBIDDEN_CHARS = /[<>:"/\\|?*\u0000-\u001F\u007F]/g;
 const RESERVED_NAME = /^(?:con|prn|aux|nul|com[1-9]|lpt[1-9])$/i;
+const MAX_NAME_BYTES = 255;
 
 /** @param {string} text */
 function trimEdges(text) {
   return text.replace(/^\.+/, "").replace(/[. ]+$/, "");
 }
 
+/** @param {string} text */
+const byteLength = (text) => Buffer.byteLength(text, "utf8");
+
 /**
- * A file base name (no extension) for a sermon title. Removes what Windows, macOS or Linux refuse, keeps accents and emoji.
+ * Cuts `text` to at most `maxBytes` UTF-8 bytes, keeping whole grapheme clusters: never half an emoji, never a letter
+ * without its combining marks.
+ * @param {string} text @param {number} maxBytes
+ */
+function cutBytes(text, maxBytes) {
+  if (byteLength(text) <= maxBytes) return text;
+  let out = "";
+  let used = 0;
+  for (const { segment } of new Intl.Segmenter(undefined, { granularity: "grapheme" }).segment(text)) {
+    const size = byteLength(segment);
+    if (used + size > maxBytes) break;
+    out += segment;
+    used += size;
+  }
+  return out;
+}
+
+/**
+ * A file base name (no extension) for a name the app generates (a title, a rename). Removes what Windows, macOS or Linux
+ * refuse, keeps accents and emoji. Existing files are never run through this: see resolveLibraryFile.
  * @param {unknown} title
- * @param {{ fallback?: string, maxLength?: number }} [options]
+ * @param {{ fallback?: string, maxBytes?: number }} [options]
  * @returns {string}
  */
-function sanitizeFilename(title, { fallback = "Sermão", maxLength = 120 } = {}) {
+function sanitizeFilename(title, { fallback = "Sermão", maxBytes = 200 } = {}) {
   let name = typeof title === "string" ? title.normalize("NFC") : "";
   name = name.replace(FORBIDDEN_CHARS, "");
   name = name.replace(/\s+/g, " ").trim();
   name = trimEdges(name);
-  if (name.length > maxLength) {
-    name = name.slice(0, maxLength);
-    const last = name.charCodeAt(name.length - 1);
-    if (last >= 0xd800 && last <= 0xdbff) name = name.slice(0, -1); // never leave half an emoji
-    name = name.replace(/[. ]+$/, "");
-  }
+  if (byteLength(name) > maxBytes) name = cutBytes(name, maxBytes).replace(/[. ]+$/, "");
   if (RESERVED_NAME.test(name.split(".")[0].trimEnd())) name += "_";
   return name === "" ? fallback : name;
 }
@@ -60,22 +78,36 @@ function realOrResolved(dir) {
 }
 
 /**
- * The absolute path of the sermon file `name` inside `root`; throws E_LIBRARY_PATH for anything that is not a plain,
- * sanitized `.srm` base name, or whose real path would leave the folder (symlinks).
+ * The absolute path of the sermon file `name` inside `root`; throws E_LIBRARY_PATH for anything that is not a plain `.srm`
+ * base name, or whose real path would leave the folder (symlinks). It validates names a user may have made (NFD accents,
+ * double spaces...): it does not require them to equal what sanitizeFilename would produce. With `mustExist` the name must
+ * also be, exactly, an entry of the folder (ENOENT otherwise).
  * @param {string} root
  * @param {unknown} name
+ * @param {{ platform?: string, mustExist?: boolean }} [options]
  * @returns {string}
  */
-function resolveLibraryFile(root, name) {
+function resolveLibraryFile(root, name, { platform = process.platform, mustExist = false } = {}) {
   const refuse = (why) => pathError("E_LIBRARY_PATH", `Invalid sermon file name: ${why}`);
-  if (typeof name !== "string" || name.length < 1 || name.length > 255) throw refuse("length");
-  if (name.includes("\u0000")) throw refuse("null byte");
-  if (/[/\\]/.test(name) || path.isAbsolute(name) || name === "." || name === ".." || name.startsWith(".")) throw refuse("separators");
+  if (typeof name !== "string" || name.length < 1 || byteLength(name) > MAX_NAME_BYTES) throw refuse("length");
+  if (/[\u0000-\u001F\u007F]/.test(name)) throw refuse("control character");
+  if (/[/\\:]/.test(name) || path.isAbsolute(name) || name.startsWith(".")) throw refuse("separators");
   if (!name.toLowerCase().endsWith(EXTENSION)) throw refuse("extension");
   const base = name.slice(0, -EXTENSION.length);
-  if (base === "" || sanitizeFilename(base, { maxLength: 200 }) !== base) throw refuse("characters");
+  if (base === "") throw refuse("empty name");
+  if (RESERVED_NAME.test(base.split(".")[0].trimEnd())) throw refuse("reserved name");
+  if (platform === "win32" && (/[. ]$/.test(base) || /[<>"|?*]/.test(name))) throw refuse("characters Windows refuses");
   const realRoot = realOrResolved(root);
   const file = path.join(realRoot, name);
+  if (mustExist) {
+    let entries = [];
+    try {
+      entries = fs.readdirSync(realRoot);
+    } catch {
+      entries = [];
+    }
+    if (!entries.includes(name)) throw Object.assign(new Error(`No such file: ${name}`), { code: "ENOENT" });
+  }
   let present = true;
   try {
     fs.lstatSync(file);
@@ -157,7 +189,7 @@ function isAllowedExternalUrl(url) {
     return false;
   }
   if (parsed.protocol !== "https:" || parsed.username !== "" || parsed.password !== "" || parsed.port !== "") return false;
-  if (parsed.hostname === "accounts.google.com") return true;
+  if (parsed.hostname === "accounts.google.com") return parsed.pathname.startsWith("/o/oauth2/");
   return parsed.hostname === "github.com" && (parsed.pathname === RELEASES_PATH || parsed.pathname.startsWith(RELEASES_PATH + "/"));
 }
 

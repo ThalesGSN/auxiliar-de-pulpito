@@ -134,6 +134,89 @@ Drive needs the page served over `http(s)`. A copy opened from disk (`file://`) 
 
 The app is one self-contained file. Download [`app/index.html`](app/index.html) and open it in any modern browser: it works from disk, without internet (only the OpenDyslexic font needs the site; from disk it shows Verdana instead). On an iPad or iPhone, open the live site in Safari and choose **Share → Add to Home Screen** to get a full-screen app.
 
+## Desktop app (Windows, macOS, Linux)
+
+**Lighthouse Sermons** is the same app packaged with Electron. It uses the same `app/index.html`, so it has the same features, but sermons are saved as real files on your computer.
+
+### Download and install
+
+Get the installer for your computer from the [download section of the site](https://thalesgsn.github.io/lighthouse-app/#download) or from [GitHub Releases](https://github.com/ThalesGSN/lighthouse-app/releases/latest).
+
+| System | File | First launch |
+|---|---|---|
+| macOS (Apple silicon) | `Lighthouse-Sermons-mac-arm64.dmg` | The app is not signed yet. Drag it to Applications, then **right-click → Open → Open**. On macOS 15 and later: **System Settings → Privacy & Security → Open Anyway**. |
+| macOS (Intel) | `Lighthouse-Sermons-mac-x64.dmg` | Same as above. |
+| Windows | `Lighthouse-Sermons-win-x64.exe` | SmartScreen may say "Windows protected your PC": **More info → Run anyway**. |
+| Linux | `Lighthouse-Sermons-linux-x86_64.AppImage` (or the `.deb`) | `chmod +x` the AppImage and run it. |
+
+### Where your sermons are saved
+
+- On first launch the app creates a **Lighthouse Sermons** folder in your **Documents** folder.
+- Every sermon is saved there as a `.srm` file automatically, less than a second after you stop typing. The saved sermons panel (**☰**) shows the folder's path and an **Abrir pasta** (Open folder) button.
+- The panel lists the `.srm` files in that folder and updates when files change, even when you change them in Finder or Explorer. Files you copy into the folder appear there.
+- **Renomear** (Rename) renames the file. **Excluir** (Delete) moves it to the system Trash or Recycle Bin.
+- **Salvar arquivo** and **Abrir arquivo** still save and open a `.srm` file anywhere else.
+- Files are written safely: to a temporary file first, then renamed into place. Names come from the sermon title with unsafe characters removed, and an existing file is never overwritten; a new name gets ` (2)`, ` (3)` and so on.
+- If the folder is missing or cannot be written to, the panel says so and offers **Tentar novamente** (Try again). **Salvar arquivo** keeps working in the meantime.
+- **Coming from the web app?** The desktop app cannot read a browser's storage. In the browser, open **☰ → Salvar arquivo no computador** for each sermon, then put the files in the **Lighthouse Sermons** folder. If the desktop app finds sermons in its own older storage, it offers a one-time import.
+
+You can sync the folder with any cloud client, such as Google Drive for desktop, OneDrive, iCloud Drive or Dropbox.
+
+### Updates
+
+- The app checks GitHub Releases shortly after it starts and then every 6 hours.
+- When a new version is available, it shows a small banner. Nothing is downloaded until you click.
+- Offline or failed checks are ignored silently.
+- No banner appears while you are presenting; it waits until the presentation ends.
+- The current version is shown at the bottom of the saved sermons panel.
+
+| System | What happens |
+|---|---|
+| Windows | **Baixar** (Download) downloads the update, then **Reiniciar para instalar** (Restart to install) installs it. |
+| Linux AppImage | Same as Windows. |
+| Linux `.deb` | The banner links to the Release, so you download it yourself (`.deb` packages cannot update themselves). |
+| macOS | The banner links to the Release, so you download the new `.dmg` yourself. macOS only installs an update automatically when the app is signed with an Apple Developer ID and notarized, and these builds are not signed yet. Once signing is set up in the release workflow, macOS updates install automatically too. |
+
+### While presenting
+
+When a presentation starts, the app:
+- keeps the display awake and prevents the screen from locking (Electron's `powerSaveBlocker`), and asks for full screen, as the web app does;
+- shows no update banners or other notices of its own.
+
+Everything is restored when the presentation ends or when you quit. If the app crashes or is killed, the power block ends with the process, and a change to GNOME's notification banners is undone the next time the app starts.
+
+**Do Not Disturb.** Electron has no official API for the system's Do Not Disturb, so the app only changes it where that can be done safely:
+
+| System | System Do Not Disturb |
+|---|---|
+| Linux (GNOME) | Turned on automatically by hiding notification banners (`org.gnome.desktop.notifications show-banners`), and restored afterwards. If you changed it yourself in the meantime, your setting is kept. |
+| macOS | No public API exists for Focus. The app shows a one-time tip: turn on **Focus → Do Not Disturb** in Control Center before preaching. |
+| Windows | No public API exists for Focus Assist or Do Not Disturb. The app shows a one-time tip: turn on Focus Assist (Do Not Disturb on Windows 11) before you start. Windows' automatic rule **"When using an app in full screen mode"** also covers the presentation, if that rule is on. |
+| Other Linux desktops (KDE and others) | One-time tip. |
+
+A normal exit never leaves your system settings changed. After a crash or a forced kill on GNOME, they are restored at the next launch.
+
+### Google Drive on desktop
+
+The desktop app signs in to Google in your normal browser and returns to the app through a temporary address on `127.0.0.1`, using PKCE. It needs its own OAuth client of type **Desktop app**, which is separate from the web client:
+
+1. In the Google Cloud project used for the web app, create an OAuth client ID of type **Desktop app**.
+2. Put its client ID and client secret in [`desktop/config.js`](desktop/config.js), or set `LIGHTHOUSE_DRIVE_CLIENT_ID` and `LIGHTHOUSE_DRIVE_CLIENT_SECRET`. Google treats a desktop client's secret as public, so it is not a real secret.
+
+Until a client is configured, the Drive section stays hidden on desktop. As on the web, the access token is kept only for the session, and no refresh token is saved.
+
+### Security
+
+The desktop app runs with these protections:
+- **Isolated page:** the window uses `contextIsolation`, `sandbox` and no Node integration. The page only gets a small API through `contextBridge` (see [`desktop/api.d.ts`](desktop/api.d.ts)).
+- **Restricted file access:** the main process checks every request from the page. The page can reach only files inside the Lighthouse Sermons folder, plus files you pick in an Open or Save dialog. File contents are validated like any imported file.
+- **Strict CSP:** a Content Security Policy that allows only the app's own scripts (by hash). Inline styles are still allowed, because the app's single-file design uses them.
+- **Locked navigation:** the page cannot navigate away. Only the GitHub Releases page and Google sign-in can be opened, and they open in your browser.
+
+### Building it yourself
+
+See [docs/HOW-TO-TEST-desktop.md](docs/HOW-TO-TEST-desktop.md).
+
 ## Sermon file format (schema v1)
 
 A sermon is one JSON object, saved with the `.srm` extension. **Abrir arquivo** also opens older `.json` files. The file you get from **Salvar arquivo** looks like this (shortened: two verses of the BLT text and a few slides):
@@ -279,6 +362,7 @@ npm test
 - `npm run test:e2e` runs the end-to-end tests with Playwright, on desktop and mobile Chromium.
 - `PW_WEBKIT=1 npx playwright test --project=webkit` runs an optional smoke test on WebKit, the engine behind Safari. Install it once with `npx playwright install webkit`.
 - `npm run serve` serves the landing page at http://127.0.0.1:4173/ and the app at http://127.0.0.1:4173/app/ for manual testing.
+- `npm run test:desktop:unit` and `npm run test:desktop:e2e` test the desktop app (see [docs/HOW-TO-TEST-desktop.md](docs/HOW-TO-TEST-desktop.md)); `npm run test:all` runs everything.
 - `npm run screenshots` regenerates the images and the animated demo in `docs/screenshots/`.
 
 ## How it is built
@@ -297,6 +381,9 @@ examples/sermao-exemplo.json       the example sermon (also embedded in app/inde
 test/unit/                         node:test unit tests for PulpitCore
 test/e2e/                          Playwright end-to-end tests
 test/fixtures/                     sermons used by the tests
+desktop/                           Electron main process, preload and storage/update/presentation modules
+test/desktop/                      desktop unit (node:test) and Electron e2e tests
+.github/workflows/desktop-release.yml  builds and publishes the installers on a v* tag
 scripts/serve.mjs                  zero-dependency static server
 scripts/screenshots.mjs            README screenshots and demo
 PLAN.md                            specification

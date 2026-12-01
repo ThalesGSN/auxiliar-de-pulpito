@@ -3053,7 +3053,6 @@ const EN = deepFreeze({
   "Não foi possível alterar a pasta de sermões. Nada foi mudado.": "The sermons folder could not be changed. Nothing was changed.",
   "Não foi possível ler este arquivo da pasta de sermões.": "This file in the sermons folder could not be read.",
   "Arquivo “{filename}” salvo.": "File “{filename}” saved.",
-  "Mover “{name}” para a lixeira?": "Move “{name}” to the trash?",
   "“{name}” foi movido para a lixeira.": "“{name}” was moved to the trash.",
   "Arquivo que não é um sermão válido": "Not a valid sermon file",
   "Abrimos o Google no seu navegador. Entre lá e volte para este app.": "We opened Google in your browser. Sign in there and come back to this app.",
@@ -4431,7 +4430,6 @@ const MSG = {
   folderWriteFailed: t("Não foi possível alterar a pasta de sermões. Nada foi mudado."),
   folderFileUnreadable: t("Não foi possível ler este arquivo da pasta de sermões."),
   fileSaved: (filename) => t("Arquivo “{filename}” salvo.", { filename }),
-  trashEntry: (name) => t("Mover “{name}” para a lixeira?", { name }),
   trashed: (name) => t("“{name}” foi movido para a lixeira.", { name }),
   invalidFile: t("Arquivo que não é um sermão válido"),
   migrateButton: (n) => t(n === 1 ? "Importar 1 sermão" : "Importar {n} sermões", { n }),
@@ -5036,10 +5034,11 @@ function showImportResult(container, outcome) {
 }
 
 /** Reads sermon text (pasted or from a file), resolves id collisions, activates it and reports in `container`. */
-function importSermonText(text, container) {
+function importSermonText(text, container, folderSermons = []) {
   const read = core.readSermonText(text);
   if (!read.ok) return showImportResult(container, { state: "error", errors: read.errors });
-  const holders = [example, otherExample, working.sermon, ...(desktop ? desktopEntries.flatMap((entry) => (entry.id && entry.id !== working.sermon.id ? [{ id: entry.id }] : [])) : core.readLibrary(storage).map((entry) => entry.sermon))];
+  const known = new Set([working.sermon.id, ...folderSermons.map((sermon) => sermon.id)]);
+  const holders = [example, otherExample, working.sermon, ...folderSermons, ...(desktop ? desktopEntries.flatMap((entry) => (entry.id && !known.has(entry.id) ? [{ id: entry.id }] : [])) : core.readLibrary(storage).map((entry) => entry.sermon))];
   const { sermon, warning } = core.resolveIdCollision(read.sermon, holders);
   const written = activate(sermon, warning !== null);
   if (!written) return showImportResult(container, { state: "cancelled" });
@@ -5508,7 +5507,7 @@ function sendAutosave() {
   autosaveTimer = null;
   if (!working.dirty || core.isExampleSermon(working.sermon)) return;
   const sermon = working.sermon;
-  desktop.library.autosave({ text: core.serializeSermon(sermon), title: sermon.title.trim() || sermon.id, rev: autosaveRevision }).catch(() => {});
+  return desktop.library.autosave({ text: core.serializeSermon(sermon), title: sermon.title.trim() || sermon.id, rev: autosaveRevision }).catch(() => {});
 }
 
 /** The main process wrote the sermon: when nothing changed since, the working copy counts as saved. */
@@ -5580,7 +5579,49 @@ async function desktopOpenFile() {
     const tooLarge = result && result.error === "E_TOO_LARGE";
     return importFailure(container, tooLarge ? "file-too-large" : "file-read", tooLarge ? MSG.fileTooLarge : MSG.fileRead);
   }
-  importSermonText(result.text, container);
+  return importDesktopText(result.text, container);
+}
+
+/**
+ * Imports text that came from a file outside the folder. A sermon in the folder with the same id is read first, so the web's
+ * rule applies to it too: identical content keeps the id, different content is imported under a new id.
+ */
+async function importDesktopText(text, container) {
+  const read = core.readSermonText(text);
+  const sermons = [];
+  if (read.ok) {
+    for (const entry of desktopEntries.filter((item) => item.id === read.sermon.id && !item.invalid).slice(0, 5)) {
+      try {
+        const result = await desktop.library.read(entry.file);
+        const parsed = result && result.ok ? core.readSermonText(result.text) : null;
+        if (parsed && parsed.ok) sermons.push(parsed.sermon);
+      } catch (e) {
+        // an unreadable file cannot clash: the id is compared with what could be read
+      }
+    }
+  }
+  return importSermonText(text, container, sermons);
+}
+
+/** A file the system asked the app to open (double-click, "Open with"): imported like Abrir arquivo, then shown. */
+async function onFileOpened(file) {
+  if (!file || typeof file.text !== "string" || presentingNow === true) return; // never swap the sermon in the middle of a presentation
+  const outcome = await importDesktopText(file.text, $("libraryImportResult"));
+  if (!outcome || outcome.state !== "success") {
+    openLibrary({ opener: $("btnLibrary") }); // the errors are in the panel
+    return;
+  }
+  if (inPresenter()) closeLibrary();
+  else location.hash = "#/";
+}
+
+/** Main is quitting: the pending autosave goes out now, then main may continue. */
+async function onFlushRequest() {
+  try {
+    await sendAutosave();
+  } finally {
+    desktop.library.flushDone();
+  }
 }
 
 /* -- the list's buttons -- */
@@ -5648,7 +5689,7 @@ const desktopActions = {
   async delete(entry) {
     let result = null;
     try {
-      result = await desktop.library.remove(entry.file, { message: MSG.trashEntry(entry.name), confirm: t("Excluir"), cancel: t("Cancelar") });
+      result = await desktop.library.remove(entry.file);
     } catch (e) {
       result = null;
     }
@@ -5787,6 +5828,11 @@ async function desktopDriveSignIn(action) {
     return;
   }
   const error = result && result.error;
+  if (error === "cancelled") {
+    status.textContent = "";
+    refreshDrive();
+    return;
+  }
   status.textContent = error === "E_DENIED" ? MSG.driveDenied : error === "E_TIMEOUT" ? MSG.driveSignInTimeout : error === "E_STATE" ? MSG.driveStateMismatch : MSG.driveAuthFailed;
   refreshDrive();
 }
@@ -5835,6 +5881,8 @@ function bindDesktop() {
   desktop.library.onChanged(desktopRefreshList);
   desktop.library.onAutosaved(onAutosaved);
   desktop.library.onAutosaveError(onAutosaveError);
+  desktop.library.onFlushRequest(onFlushRequest);
+  desktop.files.onOpened(onFileOpened);
   desktop.updates.onNotice(onUpdateNotice);
 }
 

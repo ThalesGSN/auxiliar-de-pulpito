@@ -17,3 +17,4 @@ private/
 
 # desktop build output
 dist/
+desktop/drive-client.json

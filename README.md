@@ -201,9 +201,15 @@ A normal exit never leaves your system settings changed. After a crash or a forc
 The desktop app signs in to Google in your normal browser and returns to the app through a temporary address on `127.0.0.1`, using PKCE. It needs its own OAuth client of type **Desktop app**, which is separate from the web client:
 
 1. In the Google Cloud project used for the web app, create an OAuth client ID of type **Desktop app**.
-2. Put its client ID and client secret in [`desktop/config.js`](desktop/config.js), or set `LIGHTHOUSE_DRIVE_CLIENT_ID` and `LIGHTHOUSE_DRIVE_CLIENT_SECRET`. Google treats a desktop client's secret as public, so it is not a real secret.
+2. Add two repository secrets (**Settings → Secrets and variables → Actions**): `DRIVE_DESKTOP_CLIENT_ID` and `DRIVE_DESKTOP_CLIENT_SECRET`.
+3. The release workflow runs [`scripts/write-drive-config.js`](scripts/write-drive-config.js) before packaging. That script writes the client to `desktop/drive-client.json`, which is git-ignored and shipped inside the app.
 
-Until a client is configured, the Drive section stays hidden on desktop. As on the web, the access token is kept only for the session, and no refresh token is saved.
+The client never goes into git. Google says an installed app cannot keep a desktop client's secret confidential, so anyone with the app could extract it; keeping it out of the repository still avoids leaking it in the source.
+
+- **In development:** set `LIGHTHOUSE_DRIVE_CLIENT_ID` and `LIGHTHOUSE_DRIVE_CLIENT_SECRET` when you run `npm run desktop:dev`.
+- **Local installer:** run the script with the `DRIVE_DESKTOP_CLIENT_*` variables before `npm run desktop:dist`.
+
+Without a client, the Drive section stays hidden on desktop. As on the web, the access token is kept only for the session, and no refresh token is saved.
 
 ### Security
 

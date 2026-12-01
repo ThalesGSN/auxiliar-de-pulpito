@@ -73,6 +73,11 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      - name: Write the Google Drive desktop client (from repository secrets, git-ignored)
+        env:
+          DRIVE_DESKTOP_CLIENT_ID: ${{ secrets.DRIVE_DESKTOP_CLIENT_ID }}
+          DRIVE_DESKTOP_CLIENT_SECRET: ${{ secrets.DRIVE_DESKTOP_CLIENT_SECRET }}
+        run: node scripts/write-drive-config.js
       - name: Build and publish installers
         shell: bash
         env:

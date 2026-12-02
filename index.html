@@ -114,8 +114,14 @@
 .lang-switch { font: 500 14px/1 var(--font-mono); letter-spacing: .06em; background: none; border: 1px solid color-mix(in oklab, var(--ink) 25%, transparent);
   color: var(--ink); border-radius: 999px; min-height: 44px; min-width: 44px; padding: 0 14px; cursor: pointer; }
 .lang-switch:hover { border-color: var(--ink); }
+/* nav links glide to their section; the bar is sticky, so leave room for it */
+html { scroll-behavior: smooth; }
+section[id] { scroll-margin-top: 80px; }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
 /* the desktop downloads */
 .dl__buttons { display: grid; gap: var(--s-3); }
+.dl__version { font: 500 var(--t-small)/1.4 var(--font-mono); color: var(--muted); }
+.dl__version strong { color: var(--ink); font-weight: 500; }
 .dl__note { font-size: var(--t-small); color: var(--muted); max-width: 52ch; }
 </style>
 </head>
@@ -133,6 +139,7 @@
       <div class="nav__item"><a class="nav__link" href="#como" data-i18n="navHow">Como funciona</a></div>
       <div class="nav__item"><a class="nav__link" href="#recursos" data-i18n="navFeatures">Recursos</a></div>
       <div class="nav__item"><a class="nav__link" href="#privacidade" data-i18n="navPrivacy">Privacidade</a></div>
+      <div class="nav__item"><a class="nav__link" href="#download" data-i18n="navDownload">Baixar</a></div>
     </nav>
     <div class="nav__actions">
       <button class="lang-switch" type="button" id="langSwitch" lang="en" aria-label="Read this page in English">EN</button>
@@ -300,11 +307,12 @@
         </div>
         <div class="span-5 start-8 stack-4 dl">
           <div class="dl__buttons" id="downloadButtons">
-            <a class="btn btn--secondary btn--xl btn--wide" id="dlMacArm" data-os="mac" href="https://github.com/ThalesGSN/lighthouse-app/releases/latest/download/Lighthouse-Sermons-mac-arm64.dmg">macOS · Apple silicon</a>
-            <a class="btn btn--secondary btn--xl btn--wide" id="dlMacIntel" data-os="mac" href="https://github.com/ThalesGSN/lighthouse-app/releases/latest/download/Lighthouse-Sermons-mac-x64.dmg">macOS · Intel</a>
-            <a class="btn btn--secondary btn--xl btn--wide" id="dlWindows" data-os="windows" href="https://github.com/ThalesGSN/lighthouse-app/releases/latest/download/Lighthouse-Sermons-win-x64.exe">Windows</a>
-            <a class="btn btn--secondary btn--xl btn--wide" id="dlLinux" data-os="linux" href="https://github.com/ThalesGSN/lighthouse-app/releases/latest/download/Lighthouse-Sermons-linux-x86_64.AppImage">Linux · AppImage</a>
+            <a class="btn btn--secondary btn--xl btn--wide" id="dlMacArm" data-os="mac" href="https://github.com/ThalesGSN/lighthouse-app/releases/download/v2.1.1/Lighthouse-Sermons-mac-arm64.dmg">macOS · Apple silicon</a>
+            <a class="btn btn--secondary btn--xl btn--wide" id="dlMacIntel" data-os="mac" href="https://github.com/ThalesGSN/lighthouse-app/releases/download/v2.1.1/Lighthouse-Sermons-mac-x64.dmg">macOS · Intel</a>
+            <a class="btn btn--secondary btn--xl btn--wide" id="dlWindows" data-os="windows" href="https://github.com/ThalesGSN/lighthouse-app/releases/download/v2.1.1/Lighthouse-Sermons-win-x64.exe">Windows</a>
+            <a class="btn btn--secondary btn--xl btn--wide" id="dlLinux" data-os="linux" href="https://github.com/ThalesGSN/lighthouse-app/releases/download/v2.1.1/Lighthouse-Sermons-linux-x86_64.AppImage">Linux · AppImage</a>
           </div>
+          <p class="dl__version"><span data-i18n="dlVersion">Versão</span> <strong id="dlVersion">2.1.1</strong></p>
           <p class="dl__note" id="downloadMobileNote" hidden><span data-i18n="dlMobile">O app de desktop é para computadores. No celular ou no tablet, use o app no navegador:</span> <a class="link" href="app/" data-i18n="ctaOpen">Abrir o app</a></p>
           <p class="dl__note" data-i18n="dlNote">Os instaladores ainda não são assinados. No macOS, na primeira vez, clique com o botão direito no app e escolha Abrir. No Windows, em “Mais informações”, escolha “Executar assim mesmo”.</p>
           <p><a class="link" id="dlAll" href="https://github.com/ThalesGSN/lighthouse-app/releases" data-i18n="dlAll">Todas as versões</a></p>
@@ -397,7 +405,7 @@
     description: "Shows the sermon one part at a time in very large type, with the time for each part and your notes beside it. Free, no account, right in the browser.",
     ogDescription: "One part of the sermon at a time, with the time for each part and your notes beside it.",
     skip: "Skip to content", navLabel: "Main",
-    navHow: "How it works", navFeatures: "Features", navPrivacy: "Privacy",
+    navHow: "How it works", navFeatures: "Features", navPrivacy: "Privacy", navDownload: "Download",
     ctaOpen: "Open the app", ctaExample: "See the example sermon", ctaLoad: "Load a sermon", ctaPrompt: "Generate slides with AI",
     ctaCode: "See the code on GitHub", ctaDownload: "Download for desktop",
     dlH: "On your computer too.", dlH2: "An app for Mac, Windows and Linux.",
@@ -407,7 +415,7 @@
     dlR3: "Tells you about new versions", dlR3p: "The notice is discreet and never shows up in the middle of a sermon.",
     dlMobile: "The desktop app is for computers. On a phone or tablet, use the app in your browser:",
     dlNote: "The installers are not signed yet. On macOS, the first time, right-click the app and choose Open. On Windows, under “More info”, choose “Run anyway”.",
-    dlAll: "All releases",
+    dlAll: "All releases", dlVersion: "Version",
     h1: "Sermon presenter for preachers",
     lead: "Shows one part of the sermon at a time in very large type, counts down the time for each part and keeps your notes one tap away, on iPad, iPhone, Android, Mac or Windows.",
     proof: "Free, no account. Already have a .srm file?",

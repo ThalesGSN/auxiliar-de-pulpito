@@ -2,7 +2,7 @@ const { test, expect } = require("@playwright/test");
 
 // Landing page desktop download section (test/desktop/CONTRACT.md, "Landing page").
 
-const BASE = "https://github.com/ThalesGSN/lighthouse-app/releases/download/v2.1.1/";
+const BASE = "https://github.com/ThalesGSN/lighthouse-app/releases/download/v2.1.3/";
 const HREFS = {
   dlMacArm: BASE + "Lighthouse-Sermons-mac-arm64.dmg",
   dlMacIntel: BASE + "Lighthouse-Sermons-mac-x64.dmg",

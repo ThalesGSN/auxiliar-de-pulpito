@@ -177,9 +177,8 @@ async function demo(browser) {
   await page.locator("#jsonInput").scrollIntoViewIfNeeded();
   await frame(1500);
   await page.click("#btnLoadJson");
-  await page.locator("#jsonResult").scrollIntoViewIfNeeded();
-  await frame(2200);
-  await page.locator("#jsonResult .import-go").click();
+  // A clean import goes straight to the presentation.
+  await page.waitForFunction(() => location.hash === "#/");
   await frame(1600);
   await page.click("#btnStart");
   await page.keyboard.press("ArrowRight");
@@ -191,8 +190,9 @@ async function demo(browser) {
   await toView("#/editar");
   await page.locator("#edThumbs > li.ed-thumb").nth(4).click();
   await frame(2000);
-  await page.click("#btnDesign");
-  await page.locator('input[name="theme"][value="light"]').check();
+  await page.click("#edMore");
+  await frame(1200);
+  await page.click("#edTheme");
   await frame(1600);
   await page.keyboard.press("Escape");
   await toView("#/");

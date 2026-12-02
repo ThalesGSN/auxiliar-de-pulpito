@@ -20,7 +20,7 @@ Before Sunday, save a copy: open the **☰** menu (**Sermões salvos**) → **Sa
 
 | | |
 |---|---|
-| ![Cover of the example sermon with the action bar: menu, language, theme switch and new sermon, dark theme](docs/screenshots/home-en-dark-desktop.png) | ![An item slide with its countdown and the total timer, with the notes panel pinned beside it](docs/screenshots/slide-pinned-dark.png) |
+| ![Cover of the example sermon with the action bar: saved sermons, the ⋯ menu (language, theme) and new sermon, dark theme](docs/screenshots/home-en-dark-desktop.png) | ![An item slide with its countdown and the total timer, with the notes panel pinned beside it](docs/screenshots/slide-pinned-dark.png) |
 | Cover with the action bar, dark theme | Notes panel pinned beside the slide |
 | ![The same app in the light theme, with a blue accent and the Charter font; the item timer has turned yellow](docs/screenshots/slide-light-custom.png) | ![The prompt generator, with a 30-minute total](docs/screenshots/prompt.png) |
 | Light theme, blue accent, Charter font | Prompt generator |

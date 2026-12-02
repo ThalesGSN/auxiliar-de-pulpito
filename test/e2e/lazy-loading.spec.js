@@ -16,6 +16,18 @@ test("the first screen loads only the eager modules and one language file", asyn
   for (const lazy of ["js/features/", "js/core/prompt.js", "js/core/editor-ops.js", "js/core/drive.js"]) expect(has(urls, lazy), lazy).toBe(false);
   expect(urls.filter((u) => u.startsWith("i18n/"))).toEqual(["i18n/pt-BR.json"]);
   expect(urls.filter((u) => u.startsWith("css/"))).toEqual(["css/index.css"]);
+  // A first visit has no stored sermon, so the example is what the page starts on: its file is fetched, once.
+  expect(urls.filter((u) => u.startsWith("assets/"))).toEqual(["assets/examples/pt-BR.json"]);
+});
+
+test("a returning visit does not fetch the example sermon", async ({ page }) => {
+  await page.goto("/app/");
+  await expect(page.locator("#stage .capa h1.titulo")).toBeVisible();
+  const urls = requestsOf(page);
+  await page.reload();
+  await expect(page.locator("#stage .capa h1.titulo")).toBeVisible();
+  await page.waitForTimeout(300);
+  expect(urls.filter((u) => u.startsWith("assets/"))).toEqual([]);
 });
 
 test("English loads en.json and not pt-BR.json", async ({ page }) => {
@@ -23,6 +35,7 @@ test("English loads en.json and not pt-BR.json", async ({ page }) => {
   await page.goto("/app/?lang=en");
   await expect(page.locator("#btnStart")).toHaveText("Start");
   expect(urls.filter((u) => u.startsWith("i18n/"))).toEqual(["i18n/en.json"]);
+  expect(urls.filter((u) => u.startsWith("assets/"))).toEqual(["assets/examples/en.json"]);
 });
 
 test("each view brings its own chunk when it is opened, and not before", async ({ page }) => {

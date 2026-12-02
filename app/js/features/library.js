@@ -14,9 +14,9 @@ import { disconnectDrive, driveConnected, driveEnabled, driveRunners, fetchDrive
 /* ---------- 11. Side panel: Sermões salvos (one list: browser library, sermons folder, Google Drive) ---------- */
 
 const SOURCES = {
-  local: { icon: "browser", label: () => t("Salvo neste navegador") },
-  folder: { icon: "folder", label: () => t("Pasta de sermões do computador") },
-  drive: { icon: "cloud", label: () => t("Google Drive") },
+  local: { icon: "browser", label: () => t("library.source.browser") },
+  folder: { icon: "folder", label: () => t("library.source.folder") },
+  drive: { icon: "cloud", label: () => t("common.googleDrive") },
 };
 
 /** A copy of an icon from the #icons template (inline SVG, so no namespace URL in the script). */
@@ -47,7 +47,7 @@ const iconButton = (action, name, label, extra = "") =>
 
 function libraryCard(item) {
   const saved = new Date(item.savedAt);
-  const savedText = Number.isNaN(saved.getTime()) ? "" : t("salvo em {date}", { date: formatDateTimeBR(saved) });
+  const savedText = Number.isNaN(saved.getTime()) ? "" : t("library.savedAt", { date: formatDateTimeBR(saved) });
   const hover = [item.title, item.invalid ? MSG.invalidFile : item.passage, savedText].filter(Boolean).join(" · ");
   const source = SOURCES[item.source];
   const current = Boolean(item.id) && item.id === S.working.sermon.id;
@@ -55,14 +55,14 @@ function libraryCard(item) {
   const thumb = el("span", { class: "lib-thumb ed-thumb-view" }, el("span", { class: "ed-frame lib-frame" }), item.invalid && el("span", { class: "lib-bad" }, MSG.invalidFile));
   return el(
     "li", { class: "lib-card", "data-source": item.source, "data-key": item.key, "data-id": item.id, "data-current": current ? "true" : null, "data-invalid": item.invalid ? "true" : null },
-    el("button", { type: "button", class: "lib-open", "data-action": "open", "aria-label": t("Abrir {title}", { title: item.title }), title: hover }, thumb),
+    el("button", { type: "button", class: "lib-open", "data-action": "open", "aria-label": t("library.open", { title: item.title }), title: hover }, thumb),
     el(
       "div", { class: "lib-foot" },
       el("span", { class: "lib-src", title: source.label(), role: "img", "aria-label": source.label() }, icon(source.icon)),
       el(
         "span", { class: "lib-actions" },
-        !item.invalid && iconButton("edit", "edit", t("Editar {title}", { title: item.title })),
-        iconButton("delete", "trash", t("Excluir {title}", { title: item.title }), "danger")
+        !item.invalid && iconButton("edit", "edit", t("library.edit", { title: item.title })),
+        iconButton("delete", "trash", t("library.delete", { title: item.title }), "danger")
       )
     )
   );
@@ -87,7 +87,7 @@ async function loadSermonOf(item) {
 function coverPreview(sermon) {
   return el(
     "section", { class: "slide capa" },
-    isExampleSermon(sermon) && el("p", { class: "exemplo" }, t("Sermão de exemplo")),
+    isExampleSermon(sermon) && el("p", { class: "exemplo" }, t("common.exampleSermon")),
     el("div", { class: "rotulo" }, coverLabelLine(sermon)),
     el("div", { class: "titulo" }, sermon.title)
   );
@@ -239,7 +239,7 @@ export function openSermon(sermon, { edit = false } = {}) {
   else if (!inPresenter()) location.hash = "#/";
 }
 
-const loadExample = () => openSermon(freshExample());
+const loadExample = async () => openSermon(await freshExample());
 
 let libraryOpener = null; // the element that gets focus back when the panel closes
 const libraryOpen = () => body.classList.contains("library-open");
@@ -315,7 +315,7 @@ export function openLibrary({ opener = document.activeElement } = {}) {
   $("libraryPanel").inert = false;
   $("btnLibrary").setAttribute("aria-expanded", "true");
   for (const node of libraryBackground()) node.inert = true;
-  document.title = `${t("Sermões salvos")} · ${APP_TITLE}`;
+  document.title = `${t("library.title")} · ${APP_TITLE}`;
   libraryOpener = opener;
   $("libraryBody").scrollTop = 0;
   fitThumbs();

@@ -1,12 +1,10 @@
-// Language: which one to use, and the one JSON file (i18n/<lang>.json) with its texts and its example sermon.
-// Text in the code is written in Portuguese and passed through t(); the English file maps it to English.
-import { chooseLocale, localeFromTag, setLocale, LOCALE_KEY, setMessages } from "./core/locale.js";
+// Language: which one to use, and the one JSON file (i18n/<lang>.json) with its texts, looked up by key through t().
+// The example sermon of each language is a separate file (assets/examples/<lang>.json), fetched only when it is needed.
+import { chooseLocale, getLocale, localeFromTag, setLocale, LOCALE_KEY, setMessages } from "./core/locale.js";
 import { writeLocale } from "./core/storage.js";
 
-/** The loaded language file's example sermon (the raw JSON, validated by state.freshExample). */
-export const i18n = { example: null };
-
 const FILES = { pt: "pt-BR", en: "en" };
+let exampleText = null; // the example's JSON text, once fetched
 
 /** The language: ?lang=pt|en in the address (then stored and removed from it), else the stored choice, else the browser's. */
 function chooseLanguage() {
@@ -43,6 +41,16 @@ export async function loadI18n() {
   const response = await fetch(new URL(`../i18n/${FILES[language]}.json`, import.meta.url));
   if (!response.ok) throw new Error(`i18n/${FILES[language]}.json: ${response.status}`);
   const file = await response.json();
-  setMessages(file.messages);
-  i18n.example = file.example;
+  setMessages(file.messages, language);
+}
+
+/** A fresh copy of the current language's example sermon (the raw JSON, validated by state.freshExample). Fetched on first use. */
+export async function loadExample() {
+  if (exampleText === null) {
+    const file = FILES[getLocale()];
+    const response = await fetch(new URL(`../assets/examples/${file}.json`, import.meta.url));
+    if (!response.ok) throw new Error(`assets/examples/${file}.json: ${response.status}`);
+    exampleText = await response.text();
+  }
+  return JSON.parse(exampleText);
 }

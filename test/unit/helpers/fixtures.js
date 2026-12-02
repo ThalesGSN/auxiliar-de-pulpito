@@ -4,7 +4,7 @@ const path = require("node:path");
 const { ROOT } = require("./load-core");
 
 const FIXTURES_DIR = path.join(ROOT, "test", "fixtures");
-const EXAMPLE_PATH = path.join(ROOT, "examples", "sermao-exemplo.json");
+const EXAMPLE_PATH = path.join(ROOT, "app", "assets", "examples", "pt-BR.json");
 
 const fixtureText = (name) => fs.readFileSync(path.join(FIXTURES_DIR, name), "utf8");
 const fixtureJson = (name) => JSON.parse(fixtureText(name));
@@ -28,7 +28,7 @@ const VALID_FIXTURE_TEXTS = () => [
   ["warnings.json", fixtureText("warnings.json")],
   ["prompt-example.json", fixtureText("prompt-example.json")],
   ["appearance.json", fixtureText("appearance.json")], // PLAN-editor 3.6
-  ["examples/sermao-exemplo.json", exampleText()],
+  ["examples/pt-BR.json", exampleText()],
 ];
 
 module.exports = {

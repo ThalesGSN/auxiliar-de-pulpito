@@ -38,6 +38,7 @@ test("every file under app/js is in the service worker's offline list, and every
   for (const file of jsFiles().map((f) => `js/${f}`)) assert.ok(listed.includes(file), `${file} is missing from sw.js SHELL`);
   for (const file of listed.filter((f) => /\.(js|css|json)$/.test(f))) assert.ok(fs.existsSync(path.join(APP, file)), `${file} listed but absent`);
   assert.ok(listed.includes("i18n/en.json") && listed.includes("i18n/pt-BR.json") && listed.includes("css/index.css"));
+  assert.ok(listed.includes("assets/examples/en.json") && listed.includes("assets/examples/pt-BR.json"), "the example sermons are cached for offline use");
 });
 
 test("the cache name changes whenever the shell list does (bump CACHE when adding a file)", () => {

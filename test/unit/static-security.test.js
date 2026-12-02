@@ -50,10 +50,12 @@ test("[N-13.2] none of the forbidden tokens appears anywhere in index.html, the 
     assert.equal(scanned.split(allowed).length - 1, 1, `exactly one ${allowed}`);
     scanned = scanned.replace(allowed, "");
   }
-  // Two requests exist: Google Drive's (driveFetch) and the app's own language file (i18n.js). Two dynamic import( calls, both of the app's own modules: boot.js (main.js) and lazy.js (its chunks).
-  assert.equal(scanned.split("fetch(").length - 1, 2, "exactly two fetch( (driveFetch and the language file)");
+  // Three requests exist: Google Drive's (driveFetch) and the app's own language file and example sermon (i18n.js). Two dynamic import( calls, both of the app's own modules: boot.js (main.js) and lazy.js (its chunks).
+  assert.equal(scanned.split("fetch(").length - 1, 3, "exactly three fetch( (driveFetch, the language file and the example)");
   assert.ok(/async function driveFetch\(path, init = \{\}\) \{[^]*?await fetch\(DRIVE\.apiBase \+ path,/.test(scanned), "one fetch( is driveFetch's, on DRIVE.apiBase");
   assert.ok(/await fetch\(new URL\(`\.\.\/i18n\/\$\{FILES\[language\]\}\.json`, import\.meta\.url\)\)/.test(scanned), "the other fetch( is the language file, next to the modules");
+  assert.ok(/await fetch\(new URL\(`\.\.\/assets\/examples\/\$\{file\}\.json`, import\.meta\.url\)\)/.test(scanned), "the third fetch( is the example sermon, next to the modules");
+  scanned = scanned.replace(/await fetch\(new URL\(`\.\.\/assets\/examples\/\$\{file\}\.json`, import\.meta\.url\)\)/, "");
   scanned = scanned.replace(/await fetch\(DRIVE\.apiBase \+ path,/, "").replace(/await fetch\(new URL\(`\.\.\/i18n\/\$\{FILES\[language\]\}\.json`, import\.meta\.url\)\)/, "");
   assert.equal(scanned.split("import(").length - 1, 2, "exactly two import( (the entry and the chunk loader)");
   assert.ok(scanned.includes('await import("./main.js")'), "one import( is boot.js loading main.js");

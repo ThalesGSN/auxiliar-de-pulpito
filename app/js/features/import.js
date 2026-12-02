@@ -7,7 +7,7 @@ import { readLibrary } from "../core/storage.js";
 import { appendNodes, el, inPresenter, on } from "../dom.js";
 import { hooks } from "../lazy.js";
 import { MSG, desktop } from "../messages.js";
-import { S, activate } from "../state.js";
+import { S, activate, freshExample } from "../state.js";
 import { closeLibrary } from "./library.js";
 
 /* ---------- 8. Import: result component and pipeline ---------- */
@@ -29,7 +29,7 @@ export function showImportResult(container, outcome) {
   } else if (outcome.state === "error") {
     appendNodes(container, [el("p", { class: "import-summary" }, MSG.importFailed), issueList("errors", outcome.errors)]);
   } else {
-    const present = el("button", { class: "import-go primary", type: "button" }, t("Ir para a apresentação"));
+    const present = el("button", { class: "import-go primary", type: "button" }, t("new.goToPresentation"));
     on(present, "click", () => {
       if (inPresenter()) closeLibrary();
       else location.hash = "#/";
@@ -37,18 +37,20 @@ export function showImportResult(container, outcome) {
     appendNodes(container, [
       el("p", { class: "import-summary" }, MSG.importLoaded(outcome.sermon.title, outcome.sermon.slides.length - 1)),
       outcome.saveFailed && el("p", { class: "import-save-failed" }, MSG.workingSaveFailed),
-      outcome.warnings.length > 0 && [el("p", { class: "import-warnings-title" }, t("Avisos:")), issueList("warnings", outcome.warnings)],
+      outcome.warnings.length > 0 && [el("p", { class: "import-warnings-title" }, t("import.warnings")), issueList("warnings", outcome.warnings)],
       present,
     ]);
   }
 }
 
 /** Reads sermon text (pasted or from a file), resolves id collisions, activates it and reports in `container`. */
-export function importSermonText(text, container, folderSermons = []) {
+export async function importSermonText(text, container, folderSermons = []) {
   const read = readSermonText(text);
   if (!read.ok) return showImportResult(container, { state: "error", errors: read.errors });
   const known = new Set([S.working.sermon.id, ...folderSermons.map((sermon) => sermon.id)]);
-  const holders = [S.example, S.otherExample, S.working.sermon, ...folderSermons, ...(desktop ? S.desktopEntries.flatMap((entry) => (entry.id && !known.has(entry.id) ? [{ id: entry.id }] : [])) : readLibrary(S.storage).map((entry) => entry.sermon))];
+  // The example is only an id until it is needed; a sermon that claims its id is compared with the real one (a copy of the example is not a clash).
+  const example = read.sermon.id === S.example.id ? await freshExample() : S.example;
+  const holders = [example, S.otherExample, S.working.sermon, ...folderSermons, ...(desktop ? S.desktopEntries.flatMap((entry) => (entry.id && !known.has(entry.id) ? [{ id: entry.id }] : [])) : readLibrary(S.storage).map((entry) => entry.sermon))];
   const { sermon, warning } = resolveIdCollision(read.sermon, holders);
   const written = activate(sermon, warning !== null);
   if (!written) return showImportResult(container, { state: "cancelled" });
@@ -74,7 +76,7 @@ async function importFile(file, container) {
   } catch (e) {
     return failure("file-read", MSG.fileRead);
   }
-  importSermonText(text, container);
+  await importSermonText(text, container);
 }
 
 // Other chunks reach these through the hooks registry (lazy.js).

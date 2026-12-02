@@ -81,8 +81,9 @@ test("[15.1][N-3.2][R-4.1.1] everything else is unchanged: id, title, passage, 1
   }
 });
 
-test("[N-3.1] the example in i18n/pt-BR.json equals the examples file", () => {
-  assert.deepEqual(readI18n("pt-BR").example, JSON.parse(exampleText()));
+test("[N-3.1] the Portuguese example is the asset app/assets/examples/pt-BR.json, and the language files no longer carry an example", () => {
+  assert.equal(C.readSermonText(exampleText()).sermon.id, C.EXAMPLE_ID);
+  assert.equal("example" in readI18n("pt-BR") || "example" in readI18n("en"), false);
 });
 
 test("[N-3.1][R-4.1.1] the example shows every slide type, every block kind and both markups; 20 min; cover label line", () => {
@@ -145,7 +146,7 @@ test(
     assert.deepEqual(r.warnings.map((w) => w.message), [], "warnings");
     assert.equal(r.ok, true);
 
-    const published = [readIndexHtml(), readSources(), JSON.stringify(readI18n("pt-BR")), JSON.stringify(readI18n("en")), exampleText()];
+    const published = [readIndexHtml(), readSources(), JSON.stringify(readI18n("pt-BR")), JSON.stringify(readI18n("en")), exampleText(), enExampleText()];
 
     // (b) no 40-character window of any verse text appears in the published files. The example carries the
     // BLT text (PLAN 15.3): it must be the fixture's, and the BLT verses are cut out of the published files
@@ -178,22 +179,20 @@ test(
 );
 
 // ---------------------------------------------------------------------------
-// The English example (shown when the app is in English): examples/sermon-example.json,
-// embedded as the example-sermon-en block. Same structure as the Portuguese one, its own id,
+// The English example (shown when the app is in English): app/assets/examples/en.json. Same structure as the Portuguese one, its own id,
 // and the World English Bible (public domain) for the reading.
 // ---------------------------------------------------------------------------
-const EN_EXAMPLE_PATH = path.join(ROOT, "examples", "sermon-example.json");
+const EN_EXAMPLE_PATH = path.join(ROOT, "app", "assets", "examples", "en.json");
 const enExampleText = () => fs.readFileSync(EN_EXAMPLE_PATH, "utf8");
 const WEB = fixtureJson("web-james-2.json");
 
-test("[i18n] the English example file validates (0 errors, 0 warnings), is canonical and is the example in i18n/en.json", () => {
+test("[i18n] the English example file validates (0 errors, 0 warnings), is canonical", () => {
   const text = enExampleText();
   const r = C.readSermonText(text);
   assert.equal(r.ok, true);
   assert.deepEqual(r.errors, []);
   assert.deepEqual(r.warnings, []);
   assert.equal(C.serializeSermon(r.sermon), text, "byte-for-byte");
-  assert.deepEqual(readI18n("en").example, JSON.parse(text));
 });
 
 test("[i18n] the English example has its own id, which isExampleSermon also recognises; the Portuguese id is unchanged", () => {

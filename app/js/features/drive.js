@@ -203,7 +203,7 @@ export async function openFromDrive(file, { edit = false } = {}) {
   }
   status.textContent = "";
   if (new Blob([text]).size > LIMITS.maxFileBytes) return importFailure(container, "file-too-large", MSG.fileTooLarge);
-  const outcome = importSermonText(text, container);
+  const outcome = await importSermonText(text, container);
   if (outcome && outcome.state === "success" && outcome.warnings.length === 0 && !outcome.saveFailed) {
     closeLibrary();
     if (edit) location.hash = "#/editar";

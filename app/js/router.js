@@ -9,9 +9,9 @@ import { LIBRARY_ROUTE, activate, freshExample } from "./state.js";
 /* ---------- 15. Routes ---------- */
 
 const ROUTES = {
-  "#/prompt": { view: "prompt", title: t("Gerar slides com IA"), enter: lazyFn("prompt", "refreshPrompt") },
-  "#/editar": { view: "editor", title: t("Editar sermão"), enter: lazyFn("editor", "refreshEditor") },
-  "#/novo": { view: "editor", title: t("Novo sermão"), enter: lazyFn("newview", "startNewSermon") },
+  "#/prompt": { view: "prompt", title: t("nav.generateAi"), enter: lazyFn("prompt", "refreshPrompt") },
+  "#/editar": { view: "editor", title: t("nav.editSermon"), enter: lazyFn("editor", "refreshEditor") },
+  "#/novo": { view: "editor", title: t("nav.newSermon"), enter: lazyFn("newview", "startNewSermon") },
 };
 const PRESENTER_ROUTE = { view: "presenter", title: "", enter: render };
 // A deep link (used by the landing page) that makes the example current, then shows the presentation.
@@ -19,10 +19,10 @@ const EXAMPLE_ROUTE = "#/exemplo";
 
 let routeToken = 0;
 
-export function route() {
+export async function route() {
   if (location.hash === EXAMPLE_ROUTE) {
     window.history.replaceState(null, "", location.pathname + location.search + "#/");
-    activate(freshExample()); // asks first when there are unsaved changes; cancelling keeps the current sermon
+    activate(await freshExample()); // asks first when there are unsaved changes; cancelling keeps the current sermon
   }
   // A deep link: the address becomes "#/" and the side panel opens over the presenter.
   const library = location.hash === LIBRARY_ROUTE;

@@ -172,7 +172,7 @@ async function demo(browser) {
   await page.locator("#btnCopyPrompt").scrollIntoViewIfNeeded();
   await page.click("#btnCopyPrompt");
   await frame(1600);
-  const reply = await page.evaluate(() => "```json\n" + JSON.stringify(globalThis.PulpitCore.PROMPT_EXAMPLE, null, 2) + "\n```");
+  const reply = await page.evaluate(async () => "```json\n" + JSON.stringify((await import(new URL("js/core/index.js", document.baseURI).href)).core.PROMPT_EXAMPLE, null, 2) + "\n```");
   await page.fill("#jsonInput", reply);
   await page.locator("#jsonInput").scrollIntoViewIfNeeded();
   await frame(1500);
@@ -205,11 +205,11 @@ async function demo(browser) {
 
 // Two saved sermons (the prompt's example and a copy of the built-in example) and the panel opened over the cover.
 async function openPanelWithSermons(page) {
-  await page.evaluate(() => {
-    const core = globalThis.PulpitCore;
+  await page.evaluate(async () => {
+    const core = (await import(new URL("js/core/index.js", document.baseURI).href)).core;
     const english = core.getLocale() === "en";
     const first = structuredClone(english ? core.PROMPT_EXAMPLE_EN : core.PROMPT_EXAMPLE);
-    const second = JSON.parse(document.getElementById(english ? "example-sermon-en" : "example-sermon").textContent);
+    const second = await (await fetch(new URL(`i18n/${english ? "en" : "pt-BR"}.json`, document.baseURI))).json().then((file) => file.example);
     second.id = english ? "copy-of-the-example" : "copia-do-exemplo";
     second.title = english ? "Copy of the example sermon" : "Cópia do sermão de exemplo";
     const entries = [

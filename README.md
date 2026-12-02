@@ -126,9 +126,9 @@ The Drive section stays hidden until the app has an OAuth Client ID:
 3. Create an OAuth client ID of type **Web application**:
    - Authorized JavaScript origins: `https://thalesgsn.github.io` and `http://127.0.0.1:4173`.
    - Authorized redirect URIs: the exact app addresses, `https://thalesgsn.github.io/lighthouse-app/app/`, `https://thalesgsn.github.io/lighthouse-app/app/index.html`, `http://127.0.0.1:4173/app/` and `http://127.0.0.1:4173/app/index.html`. The app sends the address of the page it is on, so each way of opening it needs its own entry.
-4. Put the client ID in `DRIVE.clientId` in [`app/index.html`](app/index.html) (section 17 of `PulpitCore`). This repository already has its own; a fork needs its own client.
+4. Put the client ID in `DRIVE.clientId` in [`app/js/core/constants.js`](app/js/core/constants.js) (`DRIVE`). This repository already has its own; a fork needs its own client.
 
-Drive needs the page served over `http(s)`. A copy opened from disk (`file://`) cannot sign in, but everything else still works.
+The app needs the page served over `http(s)` (it uses ES modules): use the hosted page, `npm run serve`, or the desktop app. Opening `app/index.html` straight from disk does not work.
 
 ## Using it offline
 
@@ -373,7 +373,7 @@ npm test
 
 ## How it is built
 
-- [`app/index.html`](app/index.html) is the whole app: inline CSS and four inline scripts. The example sermon is a JSON block. The pure logic (`PulpitCore`: validation, parsing, storage, colors, the prompt) never touches the page, so Node can test it directly. A tiny boot script applies the theme before the first paint, and the last script draws the interface.
+- [`app/`](app/) is the whole web app, with no build step: `index.html` (markup), `css/index.css`, `i18n/en.json` and `i18n/pt-BR.json`, and `js/` (ES modules). The pure logic (`js/core`: validation, parsing, storage, colors, the prompt) never touches the page, so Node can test it directly. `js/boot.js` applies the theme before the first paint and starts `js/main.js`; the editor, library, Drive, desktop and prompt code are lazy chunks loaded on first use. [`app/CLAUDE.md`](app/CLAUDE.md) maps every feature to its files.
 - There is no build step and there are no dependencies at run time.
 - [`index.html`](index.html) at the root is the landing page (Portuguese, with an English switch). It was designed with the [Taste Skill](https://www.tasteskill.dev/) kit, whose CSS and scripts it loads from [`assets/`](assets); its fonts are self-hosted, so it makes no request to another site. Its buttons open the app, the example sermon (`app/#/exemplo`, a deep link that makes the example current and shows its cover, asking first if there are unsaved changes) and **Sermões salvos** (`app/#/biblioteca`, which opens the cover with the **Sermões salvos** panel open) to open a `.srm` file.
 - The interface is in Portuguese and English. The JSON field names are always in English.
@@ -384,7 +384,7 @@ index.html                         the landing page
 assets/                            the landing page's design kit (Taste Skill) and fonts
 app/index.html                     the app
 examples/sermao-exemplo.json       the example sermon (also embedded in app/index.html)
-test/unit/                         node:test unit tests for PulpitCore
+test/unit/                         node:test unit tests for the core (app/js/core) and the static checks
 test/e2e/                          Playwright end-to-end tests
 test/fixtures/                     sermons used by the tests
 desktop/                           Electron main process, preload and storage/update/presentation modules
@@ -400,7 +400,7 @@ lighthouse-app-requirements.md   requirements (R-x existing, N-x new)
 
 Issues and pull requests are welcome. For a larger change, open an issue first to discuss it.
 
-- Keep the app a single file (plus the optional OpenDyslexic files in `app/fonts/`), with no dependencies and no network access beyond the opt-in Google Drive calls in `driveFetch`.
+- Keep the app free of a build step and of dependencies (plain files under `app/`; new files go in the service worker's list and in `js/lazy.js` or the preload list, see `app/CLAUDE.md`), with no dependencies and no network access beyond the opt-in Google Drive calls in `driveFetch`.
 - Never use `innerHTML` or similar APIs. Build elements with `createElement` and set text with `textContent`. A test scans for forbidden APIs.
 - Write interface strings in Brazilian Portuguese (the source text) and give each one an English entry; a test checks both.
 - Work test-first: add or update the tests for the requirement, then the code. `npm test` must pass.
@@ -422,7 +422,7 @@ The code is under the [MIT license](LICENSE). The Bible text in the example serm
 
 ## Resumo em português
 
-O **Lighthouse app** mostra o sermão na tela, uma parte por vez, em letras grandes. Ele tem um cronômetro para cada parte e as anotações completas num painel lateral. É um único arquivo HTML que funciona no navegador, até sem internet. Não usa servidor, conta nem rastreamento.
+O **Lighthouse app** mostra o sermão na tela, uma parte por vez, em letras grandes. Ele tem um cronômetro para cada parte e as anotações completas num painel lateral. É uma página que funciona no navegador, até sem internet. Não usa servidor, conta nem rastreamento.
 
 **Como usar com qualquer chatbot de IA:**
 

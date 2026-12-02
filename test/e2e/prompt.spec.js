@@ -1,7 +1,7 @@
 const { test, expect } = require("@playwright/test");
 const { openApp, go } = require("./helpers/app");
 
-const buildPrompt = (page, opts) => page.evaluate((o) => PulpitCore.buildPrompt(o), opts);
+const buildPrompt = (page, opts) => page.evaluate(async (o) => (await import(new URL("js/core/index.js", document.baseURI).href)).core.buildPrompt(o), opts);
 const text = (page) => page.locator("#promptText");
 const hint = (page) => page.locator("#promptMinutesHint");
 

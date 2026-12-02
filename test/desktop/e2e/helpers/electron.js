@@ -40,6 +40,17 @@ async function launch({ docs = mkTmp(), userData = mkTmp(), env = {}, args = [] 
   });
   const win = await app.firstWindow();
   await win.waitForLoadState("domcontentloaded");
+  // The app boots in modules after domcontentloaded (language file, then the app): let it finish before anything reloads
+  // the page, or a file the system asked to open (args) would be delivered to a page that is about to go away.
+  await win.waitForFunction(() => !document.documentElement.hasAttribute("data-booting"));
+  if (args.length > 0) {
+    await win
+      .waitForFunction((k) => {
+        const current = JSON.parse(localStorage.getItem(k) || "null");
+        return current !== null && !/^(sermao-exemplo|sermon-example)$/.test(current.sermon.id);
+      }, KEYS.current, { timeout: 2000 })
+      .catch(() => {}); // a path that is not a sermon opens nothing
+  }
   const lang = await win.evaluate((k) => localStorage.getItem(k), KEYS.lang);
   if (lang !== "pt") {
     await win.evaluate((k) => localStorage.setItem(k, "pt"), KEYS.lang);

@@ -15,7 +15,7 @@ const result = (page) => page.locator("#libraryImportResult");
 
 /** Serves index.html with a Drive client id, as a configured deployment would. */
 async function enableDrive(page) {
-  await page.route("**/app/index.html", async (route) => {
+  await page.route("**/app/js/core/constants.js", async (route) => {
     const response = await route.fetch();
     const body = (await response.text()).replace(/clientId: "[^"]*",/, `clientId: "${CLIENT_ID}",`);
     await route.fulfill({ response, body });
@@ -24,7 +24,7 @@ async function enableDrive(page) {
 
 /** Serves index.html with no client id: the Drive section must stay hidden. */
 async function disableDrive(page) {
-  await page.route("**/app/index.html", async (route) => {
+  await page.route("**/app/js/core/constants.js", async (route) => {
     const response = await route.fetch();
     await route.fulfill({ response, body: (await response.text()).replace(/clientId: "[^"]*",/, 'clientId: "",') });
   });

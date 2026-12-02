@@ -1,7 +1,7 @@
 "use strict";
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
-const { loadCore, extractCoreSource } = require("./helpers/load-core");
+const { loadCore, readCoreSource } = require("./helpers/load-core");
 const { EXPECTED, fixtureJson } = require("./helpers/fixtures");
 
 const C = loadCore();
@@ -83,9 +83,9 @@ test("[N-13.1] PulpitCore and every exported constant are deep-frozen", () => {
   }
 });
 
-test("[N-1.2][N-13.2] the pulpit-core block has no browser globals (PLAN 3.1 list, matched with \\b)", () => {
-  const code = extractCoreSource();
-  assert.notEqual(code.trim(), "", "the pulpit-core block must not be empty");
+test("[N-1.2][N-13.2] the core modules have no browser globals (PLAN 3.1 list, matched with \\b)", () => {
+  const code = readCoreSource();
+  assert.notEqual(code.trim(), "", "the core source must not be empty");
   const forbidden = [
     "window", "document", "navigator", "localStorage", "sessionStorage", "location",
     "fetch", "XMLHttpRequest", "setTimeout", "setInterval",

@@ -1,7 +1,6 @@
 "use strict";
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
-const crypto = require("node:crypto");
 const fs = require("node:fs");
 const path = require("node:path");
 const { lazy, ROOT } = require("./helpers/lazy");
@@ -9,65 +8,30 @@ const { lazy, ROOT } = require("./helpers/lazy");
 const C = lazy("desktop/lib/csp.js");
 
 const html = fs.readFileSync(path.join(ROOT, "app", "index.html"), "utf8");
-
-/** Expected hashes, computed here from the page itself so the test survives edits to the scripts. */
-function expectedHashes(page) {
-  return [...page.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/g)]
-    .filter((m) => !/type="application\/json"/.test(m[1]))
-    .map((m) => `'sha256-${crypto.createHash("sha256").update(m[2], "utf8").digest("base64")}'`);
-}
 const metaCsp = (page) => /<meta http-equiv="Content-Security-Policy" content="([^"]*)">/.exec(page)[1];
+const page = (policy, body = "") => `<html><head><meta http-equiv="Content-Security-Policy" content="${policy}">${body}</head></html>`;
 
-test("scriptHashes: one sha256 per executable inline script of app/index.html, in order (not the JSON blocks)", () => {
-  const want = expectedHashes(html);
-  assert.equal(want.length, 3, "pulpit-core, pulpit-boot, pulpit-ui");
-  assert.deepEqual(C.scriptHashes(html), want);
+test("app/index.html has no inline script: every script is a same-origin file", () => {
+  assert.deepEqual(C.inlineScripts(html), []);
+  assert.ok(/<script type="module" src="js\/boot\.js"><\/script>/.test(html));
 });
 
-test("buildDesktopCsp: the meta policy with script-src hashes instead of 'unsafe-inline'", () => {
-  const meta = metaCsp(html);
-  assert.ok(meta.includes("script-src 'unsafe-inline';"));
-  const want = meta.replace("script-src 'unsafe-inline'", `script-src ${expectedHashes(html).join(" ")}`);
+test("buildDesktopCsp returns the page's own policy: script-src 'self', no 'unsafe-inline' for scripts", () => {
   const got = C.buildDesktopCsp(html);
-  assert.equal(got, want);
+  assert.equal(got, metaCsp(html));
   const scriptSrc = got.split(";").map((d) => d.trim()).find((d) => d.startsWith("script-src"));
-  assert.ok(!scriptSrc.includes("unsafe-inline"));
-  assert.ok(!scriptSrc.includes("unsafe-eval"));
-  assert.ok(got.includes("style-src 'unsafe-inline'"), "inline styles are still needed");
+  assert.equal(scriptSrc, "script-src 'self'");
   assert.ok(got.includes("default-src 'none'"));
-  assert.ok(got.includes("connect-src https://www.googleapis.com"));
+  assert.ok(got.includes("connect-src 'self' https://www.googleapis.com"));
 });
 
-test("buildDesktopCsp follows edits: a changed script changes its hash", () => {
-  const edited = html.replace('<script id="pulpit-boot">', '<script id="pulpit-boot">/*x*/');
-  assert.notEqual(C.buildDesktopCsp(edited), C.buildDesktopCsp(html));
-  assert.deepEqual(C.scriptHashes(edited), expectedHashes(edited));
-});
-
-test("buildDesktopCsp works on a small page and throws without a CSP meta", () => {
-  const page =
-    `<!DOCTYPE html><html><head><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'">` +
-    `<script type="application/json" id="d">{"a":1}</script><script id="s">let a = 1;</script></head><body></body></html>`;
-  const h = `'sha256-${crypto.createHash("sha256").update("let a = 1;").digest("base64")}'`;
-  assert.equal(C.buildDesktopCsp(page), `default-src 'none'; script-src ${h}; style-src 'unsafe-inline'`);
-  assert.throws(() => C.buildDesktopCsp("<html><script>1</script></html>"));
-});
-
-test("buildDesktopCsp fails closed: a policy without script-src 'unsafe-inline' to replace throws", () => {
-  const page = (policy) => `<html><head><meta http-equiv="Content-Security-Policy" content="${policy}"><script id="s">1</script></head></html>`;
-  assert.throws(() => C.buildDesktopCsp(page("default-src 'none'; style-src 'unsafe-inline'")), "no script-src at all");
-  assert.throws(() => C.buildDesktopCsp(page("default-src 'none'; script-src 'self'")), "script-src without 'unsafe-inline'");
-  assert.throws(() => C.buildDesktopCsp(page("default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval'")), "other script sources would survive");
-  assert.throws(() => C.buildDesktopCsp(page("default-src 'none'; script-src-elem 'unsafe-inline'; script-src 'self'")), "only script-src-elem");
-});
-
-test("buildDesktopCsp: a page with no executable script still gets a hash-only (no 'unsafe-inline') script-src or throws", () => {
-  const page = `<html><head><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'"><script type="application/json" id="d">{}</script></head></html>`;
-  let out;
-  try {
-    out = C.buildDesktopCsp(page);
-  } catch {
-    return; // throwing is fine
-  }
-  assert.ok(!/script-src[^;]*unsafe-inline/.test(out), out);
+test("buildDesktopCsp fails closed: an inline script, or a script-src that is not exactly 'self', throws", () => {
+  const ok = "default-src 'none'; script-src 'self'";
+  assert.equal(C.buildDesktopCsp(page(ok, '<script type="application/json" id="d">{}</script><script src="a.js"></script>')), ok);
+  assert.throws(() => C.buildDesktopCsp(page(ok, "<script>1</script>")), "an inline script");
+  assert.throws(() => C.buildDesktopCsp(page("default-src 'none'")), "no script-src at all");
+  assert.throws(() => C.buildDesktopCsp(page("default-src 'none'; script-src 'unsafe-inline'")), "'unsafe-inline'");
+  assert.throws(() => C.buildDesktopCsp(page("default-src 'none'; script-src 'self' 'unsafe-eval'")), "other sources");
+  assert.throws(() => C.buildDesktopCsp(page("default-src 'none'; script-src-elem 'unsafe-inline'; script-src 'self'")), "script-src-elem");
+  assert.throws(() => C.buildDesktopCsp("<html><script>1</script></html>"), "no meta");
 });

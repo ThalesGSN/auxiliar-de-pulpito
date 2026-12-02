@@ -3,20 +3,15 @@ const { test } = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
-const { readIndexHtml } = require("./helpers/load-core");
+const { readIndexHtml, readSources, jsFiles, APP } = require("./helpers/load-core");
 
 const html = readIndexHtml();
 
 const CSP =
-  `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; font-src 'self'; img-src data: 'self'; connect-src https://www.googleapis.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">`;
+  `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src data: 'self'; connect-src 'self' https://www.googleapis.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">`;
 
-const SCRIPT_OPEN_TAGS = [
-  '<script type="application/json" id="example-sermon">',
-  '<script type="application/json" id="example-sermon-en">',
-  '<script id="pulpit-core">',
-  '<script id="pulpit-boot">',
-  '<script id="pulpit-ui">',
-];
+const css = fs.readFileSync(path.join(APP, "css", "index.css"), "utf8");
+const sources = readSources(); // every module under app/js
 
 function metaTags() {
   return [...html.matchAll(/<meta\b[^>]*>/gi)].map((m) => {
@@ -27,7 +22,7 @@ function metaTags() {
 }
 const metaByName = (name) => metaTags().find((m) => m.name === name);
 
-test("[N-13.2] none of the forbidden tokens appears anywhere in index.html, comments and strings included", () => {
+test("[N-13.2] none of the forbidden tokens appears anywhere in index.html, the CSS or the modules, comments and strings included", () => {
   const forbidden = [
     "innerHTML", "outerHTML", "insertAdjacentHTML", "document.write", "eval(", "new Function", "srcdoc",
     "javascript:", "fetch(", "XMLHttpRequest", "sendBeacon", "WebSocket", "EventSource", "import(",
@@ -35,32 +30,41 @@ test("[N-13.2] none of the forbidden tokens appears anywhere in index.html, comm
   ];
   // Link previews need absolute URLs: only the og:url and og:image metas of the Pages site may use https://.
   const og = /<meta property="og:(?:url|image)" content="https:\/\/thalesgsn\.github\.io\/lighthouse-app\/[^"<>]*">/g;
+  // The page's own files: the entry module and the stylesheet.
+  const own = ['<script type="module" src="js/boot.js"></script>', '<link rel="stylesheet" href="css/index.css">'];
+  // The web banner that points to the desktop app's releases (a link the visitor clicks; the app never requests it).
+  const release = 'href="https://github.com/ThalesGSN/lighthouse-app/releases/latest"';
   // Google Drive (opt-in): only the sign-in page, the API base and the drive.file scope, and one fetch( in driveFetch.
   const drive = [
     "https://accounts.google.com/o/oauth2/v2/auth\"", "https://www.googleapis.com/auth/drive.file\"",
-    "https://www.googleapis.com/\"", "connect-src https://www.googleapis.com;",
+    "https://www.googleapis.com/\"", "connect-src 'self' https://www.googleapis.com;",
   ];
   // The OpenDyslexic faces are the only url(, each a same-origin file under fonts/.
-  const fontData = /url\(fonts\/opendyslexic-(?:400|700)\.woff2\)/g;
-  assert.equal((html.match(fontData) || []).length, 2, "the two OpenDyslexic faces");
-  const withoutOg = html.replace(og, "").replace(fontData, "");
-  assert.equal(html.length - withoutOg.length > 0, true, "the Open Graph metas are present");
-  let scanned = withoutOg;
-  for (const allowed of drive) {
+  const fontData = /url\(\.\.\/fonts\/opendyslexic-(?:400|700)\.woff2\)/g;
+  assert.equal((css.match(fontData) || []).length, 2, "the two OpenDyslexic faces");
+  let scanned = (html.replace(og, "") + "\n" + css.replace(fontData, "") + "\n" + sources);
+  assert.ok(html.replace(og, "").length < html.length, "the Open Graph metas are present");
+  for (const allowed of [...own, release, ...drive]) {
     assert.equal(scanned.split(allowed).length - 1, 1, `exactly one ${allowed}`);
     scanned = scanned.replace(allowed, "");
   }
-  assert.equal(scanned.split("fetch(").length - 1, 1, "exactly one fetch( (driveFetch)");
-  assert.ok(/async function driveFetch\(path, init = \{\}\) \{[^]*?await fetch\(core\.DRIVE\.apiBase \+ path,/.test(scanned), "the fetch( is driveFetch's, on DRIVE.apiBase");
-  scanned = scanned.replace("fetch(", "");
+  // Two requests exist: Google Drive's (driveFetch) and the app's own language file (i18n.js). Two dynamic import( calls, both of the app's own modules: boot.js (main.js) and lazy.js (its chunks).
+  assert.equal(scanned.split("fetch(").length - 1, 2, "exactly two fetch( (driveFetch and the language file)");
+  assert.ok(/async function driveFetch\(path, init = \{\}\) \{[^]*?await fetch\(DRIVE\.apiBase \+ path,/.test(scanned), "one fetch( is driveFetch's, on DRIVE.apiBase");
+  assert.ok(/await fetch\(new URL\(`\.\.\/i18n\/\$\{FILES\[language\]\}\.json`, import\.meta\.url\)\)/.test(scanned), "the other fetch( is the language file, next to the modules");
+  scanned = scanned.replace(/await fetch\(DRIVE\.apiBase \+ path,/, "").replace(/await fetch\(new URL\(`\.\.\/i18n\/\$\{FILES\[language\]\}\.json`, import\.meta\.url\)\)/, "");
+  assert.equal(scanned.split("import(").length - 1, 2, "exactly two import( (the entry and the chunk loader)");
+  assert.ok(scanned.includes('await import("./main.js")'), "one import( is boot.js loading main.js");
+  assert.ok(/CHUNKS\[chunk\]\.map\(\(path\) => import\(path\)\)/.test(scanned), "the import( is lazy.js's, over its fixed CHUNKS list");
+  scanned = scanned.replace("import(path)", "").replace('import("./main.js")', "");
   const found = forbidden.filter((t) => scanned.includes(t));
   assert.deepEqual(found, []);
 });
 
 test("[E-2.6][N-13.2] the paste path never parses HTML: insertHTML, text/html, DOMParser and createContextualFragment are absent (PLAN-editor 4.4)", () => {
-  assert.ok(html.length > 0, "index.html is readable");
+  assert.ok(html.length > 0 && sources.length > 0, "the page and its modules are readable");
   const forbidden = ["insertHTML", "text/html", "DOMParser", "createContextualFragment"];
-  assert.deepEqual(forbidden.filter((t) => html.includes(t)), []);
+  assert.deepEqual(forbidden.filter((t) => html.includes(t) || sources.includes(t)), []);
 });
 
 test("[N-13.2] there are no inline event-handler attributes", () => {
@@ -74,41 +78,39 @@ test("[N-13.4] the Content Security Policy meta is exact and comes before the fi
   assert.ok(firstScript >= 0 && at < firstScript, "CSP precedes every script");
 });
 
-// The two example blocks are data (the Portuguese and the English example); the three others are the code of PLAN 3.1.
-test("[N-1.2][N-1.3] exactly five script elements, with the PLAN 3.1 opening tags plus the English example, in order; no src, no module", () => {
+// The page runs one script (the entry module) and one stylesheet; everything else is imported from same-origin files.
+test("[N-1.2][N-1.3] one script element, the entry module, with a src; no inline script or style; one stylesheet", () => {
   const opens = [...html.matchAll(/<script\b[^>]*>/g)].map((m) => m[0]);
-  assert.deepEqual(opens, SCRIPT_OPEN_TAGS);
-  assert.equal((html.match(/<\/script/g) || []).length, 5, "no </script inside a block");
-  assert.ok(!/type="module"/.test(html));
-  assert.ok(!/<link\b[^>]*rel="stylesheet"/i.test(html));
+  assert.deepEqual(opens, ['<script type="module" src="js/boot.js">']);
+  assert.equal((html.match(/<\/script/g) || []).length, 1);
+  assert.ok(!/<style\b/i.test(html), "no inline <style>");
+  assert.deepEqual([...html.matchAll(/<link\b[^>]*rel="stylesheet"[^>]*>/gi)].map((m) => m[0]), ['<link rel="stylesheet" href="css/index.css">']);
+  for (const m of html.matchAll(/<link rel="modulepreload" href="([^"]+)">/g)) assert.ok(fs.existsSync(path.join(APP, m[1])), `${m[1]} exists`);
+  assert.ok(html.indexOf("<script") < html.indexOf("</head>"), "the entry module is in the head");
 });
 
-test("[N-6.3] pulpit-boot comes before the first <style (no flash)", () => {
-  const boot = html.indexOf('<script id="pulpit-boot">');
-  const style = html.indexOf("<style");
-  assert.ok(boot >= 0, "boot block present");
-  assert.ok(style >= 0, "a <style> block is present");
-  assert.ok(boot < style);
+test("[N-6.3] the page stays hidden until it has rendered (no flash): data-booting, its CSS rule, and boot.js lifting it", () => {
+  assert.match(html, /<html lang="pt-BR" data-booting>/);
+  assert.ok(css.includes("html[data-booting] body { visibility: hidden; }"));
+  assert.ok(fs.readFileSync(path.join(APP, "js", "boot.js"), "utf8").includes('removeAttribute("data-booting")'));
 });
 
 test("[N-8.1] the only @font-face rules are OpenDyslexic's, regular and bold, served from fonts/ next to the page", () => {
-  const faces = [...html.matchAll(/@font-face \{([^}]*)\}/g)].map((m) => m[1]);
+  const faces = [...css.matchAll(/@font-face \{([^}]*)\}/g)].map((m) => m[1]);
   assert.equal(faces.length, 2);
   faces.forEach((face, i) => {
     assert.ok(face.includes('font-family: "OpenDyslexic";'));
     assert.ok(face.includes(`font-weight: ${[400, 700][i]};`));
-    assert.ok(face.includes(`src: url(fonts/opendyslexic-${[400, 700][i]}.woff2) format("woff2");`));
+    assert.ok(face.includes(`src: url(../fonts/opendyslexic-${[400, 700][i]}.woff2) format("woff2");`));
   });
   const dir = path.join(__dirname, "..", "..", "app", "fonts");
   for (const file of ["opendyslexic-400.woff2", "opendyslexic-700.woff2", "OpenDyslexic-OFL.txt"]) assert.ok(fs.existsSync(path.join(dir, file)), file);
   assert.equal(fs.readFileSync(path.join(dir, "opendyslexic-400.woff2")).subarray(0, 4).toString("latin1"), "wOF2");
 });
 
-test("[N-1.2] the ui script is the last element of the body", () => {
-  const ui = html.indexOf('<script id="pulpit-ui">');
-  const body = html.indexOf("<body");
-  assert.ok(ui > body && body > 0, "pulpit-ui is inside <body>");
-  assert.equal(html.slice(html.lastIndexOf("</script>")).replace(/\s+/g, ""), "</script></body></html>");
+test("[N-1.2] the body holds no script: the page ends with its markup", () => {
+  assert.ok(!html.slice(html.indexOf("<body")).includes("<script"));
+  assert.equal(html.slice(html.lastIndexOf("</section>")).replace(/\s+/g, ""), "</section></body></html>");
 });
 
 test("[R-9.4][R-9.6] the original head metas are present: viewport, apple and mobile capable, status bar, theme-color", () => {
@@ -120,7 +122,7 @@ test("[R-9.4][R-9.6] the original head metas are present: viewport, apple and mo
 });
 
 test("[R-2.4][N-1.6] <html lang=pt-BR>, the exact <title>, the charset and the data: favicon", () => {
-  assert.match(html, /<html lang="pt-BR">/);
+  assert.match(html, /<html lang="pt-BR" data-booting>/);
   assert.ok(html.includes("<title>Lighthouse app</title>"));
   assert.ok(html.includes('<meta charset="utf-8">'));
   assert.match(html, /<link rel="icon" type="image\/png" sizes="180x180" href="data:image\/png;base64,[A-Za-z0-9+\/=]+">/);
@@ -148,6 +150,6 @@ test("[N-1.7] the app links its manifest; the manifest makes it installable with
     const [w, h] = icon.sizes.split("x").map(Number);
     assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [w, h], `${icon.src} is ${icon.sizes}`);
   }
-  assert.match(html, /function registerServiceWorker\(\) \{[^]*?navigator\.serviceWorker\.register\("sw\.js"\)/);
+  assert.match(sources, /function registerServiceWorker\(\) \{[^]*?navigator\.serviceWorker\.register\("sw\.js"\)/);
   assert.ok(fs.existsSync(path.join(app, "sw.js")));
 });

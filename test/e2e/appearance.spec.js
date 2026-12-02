@@ -17,7 +17,7 @@ const openDesignAt = async (page, options = {}) => {
   await openApp(page, { ...options, hash: "#/editar" });
   await openDesign(page);
 };
-const adjusted = (page, hex) => page.evaluate((h) => PulpitCore.adjustAccent(h, document.documentElement.dataset.theme), hex);
+const adjusted = (page, hex) => page.evaluate(async (h) => (await import(new URL("js/core/index.js", document.baseURI).href)).core.adjustAccent(h, document.documentElement.dataset.theme), hex);
 const withLook = (appearance, id = "com-aparencia") => {
   const s = sermon({ id, title: "Com aparência", slides: [cover(), item("Um", { label: "Parte", minutes: 2, points: ["p"], details: [{ label: "Nota", text: "t" }] }), { type: "reading", label: "Leitura", title: "Sl 1" }], verses: [{ n: 1, text: "Versículo." }] });
   if (appearance) s.appearance = appearance;

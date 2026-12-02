@@ -4,7 +4,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const vm = require("node:vm");
-const { loadCore, readBlock, readIndexHtml, ROOT } = require("./helpers/load-core");
+const { loadCore, readI18n, readIndexHtml, readSources, ROOT } = require("./helpers/load-core");
 const { exampleText, exampleJson, fixtureJson } = require("./helpers/fixtures");
 
 const BLT = fixtureJson("blt-tiago-2.json");
@@ -81,10 +81,8 @@ test("[15.1][N-3.2][R-4.1.1] everything else is unchanged: id, title, passage, 1
   }
 });
 
-test("[N-3.1] the embedded example-sermon block, trimmed, equals the file, trimmed", () => {
-  const block = readBlock("example-sermon");
-  assert.notEqual(block.trim(), "", "the example-sermon block must not be empty");
-  assert.equal(block.trim(), exampleText().trim());
+test("[N-3.1] the example in i18n/pt-BR.json equals the examples file", () => {
+  assert.deepEqual(readI18n("pt-BR").example, JSON.parse(exampleText()));
 });
 
 test("[N-3.1][R-4.1.1] the example shows every slide type, every block kind and both markups; 20 min; cover label line", () => {
@@ -147,7 +145,7 @@ test(
     assert.deepEqual(r.warnings.map((w) => w.message), [], "warnings");
     assert.equal(r.ok, true);
 
-    const published = [readIndexHtml(), exampleText()];
+    const published = [readIndexHtml(), readSources(), JSON.stringify(readI18n("pt-BR")), JSON.stringify(readI18n("en")), exampleText()];
 
     // (b) no 40-character window of any verse text appears in the published files. The example carries the
     // BLT text (PLAN 15.3): it must be the fixture's, and the BLT verses are cut out of the published files
@@ -188,14 +186,14 @@ const EN_EXAMPLE_PATH = path.join(ROOT, "examples", "sermon-example.json");
 const enExampleText = () => fs.readFileSync(EN_EXAMPLE_PATH, "utf8");
 const WEB = fixtureJson("web-james-2.json");
 
-test("[i18n] the English example file validates (0 errors, 0 warnings), is canonical and is embedded as example-sermon-en", () => {
+test("[i18n] the English example file validates (0 errors, 0 warnings), is canonical and is the example in i18n/en.json", () => {
   const text = enExampleText();
   const r = C.readSermonText(text);
   assert.equal(r.ok, true);
   assert.deepEqual(r.errors, []);
   assert.deepEqual(r.warnings, []);
   assert.equal(C.serializeSermon(r.sermon), text, "byte-for-byte");
-  assert.equal(readBlock("example-sermon-en").trim(), text.trim());
+  assert.deepEqual(readI18n("en").example, JSON.parse(text));
 });
 
 test("[i18n] the English example has its own id, which isExampleSermon also recognises; the Portuguese id is unchanged", () => {

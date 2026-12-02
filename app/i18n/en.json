@@ -266,7 +266,7 @@
     "ui.new.ai.step4": "Copy the JSON the chatbot generates.",
     "ui.new.ai.step5": "Paste the chatbot's reply below and tap “Generate slides”.",
     "ui.new.ai.title": "Generate with AI",
-    "ui.new.blank.text": "A blank sermon to write straight in the editor. A title is required to save.",
+    "ui.new.blank.text": "A blank sermon to write straight in the editor.",
     "ui.new.blank.title": "Start from scratch",
     "ui.new.chatbot.text": "Paste the prompt, attach the sermon PDF (or paste its text right after) and send. Then copy the JSON it produces.",
     "ui.new.chatbot.title": "In the chatbot",

@@ -266,7 +266,7 @@
     "ui.new.ai.step4": "Copie o JSON que o chatbot gerar.",
     "ui.new.ai.step5": "Cole aqui embaixo a resposta do chatbot e toque em “Gerar slides”.",
     "ui.new.ai.title": "Gerar com IA",
-    "ui.new.blank.text": "Um sermão em branco para escrever direto no editor. O título é obrigatório para salvar.",
+    "ui.new.blank.text": "Um sermão em branco para escrever direto no editor.",
     "ui.new.blank.title": "Começar do zero",
     "ui.new.chatbot.text": "Cole o prompt, anexe o PDF do sermão (ou cole o texto logo depois) e envie. Depois copie o JSON que ele gerar.",
     "ui.new.chatbot.title": "No chatbot",

@@ -83,7 +83,6 @@ function bindViews() {
   on($("btnLibDeleteConfirm"), "click", () => hooks.finishDelete?.(true));
   on($("btnLibDeleteCancel"), "click", () => hooks.finishDelete?.(false));
   on($("libDeleteDialog"), "cancel", () => hooks.finishDelete?.(false));
-  on($("newSermonForm"), "submit", lazyFn("newview", "createSermon"));
 }
 
 /** Drive is offered when it has a client id (the web) or the desktop shell says so; the rest of its UI loads with the library. */

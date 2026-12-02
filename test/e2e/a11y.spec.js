@@ -7,7 +7,6 @@ const { sermon, cover, item, emptyReadingExample } = require("./helpers/sermons"
 const VIEWS = [
   ["#/prompt", "prompt", "promptHeading"],
   ["#/editar", "editor", "editorHeading"],
-  ["#/novo", "new", "newHeading"],
 ]; // PLAN-editor 4.3: #/aparencia is gone. PLAN-home H-2.8: Sermões salvos is a panel, checked below and in sidepanel.spec.js
 const LIBRARY = {
   version: 1,
@@ -86,7 +85,7 @@ test("[N-14.3] live regions: status and polite regions, and alerts for errors", 
     "#promptMinutesHint": "prompt", "#jsonResult": "prompt", "#libraryImportResult": "library", "#editorLive": "editor", "#accentNote": "editor",
   };
   const status = { "#promptCopyStatus": "prompt", "#editorStatus": "editor", "#libraryStatus": "library", "#edToast": "editor" };
-  const alerts = { "#newTitleError": "new", "#storageUnavailable": "library", "#editorStorageUnavailable": "editor" };
+  const alerts = { "#storageUnavailable": "library", "#editorStorageUnavailable": "editor" };
   const attr = (sel, name) => page.locator(sel).getAttribute(name);
 
   for (const sel of Object.keys(polite)) {
@@ -213,8 +212,7 @@ test.describe("light theme contrast", () => {
     await expect(page.locator("#jsonResult")).toHaveAttribute("data-state", "error");
     expect(await check(page, "#jsonResult :is(p, li)", "error")).toBeGreaterThan(1);
     await go(page, "#/novo");
-    await page.locator("#btnCreateSermon").click();
-    expect(await check(page, "#newTitleError", "new title error")).toBe(1);
+    expect(await check(page, "#newDialog :is(h2, p, button, span)", "new sermon window")).toBeGreaterThan(3);
   });
 });
 

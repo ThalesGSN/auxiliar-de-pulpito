@@ -174,7 +174,7 @@ test("[R-6.2] shortcuts are ignored while typing in the paste textarea", async (
 test("[R-6.2][N-15.4][H-2.10] shortcuts are ignored on every non-presenter view", async ({ page }) => {
   await openApp(page);
   await toSlide(page, 1);
-  for (const hash of ["#/prompt", "#/editar", "#/novo"]) {
+  for (const hash of ["#/prompt", "#/editar"]) {
     await go(page, hash);
     await expect(page.locator("body")).not.toHaveAttribute("data-view", "presenter");
     for (const key of ["d", "t", "f", "ArrowRight", "End", "Space", "Escape"]) await page.keyboard.press(key);

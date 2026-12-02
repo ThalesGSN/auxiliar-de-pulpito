@@ -28,8 +28,8 @@ test(
     await page.keyboard.press("Home");
 
     // PLAN-home H-2.8: #/biblioteca opens the #libraryPanel over the presenter.
-    const shown = { "#/prompt": "view-prompt", "#/editar": "view-editor", "#/novo": "view-new", "#/biblioteca": "libraryPanel" };
-    for (const hash of ["#/prompt", "#/editar", "#/novo", "#/biblioteca"]) {
+    const shown = { "#/prompt": "view-prompt", "#/editar": "view-editor", "#/biblioteca": "libraryPanel" };
+    for (const hash of ["#/prompt", "#/editar", "#/biblioteca"]) {
       await go(page, hash);
       await expect(page.locator(`#${shown[hash]}`)).toBeVisible();
     }

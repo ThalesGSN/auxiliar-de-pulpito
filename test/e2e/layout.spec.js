@@ -7,7 +7,6 @@ const MOBILE = { tag: ["@mobile-only"] };
 const VIEWS = [
   ["#/prompt", "prompt"],
   ["#/editar", "editor"],
-  ["#/novo", "new"],
 ]; // PLAN-home H-2.8: Sermões salvos is a panel over the presenter, checked after each view loop. PLAN-editor 4.3: no #/aparencia; the editor runs on the example (10 slides), so its strip overflows inside itself
 // The example's reading slide carries the 13 real BLT verses (PLAN 15), which is long enough to test the wrapping.
 
@@ -331,7 +330,7 @@ test("[14.15] with reduced motion no element in the presenter or in any view has
       return slow;
     });
   expect(await scan(), "presenter").toEqual([]);
-  for (const hash of ["#/prompt", "#/editar", "#/novo", "#/biblioteca"]) {
+  for (const hash of ["#/prompt", "#/editar", "#/biblioteca"]) {
     await go(page, hash);
     expect(await scan(), hash).toEqual([]);
   }

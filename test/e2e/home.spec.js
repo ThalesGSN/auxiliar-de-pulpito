@@ -218,15 +218,16 @@ test("[H-1.4] #homeNew is a link to #/novo with an icon and the text Novo sermã
   await expect(link.locator("svg")).toHaveCount(1);
 
   await link.click();
-  await expect(body(page)).toHaveAttribute("data-view", "new");
-  await expect(page.locator("#newHeading")).toBeFocused();
-  await page.goBack();
+  await expect(body(page)).toHaveAttribute("data-view", "editor");
+  await expect(page.locator("#newDialog")).toBeVisible();
+  await page.reload();
+  await go(page, "#/");
   await expect(body(page)).toHaveAttribute("data-view", "presenter");
 
   await link.focus();
   await page.keyboard.press("Enter");
-  await expect(body(page)).toHaveAttribute("data-view", "new");
-  await notStarted(page);
+  await expect(body(page)).toHaveAttribute("data-view", "editor");
+  await expect(page.locator("#newDialog")).toBeVisible();
 });
 
 test("[H-1.5] #coverNav keeps only the Editar link; the other links and the language button left it", async ({ page }) => {

@@ -236,12 +236,12 @@ test("'Salvar arquivo no computador' saves the canonical .srm where the (stubbed
   expect(saved.title).toBe("Para exportar");
 });
 
-test("creating a new sermon writes its file to the folder at once", async () => {
+test("a new sermon is written to the folder once it has a title", async () => {
   ctx = await launch();
   const { win, root } = ctx;
   await go(win, "#/novo");
-  await win.locator("#newTitle").fill("Sermão do domingo");
-  await win.locator("#btnCreateSermon").click();
+  await win.locator("#ndBlank").click();
+  await win.locator("#edTitle").fill("Sermão do domingo");
   await expect(win.locator("body")).toHaveAttribute("data-view", "editor");
   await expect.poll(() => srmFiles(root)).toHaveLength(1);
   expect(readJson(path.join(root, srmFiles(root)[0])).title).toBe("Sermão do domingo");

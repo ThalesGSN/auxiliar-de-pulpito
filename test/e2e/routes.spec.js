@@ -5,7 +5,6 @@ const APP = "Lighthouse app";
 const ROUTES = [
   { hash: "#/prompt", view: "prompt", section: "view-prompt", h1: "promptHeading", text: "Gerar slides com IA" },
   { hash: "#/editar", view: "editor", section: "view-editor", h1: "editorHeading", text: "Editar sermão" },
-  { hash: "#/novo", view: "new", section: "view-new", h1: "newHeading", text: "Novo sermão" },
 ];
 // PLAN-home H-2.8: #/biblioteca opens the panel, see sidepanel.spec.js
 // PLAN-editor 4.3: #/aparencia is gone and is treated like any unknown hash.

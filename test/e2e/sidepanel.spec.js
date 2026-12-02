@@ -89,7 +89,7 @@ test("[H-2.1] the burger names the panel, controls it and reports whether it is 
   await expect(page).toHaveTitle(APP);
 });
 
-test("[H-2.2] the panel is a modal dialog, full height at the left, inert while closed, 420 px or most of a phone", MOBILE, async ({ page }) => {
+test("[H-2.2] the panel is a modal dialog, full height at the left, inert while closed, 360 px or most of a phone", MOBILE, async ({ page }) => {
   await openApp(page);
   const panel = libraryPanel(page);
   await expect(panel).toHaveAttribute("role", "dialog");
@@ -112,7 +112,7 @@ test("[H-2.2] the panel is a modal dialog, full height at the left, inert while 
   expect(box.y).toBeCloseTo(0, 0);
   expect(Math.abs(box.height - vh)).toBeLessThanOrEqual(1);
   if (vw >= 560) {
-    expect(box.width).toBeLessThanOrEqual(421);
+    expect(box.width).toBeLessThanOrEqual(361);
   } else {
     expect(box.width).toBeGreaterThanOrEqual(0.85 * vw);
     expect(box.width).toBeLessThan(vw);

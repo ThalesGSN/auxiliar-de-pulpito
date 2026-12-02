@@ -97,13 +97,16 @@ test("[N-11.1] saving adds the card (cover, source icon, edit and delete) and ma
   expect((await readKey(page, "pulpito-app:library")).entries).toHaveLength(1);
 });
 
-test("[lib-rail] a card is a square and its cover fills the card's width", async ({ page }) => {
+test("[lib-rail] one card per line, with a big cover filling the card's width", async ({ page }) => {
   await openLibrary(page, { seed: { "pulpito-app:library": LIB() } });
-  const card = await itemOf(page, "estudo-a").boundingBox();
+  await page.waitForTimeout(500); // the slide-in
+  const a = await itemOf(page, "estudo-a").boundingBox();
+  const b = await itemOf(page, "estudo-b").boundingBox();
+  expect(Math.abs(a.x - b.x)).toBeLessThanOrEqual(1);
+  expect(b.y).toBeGreaterThan(a.y + a.height - 1);
   const thumb = await itemOf(page, "estudo-a").locator(".lib-thumb").boundingBox();
-  expect(Math.abs(card.width - card.height)).toBeLessThanOrEqual(1);
-  expect(thumb.width).toBeGreaterThan(card.width - 20);
-  expect(thumb.width).toBeGreaterThan(130);
+  expect(thumb.width).toBeGreaterThan(a.width - 24);
+  expect(thumb.width).toBeGreaterThan(200);
   expect(thumb.width / thumb.height).toBeCloseTo(1.6, 1);
 });
 

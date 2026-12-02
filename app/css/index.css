@@ -343,12 +343,12 @@ body:not([data-view="presenter"]) :is(.top, .zone, .stage, .scrim, .panel, .prog
 /* biblioteca: cartões com a capa de cada sermão salvo */
 #libraryBody .notice { margin: 16px 0; padding: 10px 12px; font-size: 13px; line-height: 1.45; }
 #driveStatus:not(:empty), #libraryStatus:not(:empty) { margin: 10px 0 12px; }
-.lib-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin: 12px 0 0; padding: 0; list-style: none; --ed-thumb-scale: .125; }
-.lib-card { display: flex; flex-direction: column; aspect-ratio: 1; box-sizing: border-box; padding: 6px; border: 1px solid var(--faint); border-radius: 12px; background: var(--bg); transition: border-color .15s; }
+.lib-cards { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; margin: 12px 0 0; padding: 0; list-style: none; --ed-thumb-scale: .125; }
+.lib-card { display: flex; flex-direction: column; box-sizing: border-box; padding: 8px; border: 1px solid var(--faint); border-radius: 12px; background: var(--bg); transition: border-color .15s; }
 .lib-card:hover, .lib-card:focus-within { border-color: var(--muted); }
 .lib-card[data-current="true"] { border-color: var(--accent); }
 .lib-panel .lib-card button.lib-open {
-  display: block; flex: 1 1 auto; min-height: 0; width: 100%; box-sizing: border-box; padding: 0; border: 0; border-radius: 8px;
+  display: block; flex: none; min-height: 0; width: 100%; box-sizing: border-box; padding: 0; border: 0; border-radius: 8px;
   background: transparent; color: inherit; font: inherit; text-align: left; white-space: normal; cursor: pointer;
 }
 .lib-panel .lib-card button.lib-open:focus-visible { outline-offset: 2px; }
@@ -357,7 +357,7 @@ body:not([data-view="presenter"]) :is(.top, .zone, .stage, .scrim, .panel, .prog
 .lib-thumb .ed-frame { position: absolute; left: 0; top: 0; transform: scale(var(--ed-thumb-scale)); overflow: hidden; }
 .lib-frame:empty { animation: lib-pulse 1.4s ease-in-out infinite; background: var(--faint); }
 @keyframes lib-pulse { 50% { opacity: .5; } }
-.lib-foot { display: flex; align-items: center; justify-content: space-between; gap: 4px; padding: 6px 2px 0 6px; }
+.lib-foot { display: flex; align-items: center; justify-content: space-between; gap: 4px; padding: 8px 2px 0 6px; }
 .lib-src { display: inline-flex; align-items: center; color: var(--muted); }
 .lib-src svg { width: 18px; height: 18px; }
 .lib-actions { display: flex; gap: 4px; }
@@ -471,7 +471,7 @@ body.on-capa .stage > .capa { margin-block: auto; }
 .lib-scrim { position: fixed; inset: 0; z-index: 35; background: var(--scrim); opacity: 0; pointer-events: none; transition: opacity .3s; }
 body.library-open .lib-scrim { opacity: 1; pointer-events: auto; }
 .lib-panel {
-  --lib-w: min(420px, 88vw);
+  --lib-w: min(360px, 86vw);
   position: fixed; top: 0; bottom: 0; left: 0; width: var(--lib-w); z-index: 36;
   display: flex; flex-direction: column;
   background: var(--panel); color: var(--fg); border-right: 1px solid var(--faint);

@@ -192,7 +192,6 @@
     "Avisos:": "Warnings:",
     "Abrir {title}": "Open {title}",
     "salvo em {date}": "saved {date}",
-    "(atual)": "(current)",
     "Excluir": "Delete",
     "Personalizada": "Custom",
     "Item do sermão": "Sermon item",
@@ -307,8 +306,6 @@
     "Já tem o texto do sermão? Use um chatbot de IA para transformá-lo em slides.": "Already have the text of the sermon? Use an AI chatbot to turn it into slides.",
     "Gerar slides do sermão com IA": "Generate sermon slides with AI",
     "Atenção: os sermões salvos aqui ficam guardados apenas neste navegador, neste aparelho. Eles não são permanentes: limpar os dados de navegação, usar uma janela privada (anônima) ou trocar de navegador ou de aparelho pode apagá-los. Para não perder nada, use “Salvar arquivo no computador” e guarde os arquivos em uma pasta fácil de encontrar.": "Note: the sermons saved here are kept only in this browser, on this device. They are not permanent: clearing browsing data, using private (incognito) browsing or switching browsers or devices can erase them. To lose nothing, use “Save file to computer” and keep the files in a folder that is easy to find.",
-    "Sermão atual": "Current sermon",
-    "Alterações não salvas": "Unsaved changes",
     "Salvar arquivo no computador": "Save file to computer",
     "Carregar sermão de exemplo": "Load example sermon",
     "Salvar no Google Drive": "Save to Google Drive",
@@ -362,7 +359,8 @@
     "Abrir sermão do computador…": "Open a sermon from this computer…",
     "Conectar ao Google Drive": "Connect to Google Drive",
     "Excluir sermão?": "Delete sermon?",
-    "Esta ação não pode ser desfeita: o sermão será excluído de forma permanente.": "This cannot be undone: the sermon will be deleted permanently."
+    "Esta ação não pode ser desfeita: o sermão será excluído de forma permanente.": "This cannot be undone: the sermon will be deleted permanently.",
+    "Salvar na biblioteca?": "Save to the library?"
   },
   "example": {
     "schemaVersion": 1,

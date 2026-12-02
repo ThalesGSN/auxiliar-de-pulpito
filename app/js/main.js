@@ -54,9 +54,6 @@ function bindViews() {
     // A clean import goes straight to the presentation; warnings or a failed save stay on screen to be read.
     if (outcome && outcome.warnings.length === 0 && !outcome.saveFailed) location.hash = "#/";
   });
-  on($("btnLibSave"), "click", () => callLazy("library", "saveToLibrary", $("libraryStatus")));
-  on($("btnLibExport"), "click", () => callLazy("library", "exportWorking", $("libraryStatus")));
-  on($("btnLoadExample"), "click", lazyFn("library", "loadExample"));
   on($("fileInput"), "change", (e) => {
     const [file] = e.target.files;
     if (file) callLazy("library", "importFile", file, $("libraryImportResult")).finally(() => (e.target.value = ""));
@@ -79,6 +76,9 @@ function bindViews() {
   on(document, "click", (e) => {
     if (!$("libMenu").hidden && !$("libMenu").contains(e.target) && !$("btnLibMenu").contains(e.target)) hooks.toggleLibMenu?.(false);
   });
+  on($("btnLibSaveConfirm"), "click", () => hooks.finishSave?.(true));
+  on($("btnLibSaveCancel"), "click", () => hooks.finishSave?.(false));
+  on($("libSaveDialog"), "cancel", () => hooks.finishSave?.(false));
   on($("btnLibDeleteConfirm"), "click", () => hooks.finishDelete?.(true));
   on($("btnLibDeleteCancel"), "click", () => hooks.finishDelete?.(false));
   on($("libDeleteDialog"), "cancel", () => hooks.finishDelete?.(false));

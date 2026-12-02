@@ -55,7 +55,8 @@ test("a folder that cannot be created shows the error banner with 'Tentar novame
   await expect(win.locator("#desktopFolderError")).toBeVisible();
   await expect(win.locator("#desktopFolderError")).toHaveAttribute("role", "alert");
   await expect(win.locator("#btnFolderRetry")).toBeVisible();
-  await expect(win.locator("#btnLibExport"), "saving a file elsewhere still works").toBeEnabled();
+  await win.locator("#btnLibMenu").click();
+  await expect(win.locator("#miSaveFile"), "saving a file elsewhere still works").toBeEnabled();
 });
 
 test("editing a sermon autosaves it to a .srm file in the folder within ~2 s, and keeps using the same file", async () => {
@@ -89,13 +90,16 @@ test("'Salvar' writes '<title>.srm' and lists it; saving again updates the same 
   const { win, root } = ctx;
   await seed(win, workingCopy(sermon({ id: "estudo-a", title: "Estudo A" }), true));
   await openLibrary(win);
-  await expect(win.locator("#btnLibSave")).toHaveText("Salvar");
-  await win.locator("#btnLibSave").click();
+  await win.locator("#btnLibMenu").click();
+  await expect(win.locator("#miSaveLibrary")).toHaveText("Salvar");
+  await win.locator("#miSaveLibrary").click();
+  await expect(win.locator("#libSaveDialog"), "no browser warning on the desktop").toBeHidden();
   await expect.poll(() => srmFiles(root)).toEqual(["Estudo A.srm"]);
   expect(readJson(path.join(root, "Estudo A.srm")).id).toBe("estudo-a");
   await expect(entry(win, "Estudo A.srm")).toBeVisible();
   await expect(win.locator("#libraryEmpty")).toBeHidden();
-  await win.locator("#btnLibSave").click();
+  await win.locator("#btnLibMenu").click();
+  await win.locator("#miSaveLibrary").click();
   await win.waitForTimeout(500);
   expect(srmFiles(root)).toEqual(["Estudo A.srm"]);
 });
@@ -107,7 +111,7 @@ test("a file written into the folder from outside appears in the open panel", as
   await expect.poll(() => fs.existsSync(root)).toBe(true);
   fs.writeFileSync(path.join(root, "Externo.srm"), sermonText({ id: "externo", title: "Vindo de fora" }));
   await expect(entry(win, "Externo.srm")).toBeVisible({ timeout: 5000 });
-  await expect(entry(win, "Externo.srm").locator(".lib-name")).toHaveText("Externo");
+  await expect(entry(win, "Externo.srm").locator(".lib-open")).toHaveAttribute("aria-label", "Abrir Externo");
   fs.unlinkSync(path.join(root, "Externo.srm"));
   await expect(entry(win, "Externo.srm")).toHaveCount(0, { timeout: 5000 });
 });
@@ -201,7 +205,7 @@ test("the ⋯ menu's open-from-computer opens a sermon from elsewhere through th
   await win.locator("#btnLibMenu").click();
   await win.locator("#miOpenComputer").click();
   await expect(win.locator("#libraryImportResult")).toHaveAttribute("data-state", "success");
-  await expect(win.locator("#libCurrentTitle")).toHaveText("Sermão de fora");
+  await expect.poll(() => win.evaluate(() => JSON.parse(localStorage.getItem("pulpito-app:current") || "{}").sermon?.title)).toBe("Sermão de fora");
 });
 
 test("a cancelled open dialog changes nothing", async () => {
@@ -209,11 +213,11 @@ test("a cancelled open dialog changes nothing", async () => {
   const { app, win } = ctx;
   await lh(app, () => globalThis.__lighthouse.stubDialogs({ open: null }));
   await openLibrary(win);
-  const before = await win.locator("#libCurrentTitle").textContent();
+  const before = await win.evaluate(() => JSON.parse(localStorage.getItem("pulpito-app:current") || "{}").sermon?.title);
   await win.locator("#btnLibMenu").click();
   await win.locator("#miOpenComputer").click();
   await win.waitForTimeout(300);
-  await expect(win.locator("#libCurrentTitle")).toHaveText(before);
+  expect(await win.evaluate(() => JSON.parse(localStorage.getItem("pulpito-app:current") || "{}").sermon?.title)).toBe(before);
   await expect(win.locator("#libraryImportResult")).not.toHaveAttribute("data-state", "error");
 });
 
@@ -224,7 +228,8 @@ test("'Salvar arquivo no computador' saves the canonical .srm where the (stubbed
   await lh(app, (_, p) => globalThis.__lighthouse.stubDialogs({ save: p }), out);
   await seed(win, workingCopy(sermon({ id: "exportar", title: "Para exportar" }), true));
   await openLibrary(win);
-  await win.locator("#btnLibExport").click();
+  await win.locator("#btnLibMenu").click();
+  await win.locator("#miSaveFile").click();
   await expect.poll(() => fs.existsSync(out)).toBe(true);
   const saved = readJson(out);
   expect(saved.id).toBe("exportar");
@@ -266,8 +271,11 @@ test("the panel is one list with no tabs and no browser-library wording, and Ctr
   await openLibrary(win);
   await expect(win.locator("#libTabs")).toHaveCount(0);
   await expect(win.locator("#storageNotice")).toBeHidden();
-  await expect(win.locator("#libraryPanel")).not.toContainText(/biblioteca/i);
-  await expect(win.locator("#libraryPanel")).not.toContainText(/Biblioteca/);
+  await win.locator("#btnLibMenu").click();
+  await expect(win.locator("#libMenu [role=menuitem]:visible")).toContainText(["Salvar", "Salvar arquivo no computador", "Abrir sermão do computador…"]);
+  await win.keyboard.press("Escape");
+  // innerText leaves out what is not shown: the web-only save warning sits in a closed dialog
+  expect(await win.locator("#libraryPanel").evaluate((panel) => panel.innerText)).not.toMatch(/biblioteca/i);
   await win.locator("#btnLibraryClose").click();
   const elsewhere = mkTmp();
   const file = path.join(elsewhere, "Atalho.srm");

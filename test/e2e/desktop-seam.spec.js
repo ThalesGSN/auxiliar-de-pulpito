@@ -1,5 +1,5 @@
 const { test, expect } = require("@playwright/test");
-const { openApp, go, trackErrors } = require("./helpers/app");
+const { openApp, go, trackErrors, libMenu } = require("./helpers/app");
 const { sermon } = require("./helpers/sermons");
 
 // The desktop build (test/desktop/CONTRACT.md) adds hidden markup to app/index.html and branches on
@@ -31,8 +31,10 @@ test("[desktop-seam] the desktop-only elements are in the web page, hidden by th
 test("[desktop-seam] window.lighthouseDesktop is undefined and the browser storage warnings show as before", async ({ page }) => {
   await openApp(page, { sermon: sermon(), hash: "#/biblioteca" });
   expect(await page.evaluate(() => typeof window.lighthouseDesktop)).toBe("undefined");
+  await libMenu(page, "#miSaveLibrary");
   await expect(page.locator("#storageNotice")).toBeVisible();
   await expect(page.locator("#storageNotice")).toHaveText(NOTICE);
+  await page.locator("#btnLibSaveCancel").click();
   await go(page, "#/editar");
   await expect(page.locator("#editorStorageNotice")).toBeVisible();
   await expect(page.locator("#editorStorageNotice")).toHaveText(EDITOR_NOTICE);
@@ -49,7 +51,7 @@ test("[desktop-seam] the web still uses the file input and the download link for
   await page.locator("#btnLibMenu").click();
   const [chooser] = await Promise.all([page.waitForEvent("filechooser"), page.locator("#miOpenComputer").click()]);
   expect(chooser.isMultiple()).toBe(false);
-  const [download] = await Promise.all([page.waitForEvent("download"), page.locator("#btnLibExport").click()]);
+  const [download] = await Promise.all([page.waitForEvent("download"), libMenu(page, "#miSaveFile")]);
   expect(download.suggestedFilename()).toBe("arquivo-web.srm");
 });
 

@@ -1,5 +1,6 @@
 // @ts-check
 const { test, expect } = require("@playwright/test");
+const { libMenu } = require("./helpers/app");
 
 const LANG_KEY = "pulpito-app:lang";
 const stored = (page) => page.evaluate((k) => localStorage.getItem(k), LANG_KEY);
@@ -29,7 +30,8 @@ test.describe("an English browser", () => {
     await page.evaluate(() => (location.hash = "#/biblioteca"));
     await expect(page.locator("#libraryPanel")).toBeVisible();
     await expect(page.locator("#libraryHeading")).toHaveText("Saved sermons");
-    await expect(page.locator("#btnLibExport")).toHaveText("Save file to computer");
+    await page.locator("#btnLibMenu").click();
+    await expect(page.locator("#miSaveFile")).toHaveText("Save file to computer");
     expect(await stored(page)).toBeNull(); // following the browser stores nothing
   });
 });
@@ -87,8 +89,7 @@ test.describe("the English example", () => {
     await expect(page.locator("h1.titulo")).toHaveText("No VIP section in the King’s house");
 
     await page.evaluate(() => (location.hash = "#/biblioteca"));
-    await expect(page.locator("#libCurrentExample")).toBeVisible();
-    await page.locator("#btnLoadExample").click();
+    await libMenu(page, "#miLoadExample");
     await expect(page.locator("h1.titulo")).toHaveText("No VIP section in the King’s house");
   });
 

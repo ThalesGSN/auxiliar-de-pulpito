@@ -1,9 +1,7 @@
 // @ts-check
 // PLAN-home 6.3: the Sermões salvos side panel (#libraryPanel), which replaces the #/biblioteca view.
 const { test, expect } = require("@playwright/test");
-const {
-  openApp, go, workingCopy, readKey, answerNextDialog, toSlide, libraryPanel, openLibraryPanel,
-} = require("./helpers/app");
+const { openApp, go, workingCopy, readKey, answerNextDialog, toSlide, libraryPanel, openLibraryPanel, libMenu, libSave } = require("./helpers/app");
 const { colorInfo, heights } = require("./helpers/snippets");
 const { contrast, toRgbString } = require("./helpers/style");
 const { fixtureText } = require("./helpers/fixtures");
@@ -152,7 +150,7 @@ test("[H-2.2][N-15.6] on a phone, light and dark: every panel control is at leas
     await settled(page);
     await expect(page.getByRole("button", { name: "Abrir Estudo A", exact: true })).toBeVisible();
     const sizes = await page.locator("#libraryPanel :is(button, input:not([type=file]):not([type=hidden]))").evaluateAll(heights);
-    expect(sizes.length).toBeGreaterThan(5);
+    expect(sizes.length).toBeGreaterThan(3);
     expect(sizes.filter((s) => s.height < 43.9), `${theme}: controls shorter than 44 px`).toEqual([]);
     const o = await page.evaluate(() => ({
       html: [document.documentElement.scrollWidth, document.documentElement.clientWidth],
@@ -189,7 +187,7 @@ test("[H-2.3][H-2.5][N-11.1] opening a saved sermon or the example closes the pa
   expect((await workingCopy(page)).sermon.id).toBe("estudo-b");
 
   await openLibraryPanel(page);
-  await page.locator("#btnLoadExample").click();
+  await libMenu(page, "#miLoadExample");
   await expectClosed(page);
   await expect(page.locator("#exampleBadge")).toBeVisible();
 });
@@ -278,10 +276,12 @@ test("[H-2.4][H-2.10] opening a sermon that resumes on a slide closes the panel 
   expect(focus.isBody || focus.visible, "focus is on body or on a visible element").toBe(true);
 });
 
-test("[H-2.6][N-11.2] the non-permanence warning is the first thing in the panel, fully visible without scrolling", MOBILE, async ({ page }) => {
-  await openApp(page, { seed: { "pulpito-app:library": LIB() } });
+test("[H-2.6][N-11.2] the non-permanence warning shows in a small dialog when saving to the browser, fully visible", MOBILE, async ({ page }) => {
+  await openApp(page, { sermon: sermonA(), dirty: true, seed: { "pulpito-app:library": LIB() } });
   await openLibraryPanel(page);
   await settled(page);
+  await expect(page.locator("#storageNotice")).toBeHidden();
+  await libMenu(page, "#miSaveLibrary");
   const notice = page.locator("#storageNotice");
   await expect(notice).toBeVisible();
   await expect(notice).toHaveText(NOTICE);
@@ -300,7 +300,7 @@ test("[H-2.7] the empty state says so, and goes away once a sermon is saved", as
   await expect(page.locator("#libraryEmpty")).toBeVisible();
   await expect(page.locator("#libraryEmpty")).toHaveText("Nenhum sermão salvo ainda.");
   await expect(page.locator("#libraryList li")).toHaveCount(0);
-  await page.locator("#btnLibSave").click();
+  await libSave(page);
   await expect(page.locator("#libraryStatus")).toHaveText("Sermão salvo na biblioteca.");
   await expect(page.locator("#libraryEmpty")).toBeHidden();
   await expect(page.locator("#libraryList li")).toHaveCount(1);
@@ -310,10 +310,8 @@ test("[H-2.5] every feature of the old page lives in the panel, Google Drive and
   await openApp(page);
   await openLibraryPanel(page);
   await expect(page.locator("#libTabs")).toHaveCount(0);
-  for (const id of ["btnLibSave", "btnLibExport", "btnLoadExample", "libCurrentTitle", "btnLibMenu"]) {
-    await expect(page.locator(`#libraryPanel #${id}`), id).toBeVisible();
-  }
-  for (const id of ["fileInput", "libraryStatus", "libraryImportResult", "storageUnavailable", "libraryEmpty", "libraryList", "miOpenComputer"]) {
+  await expect(page.locator("#libraryPanel #btnLibMenu")).toBeVisible();
+  for (const id of ["fileInput", "libraryStatus", "libraryImportResult", "storageUnavailable", "libraryEmpty", "libraryList", "miSaveLibrary", "miSaveFile", "miOpenComputer", "miLoadExample", "libSaveDialog", "libDeleteDialog"]) {
     await expect(page.locator(`#libraryPanel #${id}`), id).toHaveCount(1);
   }
   await expect(page.locator("#libNew")).toHaveCount(0);
@@ -322,7 +320,7 @@ test("[H-2.5] every feature of the old page lives in the panel, Google Drive and
   await page.reload();
   await openLibraryPanel(page);
   await page.locator("#btnLibMenu").click();
-  await expect(page.locator("#libMenu [role=menuitem]:visible")).toHaveText(["Abrir sermão do computador…", "Conectar ao Google Drive"]);
+  await expect(page.locator("#libMenu [role=menuitem]:visible")).toContainText(["Salvar na biblioteca", "Salvar arquivo no computador", "Abrir sermão do computador…", "Carregar sermão de exemplo", "Conectar ao Google Drive"]);
 });
 
 test("[H-2.8] #/biblioteca is a deep link: it becomes #/ and opens the panel over the presenter, from anywhere", async ({ page }) => {
@@ -405,7 +403,7 @@ for (const theme of ["light", "dark"]) {
     await openLibraryPanel(page);
     await settled(page);
     await expect(libraryPanel(page)).toHaveCSS("background-color", toRgbString(await cssVar(page, "--panel")));
-    expect(await check(page, "#libraryPanel :is(p, h2, h3, a, li, button, span.lib-meta, .hint)", `${theme} panel`)).toBeGreaterThan(5);
+    expect(await check(page, "#libraryPanel :is(p, h2, h3, a, li, button, span.lib-meta, .hint)", `${theme} panel`)).toBeGreaterThan(2);
 
     const accented = sermon({ id: "com-cor", title: "Com cor" });
     accented.appearance = { accent: "#f08a6c" };
@@ -418,7 +416,7 @@ for (const theme of ["light", "dark"]) {
     await expect(page.locator("#btnLibraryClose")).toBeFocused();
     const accent = toRgbString(await cssVar(page, "--accent"));
     await expect(page.locator("#btnLibraryClose")).toHaveCSS("outline-color", accent);
-    expect(await check(page, "#libraryPanel :is(p, h2, h3, a, li, button, span.lib-meta, .hint)", `${theme} panel, custom accent`)).toBeGreaterThan(5);
+    expect(await check(page, "#libraryPanel :is(p, h2, h3, a, li, button, span.lib-meta, .hint)", `${theme} panel, custom accent`)).toBeGreaterThan(2);
   });
 }
 
@@ -534,17 +532,19 @@ test.describe("an English browser", () => {
   test.use({ locale: "en-US" });
 
   test("[H-3.3][H-2.6][H-2.7] the panel in English: heading, warning, empty state, close button, sections", async ({ page }) => {
-    await openApp(page);
+    await openApp(page, { sermon: sermonA(), dirty: true });
     await openLibraryPanel(page);
     await expect(heading(page)).toHaveText("Saved sermons");
-    await expect(page.locator("#storageNotice")).toHaveText(NOTICE_EN);
-    await expect(page.locator("#storageNotice")).toBeVisible();
     await expect(page.locator("#libraryEmpty")).toHaveText("No saved sermons yet.");
     await expect(page.locator("#btnLibraryClose")).toHaveAttribute("aria-label", "Close");
     await expect(page.locator("#btnLibraryClose")).toHaveAttribute("title", "Close (Esc)");
     await expect(page.locator("#btnLibMenu")).toHaveAttribute("aria-label", "More options");
     await page.locator("#btnLibMenu").click();
     await expect(page.locator("#miOpenComputer")).toHaveText("Open a sermon from this computer…");
+    await expect(page.locator("#miSaveLibrary")).toHaveText("Save to library");
+    await page.locator("#miSaveLibrary").click();
+    await expect(page.locator("#storageNotice")).toHaveText(NOTICE_EN);
+    await expect(page.locator("#storageNotice")).toBeVisible();
     await expect(burger(page)).toHaveAttribute("aria-label", "Saved sermons");
   });
 });

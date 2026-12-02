@@ -185,8 +185,7 @@ test("[D-7] Abrir do Google Drive lists the app's .srm files and opens one like 
   await pick(page, "#miDriveConnect");
   await expect(status(page)).toHaveText("1 sermão encontrado no Google Drive.");
   const item = driveCards(page);
-  await expect(item.locator(".lib-name")).toHaveText("Sermão A");
-  await expect(item.locator(".lib-meta")).toHaveText(/^Sl 1 · salvo em /);
+  await expect(item.locator(".lib-open")).toHaveAttribute("title", /^Sermão A · Sl 1 · salvo em /);
   await expect(item.locator(".lib-src")).toHaveAttribute("aria-label", "Google Drive");
   await expect(item.locator(".lib-thumb .slide.capa .titulo")).toHaveText("Sermão A");
   await item.getByRole("button", { name: "Abrir Sermão A", exact: true }).click();
@@ -310,7 +309,7 @@ test("[D-11] a file saved before the summary existed shows its file name as the 
   await openLibrary(page);
   await pick(page, "#miDriveConnect");
   const item = driveCards(page);
-  await expect(item.locator(".lib-name")).toHaveText("antigo");
+  await expect(item.locator(".lib-open")).toHaveAttribute("title", /^antigo/);
 });
 
 test("[D-12] the trash button asks first, then moves the file to Drive's trash and refreshes the list", async ({ page }) => {
@@ -335,7 +334,8 @@ test("[D-12] the trash button asks first, then moves the file to Drive's trash a
   await trash.click();
   await page.locator("#btnLibDeleteConfirm").click();
   await expect(status(page)).toHaveText("“Sermão A” foi movido para a lixeira do Google Drive.");
-  await expect(driveCards(page).locator(".lib-name")).toHaveText(["Sermão B"]);
+  await expect(driveCards(page)).toHaveCount(1);
+  await expect(driveCards(page).locator(".lib-open")).toHaveAttribute("aria-label", "Abrir Sermão B");
   expect(drive.files.find((f) => f.name === "a.srm").trashed).toBe(true);
   expect(drive.files.find((f) => f.name === "b.srm").trashed).toBeUndefined();
 });

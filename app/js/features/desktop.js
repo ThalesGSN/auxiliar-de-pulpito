@@ -32,11 +32,10 @@ function prepareDesktop() {
     if (desktop.window) desktop.window.onFullScreen((full) => document.documentElement.classList.toggle("mac-fullscreen", full === true));
   }
   // no browser library on the desktop: the sermons folder is the only place, so the browser-only notes and wording go away
-  $("storageNotice").hidden = true;
   $("editorStorageNotice").hidden = true;
-  $("btnLibSave").textContent = t("Salvar");
+  $("miSaveLibrary").textContent = t("Salvar");
+  $("miLoadExample").hidden = true;
   $("btnEditorSave").textContent = t("Salvar");
-  $("exampleToolbar").hidden = true;
   $("autosaveToggle").hidden = false;
   $("desktopFolderNotice").hidden = false;
   $("desktopVersion").textContent = MSG.version(desktop.version);
@@ -126,7 +125,6 @@ async function desktopManualSave() {
   if (sermonsEqual(S.working.sermon, sermon)) {
     S.working.dirty = false;
     writeWorkingCopy(S.storage, S.working);
-    $("libCurrentDirty").hidden = true;
   }
   refreshAutosaveHint();
   showToastText(MSG.saved);
@@ -167,7 +165,6 @@ function onAutosaved(saved) {
   if (!saved || saved.id !== S.working.sermon.id || saved.rev !== autosaveRevision || !S.working.dirty) return;
   S.working.dirty = false;
   writeWorkingCopy(S.storage, S.working);
-  $("libCurrentDirty").hidden = true;
 }
 
 async function onAutosaveError() {

@@ -48,17 +48,14 @@ const iconButton = (action, name, label, extra = "") =>
 function libraryCard(item) {
   const saved = new Date(item.savedAt);
   const savedText = Number.isNaN(saved.getTime()) ? "" : t("salvo em {date}", { date: formatDateTimeBR(saved) });
-  const meta = item.invalid ? MSG.invalidFile : [item.passage, savedText].filter(Boolean).join(" · ");
+  const hover = [item.title, item.invalid ? MSG.invalidFile : item.passage, savedText].filter(Boolean).join(" · ");
   const source = SOURCES[item.source];
-  const current = item.id && item.id === S.working.sermon.id;
-  const thumb = el("span", { class: "lib-thumb ed-thumb-view", "aria-hidden": "true" }, el("span", { class: "ed-frame lib-frame" }));
+  const current = Boolean(item.id) && item.id === S.working.sermon.id;
+  // the cover already shows the title and the passage, so the card only needs the picture
+  const thumb = el("span", { class: "lib-thumb ed-thumb-view" }, el("span", { class: "ed-frame lib-frame" }), item.invalid && el("span", { class: "lib-bad" }, MSG.invalidFile));
   return el(
-    "li", { class: "lib-card", "data-source": item.source, "data-key": item.key, "data-id": item.id, "data-invalid": item.invalid ? "true" : null },
-    el(
-      "button", { type: "button", class: "lib-open", "data-action": "open", "aria-label": t("Abrir {title}", { title: item.title }) },
-      thumb,
-      el("span", { class: "lib-info" }, el("span", { class: "lib-name" }, item.title), el("span", { class: "lib-meta" }, meta), current && el("span", { class: "lib-current" }, t("(atual)")))
-    ),
+    "li", { class: "lib-card", "data-source": item.source, "data-key": item.key, "data-id": item.id, "data-current": current ? "true" : null, "data-invalid": item.invalid ? "true" : null },
+    el("button", { type: "button", class: "lib-open", "data-action": "open", "aria-label": t("Abrir {title}", { title: item.title }), title: hover }, thumb),
     el(
       "div", { class: "lib-foot" },
       el("span", { class: "lib-src", title: source.label(), role: "img", "aria-label": source.label() }, icon(source.icon)),
@@ -132,9 +129,6 @@ function observeCovers(cards) {
 }
 
 export function renderLibrary() {
-  $("libCurrentTitle").textContent = S.working.sermon.title;
-  $("libCurrentExample").hidden = !isExampleSermon(S.working.sermon);
-  $("libCurrentDirty").hidden = !S.working.dirty;
   const items = libraryItems();
   $("libraryEmpty").hidden = items.length > 0;
   const list = $("libraryList");
@@ -142,10 +136,36 @@ export function renderLibrary() {
   const cards = items.map(libraryCard);
   appendNodes(list, cards);
   observeCovers(cards);
+  fitThumbs();
   syncLibMenu();
 }
 
+/** The covers are drawn 1280 px wide and scaled down: the scale follows the width the grid gives them (set as a CSS variable). */
+export function fitThumbs() {
+  const thumb = $("libraryList").querySelector(".lib-thumb");
+  const width = thumb ? thumb.offsetWidth : 0;
+  if (width > 0) $("libraryList").style.setProperty("--ed-thumb-scale", String(width / 1280));
+}
+
 /* -- the buttons on a card -- */
+
+/** The warning before saving in this browser (web only): resolves true when the person confirms. */
+function askSave() {
+  $("libSaveDialog").showModal();
+  $("btnLibSaveCancel").focus();
+  return new Promise((resolve) => {
+    saveDone = resolve;
+  });
+}
+let saveDone = null;
+
+function finishSave(confirmed) {
+  if (!saveDone) return;
+  const done = saveDone;
+  saveDone = null;
+  if ($("libSaveDialog").open) $("libSaveDialog").close();
+  done(confirmed);
+}
 
 /** The delete box: resolves true when the person confirms. */
 function askDelete(item) {
@@ -267,9 +287,17 @@ function onLibMenuKey(e) {
 }
 
 /** A pick from the ⋯ menu. */
-export function pickLibMenu(id) {
+export async function pickLibMenu(id) {
   toggleLibMenu(false);
+  const status = $("libraryStatus");
+  if (id === "miSaveLibrary") {
+    // on the web the sermon goes to this browser's storage, which is not permanent: say so first
+    if (!desktop && !isExampleSermon(S.working.sermon) && !(await askSave())) return $("btnLibMenu").focus({ preventScroll: true });
+    return hooks.saveToLibrary(status);
+  }
+  if (id === "miSaveFile") return hooks.exportWorking(status);
   if (id === "miOpenComputer") return desktop ? hooks.desktopOpenFile?.() : $("fileInput").click();
+  if (id === "miLoadExample") return loadExample();
   if (id === "miDriveConnect") return driveRunners.list();
   if (id === "miDriveSave") return driveRunners.save();
   if (id === "miDriveDisconnect") return disconnectDrive();
@@ -290,6 +318,7 @@ export function openLibrary({ opener = document.activeElement } = {}) {
   document.title = `${t("Sermões salvos")} · ${APP_TITLE}`;
   libraryOpener = opener;
   $("libraryBody").scrollTop = 0;
+  fitThumbs();
   $("libraryHeading").focus({ preventScroll: true });
 }
 
@@ -311,7 +340,7 @@ const LIBRARY_FOCUSABLE = 'a[href], button:not(:disabled), input:not([type=hidde
 /** While the panel is open: Esc closes it and Tab stays inside it. */
 function handleLibraryKey(e) {
   if (!libraryOpen()) return;
-  if ($("libDeleteDialog").open) return; // the box handles its own keys
+  if (document.querySelector("#libraryPanel dialog[open]")) return; // a box handles its own keys
   if (menuOpen() && onLibMenuKey(e)) return;
   if (e.key === "Escape") {
     e.preventDefault();
@@ -330,5 +359,5 @@ function handleLibraryKey(e) {
 }
 
 // Other chunks reach these through the hooks registry (lazy.js).
-Object.assign(hooks, { closeLibrary, finishDelete, handleLibraryKey, libraryClick, libraryOpen, loadExample, openLibrary, openSermon, pickLibMenu, renderLibrary, toggleLibMenu });
+Object.assign(hooks, { closeLibrary, finishDelete, finishSave, fitThumbs, handleLibraryKey, libraryClick, libraryOpen, loadExample, openLibrary, openSermon, pickLibMenu, renderLibrary, toggleLibMenu });
 

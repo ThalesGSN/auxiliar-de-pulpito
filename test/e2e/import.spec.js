@@ -1,5 +1,5 @@
 const { test, expect } = require("@playwright/test");
-const { openApp, importText, go, workingCopy, answerNextDialog, readKey, trackErrors, failWrites, restoreWrites, KEYS } = require("./helpers/app");
+const { openApp, importText, go, workingCopy, answerNextDialog, readKey, trackErrors, failWrites, restoreWrites, KEYS, libSave } = require("./helpers/app");
 const { fixtureText, fixtureJson, promptExampleText } = require("./helpers/fixtures");
 const { sermon } = require("./helpers/sermons");
 
@@ -167,7 +167,7 @@ test("[N-5.3] a different sermon with a repeated id is renamed with a warning; t
   await expect(summary(page)).toHaveText("Sermão “Sermão A” carregado com 1 slide.");
   expect((await workingCopy(page)).sermon.id).toBe("mesmo-id");
   await go(page, "#/biblioteca");
-  await page.locator("#btnLibSave").click();
+  await libSave(page);
   await expect(page.locator("#libraryStatus")).toHaveText("Sermão salvo na biblioteca.");
 
   await importText(page, fixtureText("collision-b.json"));

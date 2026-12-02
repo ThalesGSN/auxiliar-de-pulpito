@@ -35,7 +35,7 @@ test("Abrir arquivo: a file identical to one in the folder (same id) just opens 
   await win.locator("#btnLibMenu").click();
   await win.locator("#miOpenComputer").click();
   await expect(win.locator("#libraryImportResult")).toHaveAttribute("data-state", "success");
-  await expect(win.locator("#libCurrentTitle")).toHaveText("Duplicado");
+  await expect.poll(() => win.evaluate(() => JSON.parse(localStorage.getItem("pulpito-app:current") || "{}").sermon?.title)).toBe("Duplicado");
   expect((await current(win)).sermon.id).toBe("dup");
   errors.assertNone();
 });
@@ -53,7 +53,7 @@ test("Abrir arquivo: a different sermon with an id already in the folder is impo
   await win.locator("#btnLibMenu").click();
   await win.locator("#miOpenComputer").click();
   await expect(win.locator("#libraryImportResult")).toHaveAttribute("data-state", "success");
-  await expect(win.locator("#libCurrentTitle")).toHaveText("Outro conteúdo");
+  await expect.poll(() => win.evaluate(() => JSON.parse(localStorage.getItem("pulpito-app:current") || "{}").sermon?.title)).toBe("Outro conteúdo");
   const id = (await current(win)).sermon.id;
   expect(id).not.toBe("dup");
   expect(id).toMatch(/^dup/);

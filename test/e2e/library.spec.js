@@ -1,5 +1,5 @@
 const { test, expect } = require("@playwright/test");
-const { openApp, go, workingCopy, readKey, rawKey, answerNextDialog, importText, failWrites, restoreWrites } = require("./helpers/app");
+const { openApp, go, workingCopy, readKey, rawKey, answerNextDialog, importText, failWrites, restoreWrites, libMenu, libSave } = require("./helpers/app");
 const { sermon, cover, item, sessionState } = require("./helpers/sermons");
 const { fixtureText } = require("./helpers/fixtures");
 
@@ -36,33 +36,40 @@ async function openLibrary(page, options = {}) {
   await expect(page.locator("#libraryPanel")).toBeVisible();
 }
 
-test("[N-11.2] #storageNotice always shows the non-permanence warning", { tag: ["@mobile"] }, async ({ page }) => {
-  await openLibrary(page);
-  await expect(page.locator("#storageNotice")).toBeVisible();
+test("[N-11.2] saving in the browser first shows the non-permanence warning in a small dialog; Cancelar saves nothing", { tag: ["@mobile"] }, async ({ page }) => {
+  await openLibrary(page, { sermon: sermonA(), dirty: true });
+  await expect(page.locator("#storageNotice")).toBeHidden();
+  await libMenu(page, "#miSaveLibrary");
+  await expect(page.locator("#libSaveDialog")).toBeVisible();
   await expect(page.locator("#storageNotice")).toHaveText(NOTICE);
   await expect(page.locator("#storageNotice")).toHaveAttribute("role", "note");
+  await page.locator("#btnLibSaveCancel").click();
+  await expect(page.locator("#libSaveDialog")).toBeHidden();
+  expect(await readKey(page, "pulpito-app:library")).toBeNull();
+  await libMenu(page, "#miSaveLibrary");
+  await page.keyboard.press("Escape");
+  await expect(page.locator("#libSaveDialog")).toBeHidden();
+  await expect(page.locator("#libraryPanel")).toBeVisible();
+  expect(await readKey(page, "pulpito-app:library")).toBeNull();
 });
 
-test("[N-11.2] the notice stays visible with saved sermons too", async ({ page }) => {
+test("[N-11.2] the panel itself carries no warning, with or without saved sermons", async ({ page }) => {
   await openLibrary(page, { seed: { "pulpito-app:library": LIB() } });
-  await expect(page.locator("#storageNotice")).toHaveText(NOTICE);
+  await expect(page.locator("#storageNotice")).toBeHidden();
   await expect(page.locator("#libraryList li")).toHaveCount(2);
 });
 
-test("[N-11.1][N-3.2][H-2.5] the page for the example: headings, current sermon, labels, buttons and the empty list", async ({ page }) => {
+test("[N-11.1][N-3.2][H-2.5] the panel: heading, no current-sermon block, every action in the ⋯ menu, and the empty list", async ({ page }) => {
   await openLibrary(page);
   await expect(page.locator("#libraryHeading")).toHaveText("Sermões salvos");
-  await expect(page.locator("#libraryPanel h3:visible")).toHaveText(["Sermão atual"]);
+  await expect(page.locator("#libraryPanel h3:visible")).toHaveCount(0);
+  await expect(page.locator("#libCurrent")).toHaveCount(0);
+  await expect(page.locator("#libraryPanel .toolbar:visible")).toHaveCount(0);
   await expect(page.locator("#libTabs")).toHaveCount(0);
-  await expect(page.locator("#libCurrentTitle")).toHaveText("Sem área VIP na casa do Rei");
-  await expect(page.locator("#libCurrentExample")).toHaveText("Sermão de exemplo");
-  await expect(page.locator("#libCurrentExample")).toBeVisible();
-  await expect(page.locator("#libCurrentDirty")).toBeHidden();
-  await expect(page.locator("#btnLibSave")).toHaveText("Salvar na biblioteca");
-  await expect(page.locator("#btnLibExport")).toHaveText("Salvar arquivo no computador");
-  await expect(page.locator("#btnLoadExample")).toHaveText("Carregar sermão de exemplo");
   await page.locator("#btnLibMenu").click();
-  await expect(page.locator("#miOpenComputer")).toHaveText("Abrir sermão do computador…");
+  await expect(page.locator("#libMenu [role=menuitem]:visible")).toHaveText([
+    "Salvar na biblioteca", "Salvar arquivo no computador", "Abrir sermão do computador…", "Carregar sermão de exemplo", "Conectar ao Google Drive",
+  ]);
   await page.keyboard.press("Escape");
   await expect(page.locator("#libMenu")).toBeHidden();
   await expect(page.locator("#libNew")).toHaveCount(0);
@@ -72,24 +79,16 @@ test("[N-11.1][N-3.2][H-2.5] the page for the example: headings, current sermon,
   await expect(page.locator("#libraryList li")).toHaveCount(0);
 });
 
-test("[N-11.1] a user's own sermon is not labeled as the example; unsaved changes are flagged", async ({ page }) => {
-  await openLibrary(page, { sermon: sermonA(), dirty: true });
-  await expect(page.locator("#libCurrentTitle")).toHaveText("Estudo A");
-  await expect(page.locator("#libCurrentExample")).toBeHidden();
-  await expect(page.locator("#libCurrentDirty")).toBeVisible();
-  await expect(page.locator("#libCurrentDirty")).toHaveText("Alterações não salvas");
-});
-
-test("[N-11.1] saving adds the entry (name, passage, date, current marker) and clears the unsaved mark", async ({ page }) => {
+test("[N-11.1] saving adds the card (cover, source icon, edit and delete) and marks the current one", async ({ page }) => {
   await openLibrary(page, { sermon: sermonA(), dirty: true, clock: true });
-  await page.locator("#btnLibSave").click();
+  await libSave(page);
   await expect(status(page)).toHaveText("Sermão salvo na biblioteca.");
-  await expect(page.locator("#libCurrentDirty")).toBeHidden();
   await expect(page.locator("#libraryEmpty")).toBeHidden();
   const row = itemOf(page, "estudo-a");
-  await expect(row.locator(".lib-name")).toHaveText("Estudo A");
-  await expect(row.locator(".lib-meta")).toHaveText("Sl 1 · salvo em 01/03/2026 15:00");
-  await expect(row.locator(".lib-current")).toHaveText("(atual)");
+  await expect(row.locator(".lib-thumb .slide.capa .titulo")).toHaveText("Estudo A");
+  await expect(row.locator(".lib-name, .lib-meta")).toHaveCount(0); // the cover already says it
+  await expect(row.locator(".lib-open")).toHaveAttribute("title", "Estudo A · Sl 1 · salvo em 01/03/2026 15:00");
+  await expect(row).toHaveAttribute("data-current", "true");
   await expect(row.getByRole("button", { name: "Abrir Estudo A", exact: true })).toBeVisible();
   await expect(row.getByRole("button", { name: "Editar Estudo A", exact: true })).toBeVisible();
   await expect(row.getByRole("button", { name: "Excluir Estudo A", exact: true })).toBeVisible();
@@ -98,17 +97,27 @@ test("[N-11.1] saving adds the entry (name, passage, date, current marker) and c
   expect((await readKey(page, "pulpito-app:library")).entries).toHaveLength(1);
 });
 
-test("[N-11.1] an entry without a passage shows only the date; saving again updates the same entry", async ({ page }) => {
+test("[lib-rail] a card is a square and its cover fills the card's width", async ({ page }) => {
+  await openLibrary(page, { seed: { "pulpito-app:library": LIB() } });
+  const card = await itemOf(page, "estudo-a").boundingBox();
+  const thumb = await itemOf(page, "estudo-a").locator(".lib-thumb").boundingBox();
+  expect(Math.abs(card.width - card.height)).toBeLessThanOrEqual(1);
+  expect(thumb.width).toBeGreaterThan(card.width - 20);
+  expect(thumb.width).toBeGreaterThan(130);
+  expect(thumb.width / thumb.height).toBeCloseTo(1.6, 1);
+});
+
+test("[N-11.1] an entry without a passage has only the date in its tooltip; saving again updates the same entry", async ({ page }) => {
   await openLibrary(page, { sermon: sermon({ id: "sem-passagem", title: "Sem passagem", passage: "" }), clock: true });
-  await page.locator("#btnLibSave").click();
-  await expect(itemOf(page, "sem-passagem").locator(".lib-meta")).toHaveText("salvo em 01/03/2026 15:00");
-  await page.locator("#btnLibSave").click();
+  await libSave(page);
+  await expect(itemOf(page, "sem-passagem").locator(".lib-open")).toHaveAttribute("title", "Sem passagem · salvo em 01/03/2026 15:00");
+  await libSave(page);
   await expect(page.locator("#libraryList li")).toHaveCount(1);
 });
 
 test("[N-3.5][N-11.1] saving the example is refused with the explanation", async ({ page }) => {
   await openLibrary(page);
-  await page.locator("#btnLibSave").click();
+  await libSave(page, { warn: false });
   await expect(status(page)).toHaveText("O sermão de exemplo está sempre disponível e não precisa ser salvo. Edite-o para criar a sua cópia.");
   await expect(page.locator("#libraryEmpty")).toBeVisible();
   expect(await readKey(page, "pulpito-app:library")).toBeNull();
@@ -118,9 +127,9 @@ test("[N-11.1] the list is ordered by date, newest first, and marks only the cur
   await openLibrary(page, { sermon: sermonB(), seed: { "pulpito-app:library": LIB() } });
   await expect(page.locator("#libraryList li.lib-card")).toHaveCount(2);
   expect(await page.locator("#libraryList li.lib-card").evaluateAll((els) => els.map((e) => e.dataset.id))).toEqual(["estudo-a", "estudo-b"]);
-  await expect(itemOf(page, "estudo-b").locator(".lib-current")).toBeVisible();
-  await expect(itemOf(page, "estudo-a").locator(".lib-current")).toHaveCount(0);
-  await expect(itemOf(page, "estudo-a").locator(".lib-meta")).toHaveText("Sl 1 · salvo em 02/02/2026 07:00");
+  await expect(itemOf(page, "estudo-b")).toHaveAttribute("data-current", "true");
+  await expect(itemOf(page, "estudo-a")).not.toHaveAttribute("data-current", "true");
+  await expect(itemOf(page, "estudo-a").locator(".lib-open")).toHaveAttribute("title", "Estudo A · Sl 1 · salvo em 02/02/2026 07:00");
 });
 
 test("[N-11.1][R-8.4] opening an entry presents it and resumes its own session", async ({ page }) => {
@@ -134,8 +143,7 @@ test("[N-11.1][R-8.4] opening an entry presents it and resumes its own session",
   expect((await workingCopy(page)).sermon.id).toBe("estudo-b");
   expect((await workingCopy(page)).dirty).toBe(false);
   await go(page, "#/biblioteca");
-  await expect(page.locator("#libCurrentTitle")).toHaveText("Estudo B");
-  await expect(itemOf(page, "estudo-b").locator(".lib-current")).toBeVisible();
+  await expect(itemOf(page, "estudo-b")).toHaveAttribute("data-current", "true");
 });
 
 test("[N-11.1][N-11.4] deleting: dismiss keeps it; accept removes the entry and the sermon's stored session and reading text", async ({ page }) => {
@@ -159,7 +167,6 @@ test("[N-11.1][N-11.4] deleting: dismiss keeps it; accept removes the entry and 
   expect(await rawKey(page, "pulpito:estudo-a")).toBeNull();
   expect(await rawKey(page, "pulpito:estudo-a:leitura")).toBeNull();
   expect(await rawKey(page, "pulpito:estudo-b")).not.toBeNull();
-  await expect(page.locator("#libCurrentDirty")).toBeHidden();
 });
 
 test("[N-11.3][N-11.4] deleting the saved copy of the current sermon marks it as unsaved again and keeps its stored data", async ({ page }) => {
@@ -167,17 +174,15 @@ test("[N-11.3][N-11.4] deleting the saved copy of the current sermon marks it as
     sermon: sermonB(),
     seed: { "pulpito-app:library": LIB(), "pulpito:estudo-b": sessionState({ i: 2, started: true }) },
   });
-  await expect(page.locator("#libCurrentDirty")).toBeHidden();
   await confirmDelete(page, "Estudo B");
   await expect(itemOf(page, "estudo-b")).toHaveCount(0);
-  await expect(page.locator("#libCurrentDirty")).toBeVisible();
   expect((await workingCopy(page)).dirty).toBe(true);
   expect(await rawKey(page, "pulpito:estudo-b")).not.toBeNull();
 });
 
 test("[N-3.3][N-11.3] Carregar sermão de exemplo goes straight to the labeled example when nothing is unsaved", async ({ page }) => {
   await openLibrary(page, { sermon: sermonA() });
-  await page.locator("#btnLoadExample").click();
+  await libMenu(page, "#miLoadExample");
   await expect(body(page)).toHaveAttribute("data-view", "presenter");
   await expect(page.locator("#exampleBadge")).toHaveText("Sermão de exemplo");
   await expect(page.locator("#stage .capa h1.titulo")).toHaveText("Sem área VIP na casa do Rei");
@@ -188,7 +193,7 @@ test("[N-3.3][N-11.3][N-11.4][H-2.3] loading the example or an entry while unsav
   await openLibrary(page, { sermon: sermonA(), dirty: true, seed: { "pulpito-app:library": library(entry(sermonB(), "Estudo B", B_AT)) } });
 
   const first = answerNextDialog(page, "dismiss");
-  await page.locator("#btnLoadExample").click();
+  await libMenu(page, "#miLoadExample");
   expect((await first).message).toBe(MSG_UNSAVED("Estudo A"));
   await expect(body(page)).toHaveAttribute("data-view", "presenter");
   await expect(page.locator("#libraryPanel")).toBeVisible();
@@ -222,11 +227,10 @@ test("[N-12.3] when the browser refuses the library write, saving shows the mess
       return original.call(this, key, value);
     };
   });
-  await page.locator("#btnLibSave").click();
+  await libSave(page);
   await expect(status(page)).toHaveText(
     "Não foi possível salvar na biblioteca: o armazenamento do navegador está cheio ou indisponível. Use “Salvar arquivo” para guardar um arquivo."
   );
-  await expect(page.locator("#libCurrentDirty")).toBeVisible();
   await expect(page.locator("#libraryList li")).toHaveCount(0);
   expect((await workingCopy(page)).dirty).toBe(true);
 });
@@ -236,12 +240,12 @@ test("[N-11.1][N-5.3] a saved sermon and an imported one with the same id never 
   await importText(page, fixtureText("collision-a.json"));
   await expect(page.locator("body")).toHaveAttribute("data-view", "presenter");
   await go(page, "#/biblioteca");
-  await page.locator("#btnLibSave").click();
+  await libSave(page);
   await importText(page, fixtureText("collision-b.json"));
   // The id collision is a warning, so the import stays on the prompt page to show it.
   await expect(page.locator("#jsonResult ul.import-issues.warnings")).toBeVisible();
   await go(page, "#/biblioteca");
-  await page.locator("#btnLibSave").click();
+  await libSave(page);
   expect(await page.locator("#libraryList li.lib-card").evaluateAll((els) => els.map((e) => e.dataset.id).sort())).toEqual(["mesmo-id", "mesmo-id-2"]);
 });
 
@@ -288,7 +292,6 @@ test("[14.4] deleting the current sermon's entry with a failed write does not ma
   await confirmDelete(page, "Estudo B");
   await expect(status(page)).toHaveText(MSG_LIBRARY_WRITE_FAILED);
   await expect(itemOf(page, "estudo-b")).toHaveCount(1);
-  await expect(page.locator("#libCurrentDirty")).toBeHidden();
   expect((await workingCopy(page)).dirty).toBe(false);
 });
 
@@ -302,12 +305,12 @@ test("[14.16][N-11.1] an entry whose savedAt is not a valid date omits 'salvo em
   const good = entry(sermonB(), "Estudo B", B_AT);
   await openLibrary(page, { seed: { "pulpito-app:library": library(bad, empty, good) } });
   await expect(page.locator("#libraryList li.lib-card")).toHaveCount(3);
-  await expect(itemOf(page, "estudo-a").locator(".lib-meta")).toHaveText("Sl 1");
-  await expect(itemOf(page, "sem-passagem").locator(".lib-meta")).toHaveText("");
-  await expect(itemOf(page, "estudo-b").locator(".lib-meta")).toHaveText("Sl 2 · salvo em 01/02/2026 07:00");
+  await expect(itemOf(page, "estudo-a").locator(".lib-open")).toHaveAttribute("title", "Estudo A · Sl 1");
+  await expect(itemOf(page, "sem-passagem").locator(".lib-open")).toHaveAttribute("title", "Sem passagem");
+  await expect(itemOf(page, "estudo-b").locator(".lib-open")).toHaveAttribute("title", "Estudo B · Sl 2 · salvo em 01/02/2026 07:00");
   await expect(page.locator("#libraryPanel")).not.toContainText("NaN");
   await expect(page.locator("#libraryPanel")).not.toContainText("Invalid");
-  await expect(itemOf(page, "estudo-a").locator(".lib-meta")).not.toContainText("salvo em");
+  await expect(itemOf(page, "estudo-a").locator(".lib-open")).not.toHaveAttribute("title", /salvo em/);
 });
 
 // ---------------------------------------------------------------------------
@@ -335,7 +338,7 @@ test("[lib-rail] the ⋯ menu holds opening from the computer and connecting to 
   await openLibrary(page);
   await page.locator("#btnLibMenu").click();
   await expect(page.locator("#btnLibMenu")).toHaveAttribute("aria-expanded", "true");
-  await expect(page.locator("#libMenu [role=menuitem]:visible")).toHaveText(["Abrir sermão do computador…", "Conectar ao Google Drive"]);
+  await expect(page.locator("#libMenu [role=menuitem]:visible")).toContainText(["Abrir sermão do computador…", "Conectar ao Google Drive"]);
   const chooser = page.waitForEvent("filechooser");
   await page.locator("#miOpenComputer").click();
   await chooser;

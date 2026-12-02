@@ -57,7 +57,7 @@ test(
     expect(offenders, "requests to other origins").toEqual([]);
     // Besides the page, the browser may fetch the app's own manifest and icons (N-1.7).
     // The Design dialog shows each font in itself, so opening it fetches the OpenDyslexic file (same origin).
-    const PWA = /^app\/(manifest\.webmanifest|sw\.js|css\/index\.css|js\/[a-z0-9\/.-]+\.js|i18n\/(en|pt-BR)\.json|icons\/icon-[a-z0-9-]+\.png|fonts\/opendyslexic-(400|700)\.woff2)$/;
+    const PWA = /^app\/(manifest\.webmanifest|sw\.js|css\/index\.css|js\/[a-z0-9\/.-]+\.js|i18n\/(en|pt-BR)\.json|assets\/examples\/(en|pt-BR)\.json|icons\/icon-[a-z0-9-]+\.png|fonts\/opendyslexic-(400|700)\.woff2)$/;
     const sameOrigin = [...new Set(urls.filter((u) => u.startsWith(ORIGIN)))];
     expect(sameOrigin, "the page itself is requested").toContain(ORIGIN + "app/index.html");
     const others = sameOrigin.filter((u) => u !== ORIGIN + "app/index.html" && !PWA.test(u.slice(ORIGIN.length)));

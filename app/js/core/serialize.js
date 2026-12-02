@@ -14,7 +14,7 @@ export function readSermonText(text) {
   const source = isString(text) ? text : "";
   const failure = (error) => ({ ok: false, sermon: null, errors: [error], warnings: [] });
   if (source.length > LIMITS.maxTextChars) {
-    return failure(plainIssue("too-large", t("O texto é grande demais ({length} caracteres; máximo {max}).", { length: source.length, max: LIMITS.maxTextChars })));
+    return failure(plainIssue("too-large", t("validate.text.tooLarge", { length: source.length, max: LIMITS.maxTextChars })));
   }
   const extracted = extractJson(source);
   return extracted.ok ? validateSermon(extracted.value) : failure(extracted.error);

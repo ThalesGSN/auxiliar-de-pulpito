@@ -9,8 +9,9 @@ app/
 ├── index.html              <head> metas + CSP, <link css>, <script type=module src=js/boot.js>, <link modulepreload> list, the body markup
 ├── css/index.css           all styles (section comments in Portuguese: capa, painel lateral, biblioteca, editor…)
 ├── i18n/
-│   ├── pt-BR.json          { messages: {}, example: <example sermon> }   Portuguese is the source text, so no messages
-│   └── en.json             { messages: { "<pt text>": "<English>" }, example: <English example sermon> }
+│   ├── pt-BR.json          { messages: { "<key>": "<Portuguese>" } }   same keys as en.json (a test checks it)
+│   └── en.json             { messages: { "<key>": "<English>" } }
+├── assets/examples/        pt-BR.json, en.json: the example sermons, fetched only when needed (`i18n.js` loadExample)
 ├── js/                     the app (this file's map below); js/package.json = { "type": "module" }
 ├── sw.js                   service worker: network first, offline fallback; SHELL = every file the app can load
 ├── manifest.webmanifest, icons/, fonts/ (OpenDyslexic)
@@ -45,7 +46,7 @@ app/
 | Keyboard and touch in the presenter | `presenter/input.js` (`handleKey`, `handleTouchStart/End`) |
 | Pure timer/session rules (elapsed, warn/late states, resolveTimers) | `core/timers.js`, `core/time.js` |
 | Routes (`#/`, `#/prompt`, `#/editar`, `#/novo`, `#/biblioteca`, `#/exemplo`) | `router.js` (`route`, lazy view entry, focus after load) |
-| Language (choose, load json, `t()`, switch button, translate static markup) | `i18n.js`, `language.js`, `core/locale.js`, `i18n/*.json` |
+| Language (choose, load json, `t()`, switch button, translate static markup) | `i18n.js`, `language.js`, `core/locale.js`, `i18n/*.json`; the example sermon: `assets/examples/*.json` |
 | Theme / accent / font applied to `<html>`, theme switch | `look.js` (before first paint), `appearance.js` (`applyLook`, `toggleTheme`), `core/appearance.js` (contrast math, presets, fonts) |
 | Working sermon, session, settings, library storage glue, `activate()` | `state.js`, `core/storage.js` |
 | Sermon JSON: parse, validate, canonical text | `core/json.js`, `core/validate.js`, `core/serialize.js`, `core/ids.js` |
@@ -60,7 +61,7 @@ app/
 | Web "download the desktop app" dialog | chunk **hint**: `features/download-hint.js` |
 | Editor ("Editar sermão") | chunk **editor**: `features/editor/*` (below) |
 | Editor operations on data (move/duplicate/delete slide, split/join entry, appearance change) | `core/editor-ops.js` (lazy); undo/redo history `core/history.js` (eager, `state.js` creates it) |
-| Messages shown to the user (Portuguese source text) | `messages.js` (`MSG`), plus `t("…")` calls next to the code |
+| Messages shown to the user (keys `msg.*`) | `messages.js` (`MSG`), plus `t("…")` calls next to the code |
 | DOM helpers (`$`, `el`, `on`, `renderInline`) | `dom.js` |
 
 ### The editor chunk (`js/features/editor/`)
@@ -74,7 +75,7 @@ shared popup menu · `toast.js` the "Desfazer" toast · `design.js` the Design a
 - CSP: `script-src 'self'; style-src 'self'`, so no inline scripts, no inline `<style>`, no `style="…"` attributes (set styles through
   `element.style` / CSS classes). `connect-src 'self' https://www.googleapis.com`.
 - Never use `innerHTML`/`outerHTML`/`insertAdjacentHTML`/`eval`/`new Function`/`DOMParser`. Text goes through `textContent`/`createTextNode`.
-- Allowed requests: Drive (`driveFetch`), the language file (`i18n.js`), and the two `import()` of `boot.js` and `lazy.js`. Any other `fetch(`/`import(` fails the test.
-- Every user-facing text is written in Portuguese and passed through `t()`; a new text needs an entry in `i18n/en.json`
-  (`test/unit/i18n.test.js` fails otherwise, and also for keys nothing uses).
+- Allowed requests: Drive (`driveFetch`), the language file and the example sermon (`i18n.js`), and the two `import()` of `boot.js` and `lazy.js`. Any other `fetch(`/`import(` fails the test.
+- Every user-facing text is a key (`area.thing`) passed through `t()` or put in the markup as `data-i18n*`; a new key needs a text in both
+  `i18n/pt-BR.json` and `i18n/en.json` (`test/unit/i18n.test.js` fails otherwise, and also for keys nothing uses). `index.html` keeps the English text as fallback.
 - `core/` has no DOM or browser globals (see `core/CLAUDE.md`).

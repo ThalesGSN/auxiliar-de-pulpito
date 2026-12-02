@@ -65,7 +65,7 @@ test("[desktop-seam] the web page makes no new requests: only the page, its mani
   await go(page, "#/");
   await page.locator("#btnStart").click();
   await page.waitForLoadState("networkidle");
-  const PWA = /^app\/(index\.html|manifest\.webmanifest|sw\.js|css\/index\.css|js\/[a-z0-9\/.-]+\.js|i18n\/(en|pt-BR)\.json|icons\/icon-[a-z0-9-]+\.png|fonts\/opendyslexic-(400|700)\.woff2)$/;
+  const PWA = /^app\/(index\.html|manifest\.webmanifest|sw\.js|css\/index\.css|js\/[a-z0-9\/.-]+\.js|i18n\/(en|pt-BR)\.json|assets\/examples\/(en|pt-BR)\.json|icons\/icon-[a-z0-9-]+\.png|fonts\/opendyslexic-(400|700)\.woff2)$/;
   const offenders = urls.filter((u) => !/^(data|blob|about):/.test(u) && !(u.startsWith(ORIGIN) && PWA.test(u.slice(ORIGIN.length).split(/[?#]/)[0])));
   expect(offenders).toEqual([]);
 });

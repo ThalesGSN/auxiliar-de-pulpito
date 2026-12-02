@@ -7,13 +7,13 @@ import { t } from "./locale.js";
 
 export const SMART_QUOTES = "“”‘’";
 export const REASON_TEXT = {
-  "unexpected-end": () => t("o texto terminou antes do fim do JSON"),
-  "smart-quote": () => t("aspas tipográficas (“ ” ‘ ’) não são válidas; use aspas retas (\")"),
-  "single-quote": () => t("aspas simples (') não são válidas; use aspas duplas (\")"),
-  "control-char": () => t("quebra de linha ou caractere de controle dentro de um texto"),
-  "invalid-escape": () => t("sequência de escape inválida"),
-  "trailing-comma": (e) => t("vírgula sobrando antes de “{closer}”", { closer: e.closer }),
-  "unexpected-char": (e) => t("caractere inesperado {char}", { char: describeChar(e.char) }),
+  "unexpected-end": () => t("json.truncated"),
+  "smart-quote": () => t("json.curlyQuotes"),
+  "single-quote": () => t("json.singleQuotes"),
+  "control-char": () => t("json.controlChar"),
+  "invalid-escape": () => t("json.badEscape"),
+  "trailing-comma": (e) => t("json.extraComma", { closer: e.closer }),
+  "unexpected-char": (e) => t("json.unexpectedChar", { char: describeChar(e.char) }),
 };
 export const ESCAPES = { '"': '"', "\\": "\\", "/": "/", b: "\b", f: "\f", n: "\n", r: "\r", t: "\t" };
 
@@ -28,9 +28,9 @@ export function syntaxIssue(text, failure) {
   const before = text.slice(0, failure.offset);
   const line = 1 + (before.match(/\n/g) || []).length;
   const column = failure.offset - before.lastIndexOf("\n");
-  const where = t("JSON inválido na linha {line}, coluna {column}: ", { line, column });
+  const where = t("json.syntaxPrefix", { line, column });
   const tooDeep = failure.reason === "too-deep";
-  const description = tooDeep ? t("níveis demais de aninhamento (máximo {max})", { max: LIMITS.maxDepth }) : REASON_TEXT[failure.reason](failure);
+  const description = tooDeep ? t("json.tooDeep", { max: LIMITS.maxDepth }) : REASON_TEXT[failure.reason](failure);
   const issue = {
     level: "error", code: tooDeep ? "json-too-deep" : "json-syntax", path: "", slide: null,
     message: `${where}${description}.`, line, column, offset: failure.offset,
@@ -233,13 +233,13 @@ export function plainIssue(code, message) {
 
 export function extractJson(text) {
   const source = isString(text) ? text : "";
-  if (source.trim() === "") return { ok: false, error: plainIssue("json-empty", t("Nada para carregar: cole o JSON gerado pelo chatbot.")) };
+  if (source.trim() === "") return { ok: false, error: plainIssue("json-empty", t("json.empty")) };
   const region = searchRegion(source);
   const brace = source.indexOf("{", region.start);
   if (brace < 0 || brace >= region.end) {
     return {
       ok: false,
-      error: plainIssue("json-not-found", t("Não encontrei um objeto JSON no texto: ele deve começar com { e terminar com }.")),
+      error: plainIssue("json-not-found", t("json.noObject")),
     };
   }
   const result = runParser(source, brace, region.end, false);

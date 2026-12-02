@@ -21,8 +21,8 @@ import { addSlideAfter, applyHistory, deleteAt, duplicateAt, openLayoutMenu, ope
 import { refreshThumb, renderThumbs } from "./thumbs.js";
 import { bindToast, hideToast } from "./toast.js";
 
-export const LAYOUT_NAMES = { item: t("Item do sermão"), reading: t("Leitura bíblica") };
-export const NOTE_KINDS = { items: t("Lista"), text: t("Texto"), paragraphs: t("Parágrafos") };
+export const LAYOUT_NAMES = { item: t("edit.type.item"), reading: t("edit.type.reading") };
+export const NOTE_KINDS = { items: t("edit.kind.list"), text: t("edit.kind.text"), paragraphs: t("edit.kind.paragraphs") };
 export const EDIT_MODE = (() => {
   try {
     const probe = document.createElement("div");
@@ -116,7 +116,7 @@ function refreshHistoryButtons() {
 }
 
 function refreshTotal() {
-  $("edTotal").textContent = t("Tempo total: {time}", { time: formatMinutes(estimatedMinutes(S.working.sermon)) });
+  $("edTotal").textContent = t("edit.totalTime", { time: formatMinutes(estimatedMinutes(S.working.sermon)) });
 }
 
 /** Copies of the same value shown in several places: the title (top bar, cover, panel), the cover estimate, the label time. */
@@ -128,7 +128,7 @@ function syncMirrors() {
   const coverTitle = $("edCoverTitle");
   if (idle(coverTitle) && coverTitle.textContent !== sermon.title) coverTitle.textContent = sermon.title;
   const estimate = document.querySelector("#edCanvas .ed-cover-estimate");
-  if (estimate) estimate.textContent = (sermon.passage === "" ? "" : " · ") + t("Tempo estimado: ") + formatMinutes(estimatedMinutes(sermon));
+  if (estimate) estimate.textContent = (sermon.passage === "" ? "" : " · ") + t("time.estimated") + formatMinutes(estimatedMinutes(sermon));
   const labelTime = document.querySelector("#edCanvas .ed-label-time");
   if (labelTime && slide.type !== "cover") labelTime.textContent = labelTimeText(slide);
   const panelTitle = $("edPanelTitle");
@@ -196,8 +196,8 @@ function bindEditor() {
   });
   on($("btnAddSlide"), "click", () => addSlideAfter(S.selected));
   const apple = /Mac|iPhone|iPad|iPod/.test(navigator.platform || navigator.userAgent || "");
-  $("btnUndo").title = t("Desfazer ({keys})", { keys: apple ? "⌘Z" : "Ctrl+Z" });
-  $("btnRedo").title = t("Refazer ({keys})", { keys: apple ? "⇧⌘Z" : "Ctrl+Shift+Z" });
+  $("btnUndo").title = t("edit.undoKeys", { keys: apple ? "⌘Z" : "Ctrl+Z" });
+  $("btnRedo").title = t("edit.redoKeys", { keys: apple ? "⇧⌘Z" : "Ctrl+Shift+Z" });
   on($("btnUndo"), "click", () => applyHistory(-1));
   on($("btnRedo"), "click", () => applyHistory(1));
   on($("btnEditorPresent"), "click", () => {

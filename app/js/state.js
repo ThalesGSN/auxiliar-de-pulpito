@@ -30,11 +30,11 @@ import { $, inPresenter } from "./dom.js";
 import { hooks } from "./lazy.js";
 import { MSG, desktop } from "./messages.js";
 import { restorePinnedPanel } from "./presenter/actions.js";
-import { i18n } from "./i18n.js";
+import { loadExample } from "./i18n.js";
 import { render } from "./presenter/render.js";
 
-/** The built-in example, in the current language (i18n/<lang>.json). */
-export const freshExample = () => validateSermon(JSON.parse(JSON.stringify(i18n.example))).sermon;
+/** The built-in example, in the current language (assets/examples/<lang>.json, fetched the first time it is needed). */
+export const freshExample = async () => validateSermon(await loadExample()).sermon;
 export const slides = () => S.working.sermon.slides;
 /** The closing slide of every presentation: not part of the sermon, so it is never edited or saved. */
 export const END_SLIDE = Object.freeze({ type: "end" });
@@ -60,11 +60,11 @@ export function initStorage() {
  * The example of the other language is swapped for this language's: an example is never edited in place, so nothing
  * is lost. Both examples have the same slides, so the presentation moves over and stays where it was.
  */
-export function loadWorking() {
+export async function loadWorking() {
   const stored = readWorkingCopy(S.storage);
   if (stored && stored.sermon.id === S.otherExample.id) {
-    const swapped = { sermon: freshExample(), dirty: false };
-    const place = fitSession(readSession(S.storage, S.otherExample.id, Infinity), S.otherExample);
+    const swapped = { sermon: await freshExample(), dirty: false };
+    const place = fitSession(readSession(S.storage, S.otherExample.id, Infinity), swapped.sermon); // both examples have the same slides
     writeSession(S.storage, swapped.sermon.id, place);
     removeSermonData(S.storage, S.otherExample.id);
     writeWorkingCopy(S.storage, swapped);
@@ -72,7 +72,7 @@ export function loadWorking() {
   }
   if (stored) return stored;
   const absent = S.storage.getItem(STORAGE_KEYS.current) === null;
-  const fresh = { sermon: freshExample(), dirty: false };
+  const fresh = { sermon: await freshExample(), dirty: false };
   if (absent) writeWorkingCopy(S.storage, fresh);
   return fresh;
 }

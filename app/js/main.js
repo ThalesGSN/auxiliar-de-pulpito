@@ -13,7 +13,7 @@ import { keepAwake, tick } from "./presenter/clock.js";
 import { handleKey, handleTouchEnd, handleTouchStart } from "./presenter/input.js";
 import { render } from "./presenter/render.js";
 import { route } from "./router.js";
-import { DOWNLOAD_HINT_KEY, S, freshExample, initStorage, loadSessionOf, loadWorking } from "./state.js";
+import { DOWNLOAD_HINT_KEY, S, initStorage, loadSessionOf, loadWorking } from "./state.js";
 
 /* ---------- 16. Start ---------- */
 
@@ -105,10 +105,10 @@ async function main() {
   refreshLanguageButtons();
   initStorage();
   if (desktop) await callLazy("desktop", "prepareDesktop");
-  S.example = freshExample();
-  // The example of the other language only reserves its id (it has the same slides, which is all a swap needs).
-  S.otherExample = { ...S.example, id: getLocale() === "en" ? EXAMPLE_ID : EXAMPLE_ID_EN };
-  S.working = loadWorking();
+  // The examples are not loaded here: only their ids are reserved (an example's body is fetched when it is first needed).
+  S.example = { id: getLocale() === "en" ? EXAMPLE_ID_EN : EXAMPLE_ID };
+  S.otherExample = { id: getLocale() === "en" ? EXAMPLE_ID : EXAMPLE_ID_EN };
+  S.working = await loadWorking();
   S.working.sermon = applyReadingOverride(S.storage, S.working.sermon);
   syncReadingOverride(S.storage, S.working.sermon);
   S.session = loadSessionOf(S.working.sermon);

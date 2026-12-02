@@ -260,7 +260,7 @@ A sermon is one JSON object, saved with the `.srm` extension. **Abrir arquivo** 
 }
 ```
 
-A complete example is in [`examples/sermao-exemplo.json`](examples/sermao-exemplo.json).
+A complete example is in [`app/assets/examples/pt-BR.json`](app/assets/examples/pt-BR.json).
 
 ### Sermon
 
@@ -373,7 +373,7 @@ npm test
 
 ## How it is built
 
-- [`app/`](app/) is the whole web app, with no build step: `index.html` (markup), `css/index.css`, `i18n/en.json` and `i18n/pt-BR.json`, and `js/` (ES modules). The pure logic (`js/core`: validation, parsing, storage, colors, the prompt) never touches the page, so Node can test it directly. `js/boot.js` applies the theme before the first paint and starts `js/main.js`; the editor, library, Drive, desktop and prompt code are lazy chunks loaded on first use. [`app/CLAUDE.md`](app/CLAUDE.md) maps every feature to its files.
+- [`app/`](app/) is the whole web app, with no build step: `index.html` (markup), `css/index.css`, `i18n/en.json` and `i18n/pt-BR.json`, `assets/examples/` (the example sermons), and `js/` (ES modules). The pure logic (`js/core`: validation, parsing, storage, colors, the prompt) never touches the page, so Node can test it directly. `js/boot.js` applies the theme before the first paint and starts `js/main.js`; the editor, library, Drive, desktop and prompt code are lazy chunks loaded on first use. [`app/CLAUDE.md`](app/CLAUDE.md) maps every feature to its files.
 - There is no build step and there are no dependencies at run time.
 - [`index.html`](index.html) at the root is the landing page (Portuguese, with an English switch). It was designed with the [Taste Skill](https://www.tasteskill.dev/) kit, whose CSS and scripts it loads from [`assets/`](assets); its fonts are self-hosted, so it makes no request to another site. Its buttons open the app, the example sermon (`app/#/exemplo`, a deep link that makes the example current and shows its cover, asking first if there are unsaved changes) and **Sermões salvos** (`app/#/biblioteca`, which opens the cover with the **Sermões salvos** panel open) to open a `.srm` file.
 - The interface is in Portuguese and English. The JSON field names are always in English.
@@ -383,7 +383,7 @@ npm test
 index.html                         the landing page
 assets/                            the landing page's design kit (Taste Skill) and fonts
 app/index.html                     the app
-examples/sermao-exemplo.json       the example sermon (also embedded in app/index.html)
+app/assets/examples/             the example sermons (pt-BR.json, en.json)
 test/unit/                         node:test unit tests for the core (app/js/core) and the static checks
 test/e2e/                          Playwright end-to-end tests
 test/fixtures/                     sermons used by the tests
@@ -402,7 +402,7 @@ Issues and pull requests are welcome. For a larger change, open an issue first t
 
 - Keep the app free of a build step and of dependencies (plain files under `app/`; new files go in the service worker's list and in `js/lazy.js` or the preload list, see `app/CLAUDE.md`), with no dependencies and no network access beyond the opt-in Google Drive calls in `driveFetch`.
 - Never use `innerHTML` or similar APIs. Build elements with `createElement` and set text with `textContent`. A test scans for forbidden APIs.
-- Write interface strings in Brazilian Portuguese (the source text) and give each one an English entry; a test checks both.
+- Interface strings are semantic keys (e.g. `edit.customColor.invalid`) with a text in both `app/i18n/pt-BR.json` and `app/i18n/en.json`; a test checks both files.
 - Work test-first: add or update the tests for the requirement, then the code. `npm test` must pass.
 - When behavior changes, update `PLAN.md` and the requirements file too.
 
@@ -416,7 +416,7 @@ The same credit appears in the notes panel of the example's reading slide. The B
 
 ## License
 
-The code is under the [MIT license](LICENSE). The Bible text in the example sermon ([`examples/sermao-exemplo.json`](examples/sermao-exemplo.json), embedded in `app/index.html`, and the test copy in `test/fixtures/blt-tiago-2.json`) belongs to Free Bible Ministry, Inc. and keeps its own license, [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
+The code is under the [MIT license](LICENSE). The Bible text in the example sermon ([`app/assets/examples/pt-BR.json`](app/assets/examples/pt-BR.json), and the test copy in `test/fixtures/blt-tiago-2.json`) belongs to Free Bible Ministry, Inc. and keeps its own license, [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
 
 ---
 

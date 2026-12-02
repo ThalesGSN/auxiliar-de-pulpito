@@ -1,9 +1,9 @@
 // Lighthouse app core: locale. Pure logic (no DOM). Split from the former single-file core.
 import { deepFreeze } from "./helpers.js";
 
-/* ---------- 1b. Language: Portuguese (the source text) and English ----------
-   Every user-facing text is written in Portuguese and passed through t(); in English, t() looks the
-   Portuguese text up in EN (section 18). "{name}" placeholders are filled from `vars` after the lookup. */
+/* ---------- 1b. Language: Portuguese and English ----------
+   Every user-facing text has a short key ("edit.customColor.invalid") in each language file (i18n/<lang>.json);
+   t(key) looks it up in the current language. "{name}" placeholders are filled from `vars` after the lookup. */
 
 export const LOCALES = deepFreeze(["pt", "en"]);
 export const LOCALE_KEY = "pulpito-app:lang";
@@ -34,13 +34,14 @@ export function setLocale(tag) {
 
 export const getLocale = () => locale;
 
-/** The text in the current language, with "{name}" placeholders filled from `vars`. Unknown texts are returned as they are. */
-export function t(text, vars) {
-  const template = locale === "en" && Object.prototype.hasOwnProperty.call(EN, text) ? EN[text] : text;
+/** The text for `key` in the current language, with "{name}" placeholders filled from `vars`. Unknown keys are returned as they are. */
+export function t(key, vars) {
+  const own = MESSAGES[locale];
+  const template = own && Object.prototype.hasOwnProperty.call(own, key) ? own[key] : key;
   if (!vars) return template;
   return template.replace(/\{(\w+)\}/g, (match, name) => (Object.prototype.hasOwnProperty.call(vars, name) ? String(vars[name]) : match));
 }
 
-/* English text: moved to i18n/en.json (loaded by i18n.js into EN) */
-export let EN = Object.freeze({});
-export function setMessages(messages) { EN = Object.freeze(messages); }
+/* The texts of each loaded language (i18n/<lang>.json, loaded by i18n.js; the tests load both). */
+const MESSAGES = {};
+export function setMessages(messages, language = locale) { MESSAGES[language] = Object.freeze(messages); }

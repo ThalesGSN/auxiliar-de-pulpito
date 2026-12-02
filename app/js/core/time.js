@@ -24,7 +24,7 @@ export function slideLabelLine(slide) {
 }
 
 export function coverLabelLine(sermon) {
-  const estimate = t("Tempo estimado: ") + formatMinutes(estimatedMinutes(sermon));
+  const estimate = t("time.estimated") + formatMinutes(estimatedMinutes(sermon));
   return sermon.passage === "" ? estimate : sermon.passage + " · " + estimate;
 }
 

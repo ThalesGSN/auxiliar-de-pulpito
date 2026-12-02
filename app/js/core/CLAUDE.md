@@ -7,7 +7,7 @@ injected) and returns plain values. A unit test scans these files for browser gl
 | Module | What is in it |
 |---|---|
 | `constants.js` | limits, storage keys, defaults, themes, accent presets, fonts, timer options, `DRIVE`, example ids |
-| `locale.js` | `t()`, `setLocale/getLocale`, `chooseLocale`, `setMessages` (the language file's messages are put here by `js/i18n.js`) |
+| `locale.js` | `t()`, `setLocale/getLocale`, `chooseLocale`, `setMessages(messages, language)` (the language file's messages are put here by `js/i18n.js`; `t(key)` looks the key up in the current language) |
 | `helpers.js` | `deepFreeze`, `clone`, issue builders |
 | `json.js` | strict `parseJson`, tolerant `extractJson` (JSON inside chatbot text) |
 | `validate.js` | any input → canonical sermon (`validateSermon`), with errors/warnings |

@@ -33,9 +33,9 @@ function prepareDesktop() {
   }
   // no browser library on the desktop: the sermons folder is the only place, so the browser-only notes and wording go away
   $("editorStorageNotice").hidden = true;
-  $("miSaveLibrary").textContent = t("Salvar");
+  $("miSaveLibrary").textContent = t("common.save");
   $("miLoadExample").hidden = true;
-  $("btnEditorSave").textContent = t("Salvar");
+  $("btnEditorSave").textContent = t("common.save");
   $("autosaveToggle").hidden = false;
   $("desktopFolderNotice").hidden = false;
   $("desktopVersion").textContent = MSG.version(desktop.version);

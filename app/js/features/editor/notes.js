@@ -33,7 +33,7 @@ function noteNode(block, b) {
     el(
       "div", { class: "ed-note-head" },
       field("noteLabel", ctx, { tag: "h3", className: "ed-note-label" }),
-      el("button", { type: "button", class: "ed-note-menu", "aria-haspopup": "menu", "aria-label": t("{name} · opções da nota {b}", { name, b: b + 1 }) }, `${name} ▾`)
+      el("button", { type: "button", class: "ed-note-menu", "aria-haspopup": "menu", "aria-label": t("edit.note.options", { name, b: b + 1 }) }, `${name} ▾`)
     ),
     body
   );
@@ -43,8 +43,8 @@ export function renderNotes() {
   const slide = edSlide();
   const blocks = slide.details || [];
   const body = $("edNotesBody");
-  const empty = el("p", { class: "nada", id: "edNotesEmpty" }, t(slide.type === "reading" ? "Ler o texto em voz alta." : "Sem detalhes para este item."));
-  const add = el("button", { type: "button", id: "edAddNote", "aria-label": t("Adicionar nota"), disabled: blocks.length >= LIMITS.maxBlocks }, t("+ Adicionar nota"));
+  const empty = el("p", { class: "nada", id: "edNotesEmpty" }, t(slide.type === "reading" ? "present.details.reading" : "present.details.empty"));
+  const add = el("button", { type: "button", id: "edAddNote", "aria-label": t("edit.note.add"), disabled: blocks.length >= LIMITS.maxBlocks }, t("edit.note.addButton"));
   quietly(() => {
     body.replaceChildren();
     appendNodes(body, [panelTitleNode(slide), blocks.map(noteNode), blocks.length === 0 && empty, add]);
@@ -218,7 +218,7 @@ export function deleteNote(b, { toast = true } = {}) {
   const target = b > 0 ? lastEditableOf(b - 1) : null;
   if (target) focusField(target, "end");
   else $("edAddNote").focus();
-  if (content && toast) showToast(t("Nota excluída."));
+  if (content && toast) showToast(t("edit.note.deleted"));
 }
 
 export function moveNote(b, delta, caret = "end") {
@@ -254,9 +254,9 @@ export function openNoteMenu(button) {
     anchor: button,
     items: [
       ...kinds.map(([action, value]) => ({ action, text: NOTE_KINDS[value], radio: true, checked: value === kind })),
-      { action: "up", text: "Mover para cima", disabled: b === 0 },
-      { action: "down", text: "Mover para baixo", disabled: b === total - 1 },
-      { action: "delete", text: "Excluir nota" },
+      { action: "up", text: "edit.moveUp", disabled: b === 0 },
+      { action: "down", text: "edit.moveDown", disabled: b === total - 1 },
+      { action: "delete", text: "edit.note.delete" },
     ],
     onPick(action) {
       if (action.startsWith("kind-")) changeNoteKind(b, action.slice(5));

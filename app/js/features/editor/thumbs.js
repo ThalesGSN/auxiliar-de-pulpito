@@ -11,12 +11,12 @@ import { closeMenu } from "./menu.js";
 /* 14.8 Thumbnails */
 
 function thumbCaption(slide) {
-  return slide.type === "cover" ? t("Capa") : slide.title || t("Sem título");
+  return slide.type === "cover" ? t("common.cover") : slide.title || t("edit.thumb.untitled");
 }
 
 function thumbLabel(slide, k) {
-  if (slide.type === "cover") return t("Capa: {title}", { title: S.working.sermon.title });
-  return `Slide ${k}: ${slide.title || t("Sem título")}` + (slide.minutes ? `, ${formatMinutes(slide.minutes)}` : "");
+  if (slide.type === "cover") return t("edit.thumb.cover", { title: S.working.sermon.title });
+  return `Slide ${k}: ${slide.title || t("edit.thumb.untitled")}` + (slide.minutes ? `, ${formatMinutes(slide.minutes)}` : "");
 }
 
 /** Fills (or refreshes) a thumbnail with the slide at index k. */
@@ -49,10 +49,10 @@ export function renumberThumbs() {
     li.querySelector(".ed-thumb-num").textContent = k === 0 ? "" : String(k);
     li.setAttribute("aria-label", thumbLabel(slide, k));
     const menu = li.querySelector(".ed-thumb-menu");
-    if (menu) menu.setAttribute("aria-label", t("Opções do slide {k}", { k }));
+    if (menu) menu.setAttribute("aria-label", t("edit.thumb.options", { k }));
     const insert = li.querySelector(".ed-insert");
     insert.dataset.after = String(k);
-    insert.setAttribute("aria-label", k === 0 ? t("Adicionar slide depois da capa") : t("Adicionar slide depois do slide {k}", { k }));
+    insert.setAttribute("aria-label", k === 0 ? t("edit.thumb.addAfterCover") : t("edit.thumb.addAfter", { k }));
     const on = k === S.selected;
     li.setAttribute("aria-selected", String(on));
     li.classList.toggle("ed-selected", on);

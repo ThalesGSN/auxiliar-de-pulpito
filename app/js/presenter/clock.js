@@ -42,7 +42,7 @@ export function tick() {
   const total = totalTimerState(estimatedMinutes(S.working.sermon) * 60000, sessionElapsed(S.session, now), options);
   timer.textContent = total.text;
   timer.dataset.mode = total.mode;
-  const title = total.mode === "down" ? t("Tempo restante · pausar / retomar (T)") : t("Tempo total · pausar / retomar (T)");
+  const title = total.mode === "down" ? t("clock.totalLeft") : t("clock.total");
   if (timer.title !== title) timer.title = title;
   timer.classList.toggle("paused", paused);
   paintTimer(timer, total, gradual);
@@ -53,7 +53,7 @@ export function tick() {
   // with the general timer hidden, the item timer is the on-screen pause control (touch screens have no T key)
   const pausable = !shown.total;
   box.classList.toggle("pausable", pausable);
-  const boxTitle = (state.mode === "up" ? t("Tempo neste item") : t("Tempo restante neste item")) + (pausable ? t(" · pausar / retomar (T)") : "");
+  const boxTitle = (state.mode === "up" ? t("clock.item") : t("clock.itemLeft")) + (pausable ? t("clock.pauseHint") : "");
   if (box.title !== boxTitle) box.title = boxTitle;
   box.style.visibility = state.visible ? "" : "hidden";
   if (state.visible) $("slideTimer").textContent = state.text;

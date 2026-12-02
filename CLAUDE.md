@@ -2,7 +2,7 @@
 
 A sermon presenter (big letters, one part at a time, timers, notes). One web app (`app/`) used two ways: hosted on GitHub
 Pages and inside an Electron shell (`desktop/`, "Lighthouse Sermons"). Zero runtime dependencies in the web app; the
-only npm dependency is `electron-updater` (desktop). Text in the code is Portuguese (the source language) plus an English file.
+only npm dependency is `electron-updater` (desktop). User-facing text lives in one file per language (`app/i18n/pt-BR.json`, `en.json`), looked up by short keys.
 
 **Before searching the code, read the map for the area you are changing:**
 - the web app, feature by feature → [app/CLAUDE.md](app/CLAUDE.md) (start here for almost every change)
@@ -12,10 +12,9 @@ only npm dependency is `electron-updater` (desktop). Text in the code is Portugu
 ## Top level
 | Path | What |
 |---|---|
-| `app/` | the web app: `index.html`, `css/`, `js/`, `i18n/`, `sw.js`, `manifest.webmanifest`, `fonts/`, `icons/` |
+| `app/` | the web app: `index.html`, `css/`, `js/`, `i18n/`, `assets/examples/`, `sw.js`, `manifest.webmanifest`, `fonts/`, `icons/` |
 | `index.html` (root) | the landing page (`/`), separate from the app; links to `app/`, `app/#/exemplo`, `app/#/biblioteca` |
 | `desktop/` | Electron main process: `main.js` (windows, `app://lighthouse` protocol, IPC), `preload.js` (`window.lighthouseDesktop`), `api.d.ts` (its types), `config.js`, `lib/*` |
-| `examples/` | the two example sermons as `.json`; the same data is the `example` in `app/i18n/*.json` (a unit test checks they are equal: **change both**) |
 | `test/` | `unit/` (node:test), `e2e/` (Playwright, web), `desktop/` (unit + Electron e2e + `CONTRACT.md`), `fixtures/` |
 | `scripts/` | `serve.mjs` (static server for the tests, `npm run serve`), `screenshots.mjs`, `write-drive-config.js` |
 | `docs/`, `assets/` | README screenshots, how-to-test notes, icons |
@@ -39,5 +38,5 @@ There is no build step for the web app: edit `app/` and reload.
 ## Conventions
 - No `file://` support for `app/` (ES modules). Always serve over http(s) (or the desktop `app://`).
 - No new runtime dependency, no network call besides Google Drive (opt-in) and the app's own files.
-- A new user-facing text: write it in Portuguese through `t()`, add the English in `app/i18n/en.json`.
+- A new user-facing text: add a semantic key (`area.thing`, e.g. `edit.customColor.invalid`) with its text to **both** `app/i18n/pt-BR.json` and `en.json`, and use it through `t("key")`; in `app/index.html` use `data-i18n="key"` (or `data-i18n-title`, `-aria-label`, `-placeholder`) with the English text as fallback. The example sermons are `app/assets/examples/{pt-BR,en}.json`.
 - New file under `app/js/`: update `app/sw.js` (SHELL + `CACHE`), `CHUNKS` in `app/js/lazy.js` or the modulepreload list in `index.html`.

@@ -136,12 +136,12 @@ export function openThumbMenu(anchor, li) {
   openMenu({
     anchor, returnTo: li,
     items: [
-      { action: "duplicate", text: "Duplicar", disabled: slides().length >= LIMITS.maxSlides },
-      { action: "up", text: "Mover para cima", disabled: k === 1 },
-      { action: "down", text: "Mover para baixo", disabled: k === last },
+      { action: "duplicate", text: "common.duplicate", disabled: slides().length >= LIMITS.maxSlides },
+      { action: "up", text: "edit.moveUp", disabled: k === 1 },
+      { action: "down", text: "edit.moveDown", disabled: k === last },
       { action: "layout-item", text: LAYOUT_NAMES.item, radio: true, checked: type === "item" },
       { action: "layout-reading", text: LAYOUT_NAMES.reading, radio: true, checked: type === "reading" },
-      { action: "delete", text: "Excluir slide" },
+      { action: "delete", text: "edit.slide.delete" },
     ],
     onPick(action) {
       if (action === "duplicate") duplicateAt(k);

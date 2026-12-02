@@ -209,7 +209,7 @@ async function openPanelWithSermons(page) {
     const core = (await import(new URL("js/core/index.js", document.baseURI).href)).core;
     const english = core.getLocale() === "en";
     const first = structuredClone(english ? core.PROMPT_EXAMPLE_EN : core.PROMPT_EXAMPLE);
-    const second = await (await fetch(new URL(`i18n/${english ? "en" : "pt-BR"}.json`, document.baseURI))).json().then((file) => file.example);
+    const second = await (await fetch(new URL(`assets/examples/${english ? "en" : "pt-BR"}.json`, document.baseURI))).json();
     second.id = english ? "copy-of-the-example" : "copia-do-exemplo";
     second.title = english ? "Copy of the example sermon" : "Cópia do sermão de exemplo";
     const entries = [

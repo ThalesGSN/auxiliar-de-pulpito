@@ -42,15 +42,18 @@ test("[N-11.2] the notice stays visible with saved sermons too", async ({ page }
 test("[N-11.1][N-3.2][H-2.5] the page for the example: headings, current sermon, labels, buttons and the empty list", async ({ page }) => {
   await openLibrary(page);
   await expect(page.locator("#libraryHeading")).toHaveText("Sermões salvos");
-  await expect(page.locator("#libraryPanel h3")).toHaveText(["Sermão atual", "Biblioteca", "Google Drive"]);
+  await expect(page.locator("#libraryPanel h3:visible")).toHaveText(["Sermão atual"]);
+  await expect(page.locator("#libTabs [role=tab]:visible")).toHaveText(["Biblioteca", "Computador", "Google Drive"]);
   await expect(page.locator("#libCurrentTitle")).toHaveText("Sem área VIP na casa do Rei");
   await expect(page.locator("#libCurrentExample")).toHaveText("Sermão de exemplo");
   await expect(page.locator("#libCurrentExample")).toBeVisible();
   await expect(page.locator("#libCurrentDirty")).toBeHidden();
   await expect(page.locator("#btnLibSave")).toHaveText("Salvar na biblioteca");
   await expect(page.locator("#btnLibExport")).toHaveText("Salvar arquivo no computador");
-  await expect(page.locator("#btnLibOpen")).toHaveText("Abrir arquivo");
   await expect(page.locator("#btnLoadExample")).toHaveText("Carregar sermão de exemplo");
+  await page.locator("#tabComputer").click();
+  await expect(page.locator("#btnLibOpen")).toHaveText("Abrir arquivo");
+  await page.locator("#tabLocal").click();
   await expect(page.locator("#libNew")).toHaveCount(0);
   await expect(status(page)).toHaveAttribute("role", "status");
   await expect(page.locator("#libraryImportResult")).toHaveAttribute("aria-live", "polite");

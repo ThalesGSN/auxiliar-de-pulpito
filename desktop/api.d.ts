@@ -94,9 +94,9 @@ export interface LighthouseDesktop {
     onFullScreen(callback: (fullScreen: boolean) => void): () => void;
   };
   readonly prefs: {
-    /** Only "dndTipSeen". */
-    get(key: "dndTipSeen"): Promise<Result<{ value: boolean | undefined }>>;
-    set(key: "dndTipSeen", value: boolean): Promise<Result>;
+    /** Only "dndTipSeen" and "autosave" (undefined means on). */
+    get(key: "dndTipSeen" | "autosave"): Promise<Result<{ value: boolean | undefined }>>;
+    set(key: "dndTipSeen" | "autosave", value: boolean): Promise<Result>;
   };
   readonly drive: {
     /** A desktop OAuth client id is configured (desktop/config.js or LIGHTHOUSE_DRIVE_CLIENT_ID). */

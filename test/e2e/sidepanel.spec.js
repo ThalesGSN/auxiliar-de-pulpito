@@ -287,7 +287,7 @@ test("[H-2.6][N-11.2] the non-permanence warning is the first thing in the panel
   await expect(notice).toBeVisible();
   await expect(notice).toHaveText(NOTICE);
   await expect(notice).toHaveAttribute("role", "note");
-  expect(await page.locator("#libraryBody").evaluate((el) => el.firstElementChild && el.firstElementChild.id)).toBe("storageNotice");
+  await expect(page.locator("#tabLocal")).toHaveAttribute("aria-selected", "true");
   const b = await notice.boundingBox();
   const { width: vw, height: vh } = page.viewportSize();
   expect(b.x).toBeGreaterThanOrEqual(0);
@@ -311,10 +311,12 @@ test("[H-2.7] the empty state says so, and goes away once a sermon is saved", as
 test("[H-2.5] every feature of the old page lives in the panel, with Google Drive last; #libNew is gone", async ({ page }) => {
   await openApp(page);
   await openLibraryPanel(page);
-  await expect(page.locator("#libraryPanel h3:visible")).toHaveText(["Sermão atual", "Biblioteca", "Google Drive"]);
-  for (const id of ["btnLibSave", "btnLibExport", "btnLibOpen", "btnLoadExample", "libCurrentTitle"]) {
+  await expect(page.locator("#libTabs [role=tab]:visible")).toHaveText(["Biblioteca", "Computador", "Google Drive"]);
+  for (const id of ["btnLibSave", "btnLibExport", "btnLoadExample", "libCurrentTitle"]) {
     await expect(page.locator(`#libraryPanel #${id}`), id).toBeVisible();
   }
+  await page.locator("#tabComputer").click();
+  await expect(page.locator("#libraryPanel #btnLibOpen")).toBeVisible();
   for (const id of ["fileInput", "driveSection", "libraryStatus", "libraryImportResult", "storageUnavailable", "libraryEmpty", "libraryList"]) {
     await expect(page.locator(`#libraryPanel #${id}`), id).toHaveCount(1);
   }
@@ -323,7 +325,8 @@ test("[H-2.5] every feature of the old page lives in the panel, with Google Driv
   await enableDrive(page);
   await page.reload();
   await openLibraryPanel(page);
-  await expect(page.locator("#libraryPanel h3")).toHaveText(["Sermão atual", "Biblioteca", "Google Drive"]);
+  await expect(page.locator("#libTabs [role=tab]:visible")).toHaveText(["Biblioteca", "Computador", "Google Drive"]);
+  await page.locator("#tabDrive").click();
   await expect(page.locator("#libraryPanel #driveSection")).toBeVisible();
   await expect(page.locator("#libraryPanel #btnDriveSave")).toBeVisible();
 });
@@ -543,7 +546,8 @@ test.describe("an English browser", () => {
     await expect(page.locator("#libraryEmpty")).toHaveText("No saved sermons yet.");
     await expect(page.locator("#btnLibraryClose")).toHaveAttribute("aria-label", "Close");
     await expect(page.locator("#btnLibraryClose")).toHaveAttribute("title", "Close (Esc)");
-    await expect(page.locator("#libraryPanel h3:visible")).toHaveText(["Current sermon", "Library", "Google Drive"]);
+    await expect(page.locator("#libTabs [role=tab]:visible")).toHaveText(["Library", "Computer", "Google Drive"]);
+    await page.locator("#tabComputer").click();
     await expect(page.locator("#btnLibOpen")).toHaveText("Open file");
     await expect(burger(page)).toHaveAttribute("aria-label", "Saved sermons");
   });

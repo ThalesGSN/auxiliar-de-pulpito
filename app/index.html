@@ -3026,12 +3026,15 @@ const EN = deepFreeze({
   "Abrir do Google Drive": "Open from Google Drive",
   "Desconectar do Google Drive": "Disconnect from Google Drive",
   "Biblioteca": "Library",
+  "Onde abrir sermões": "Where to open sermons",
+  "Computador": "Computer",
+  "Salvar automaticamente": "Save automatically",
+  "Salvamento automático desligado. Salve com Ctrl+S (⌘S) e abra com Ctrl+O (⌘O).": "Autosave is off. Save with Ctrl+S (⌘S) and open with Ctrl+O (⌘O).",
   "Nenhum sermão salvo ainda.": "No saved sermons yet.",
   "Seus sermões ficam como arquivos .srm nesta pasta do computador:": "Your sermons are kept as .srm files in this folder on your computer:",
-  "Sermões salvos em um navegador não aparecem aqui. No site, use “Salvar arquivo no computador” e depois “Abrir arquivo” aqui, ou copie o arquivo .srm para esta pasta.": "Sermons saved in a browser do not show up here. On the website, use “Save file to computer”, then “Open file” here, or copy the .srm file into this folder.",
   "Abrir pasta": "Open folder",
   "Tentar novamente": "Try again",
-  "Há sermões guardados dentro do app (no armazenamento interno). Quer copiá-los para a pasta de sermões?": "There are sermons stored inside the app (in its internal storage). Copy them to the sermons folder?",
+  "Há sermões guardados dentro do app. Quer copiá-los para a pasta de sermões?": "There are sermons stored inside the app. Copy them to the sermons folder?",
   "Baixar": "Download",
   "Abrir página de download": "Open download page",
   "Reiniciar para instalar": "Restart to install",
@@ -3656,6 +3659,15 @@ globalThis.PulpitBoot = Object.freeze({ applyAppearance });
   .lib-panel button.lib-close:hover:not(:disabled) { color: var(--fg); background: var(--faint); }
   .lib-body { flex: 1; overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; padding: 16px 20px max(32px, env(safe-area-inset-bottom)); }
   .lib-body h3 { font-size: 17px; margin: 26px 0 10px; }
+  .lib-tabs { display: flex; gap: 4px; margin: 26px 0 14px; border-bottom: 1px solid var(--faint); }
+  .lib-tabs .lib-tab { flex: 1; min-height: 44px; padding: 0 10px; border: 0; border-bottom: 3px solid transparent; border-radius: 8px 8px 0 0; background: transparent; color: var(--muted); font: inherit; font-weight: 600; cursor: pointer; }
+  .lib-tabs .lib-tab:hover:not(:disabled) { color: var(--fg); background: var(--faint); }
+  .lib-tabs .lib-tab[aria-selected="true"] { color: var(--fg); border-bottom-color: var(--accent, currentColor); }
+  .lib-tabs .lib-tab[hidden] { display: none; }
+  .ed-autosave { display: inline-flex; align-items: center; gap: 8px; margin: 0; min-height: 36px; padding: 0 12px; border-radius: 18px; }
+  .ed-autosave::before { content: ""; width: 28px; height: 16px; border-radius: 8px; background: var(--faint); box-shadow: inset 0 0 0 1px var(--muted); }
+  .ed-autosave[aria-checked="true"]::before { background: var(--accent, currentColor); box-shadow: none; }
+  .ed-autosave[hidden], .ed-foot .hint[hidden] { display: none; }
   body:not([data-view="presenter"]) :is(.home-bar, .lib-panel, .lib-scrim) { display: none; }
   @media (prefers-reduced-motion: reduce) { .lib-panel, body.library-open .lib-panel, .lib-scrim, .ts-thumb { transition: none; } }
 
@@ -4083,23 +4095,6 @@ globalThis.PulpitBoot = Object.freeze({ applyAppearance });
     <button type="button" id="btnLibraryClose" class="lib-close" aria-label="Fechar" title="Fechar (Esc)">✕</button>
   </div>
   <div class="lib-body" id="libraryBody">
-    <div id="storageNotice" class="notice" role="note">Atenção: os sermões salvos aqui ficam guardados apenas neste navegador, neste aparelho. Eles não são permanentes: limpar os dados de navegação, usar uma janela privada (anônima) ou trocar de navegador ou de aparelho pode apagá-los. Para não perder nada, use “Salvar arquivo no computador” e guarde os arquivos em uma pasta fácil de encontrar.</div>
-    <p id="storageUnavailable" class="notice" role="alert" hidden></p>
-    <div id="desktopFolderNotice" class="notice" role="note" hidden>
-      <p>Seus sermões ficam como arquivos .srm nesta pasta do computador:</p>
-      <p><code id="desktopFolderPath"></code></p>
-      <p class="hint">Sermões salvos em um navegador não aparecem aqui. No site, use “Salvar arquivo no computador” e depois “Abrir arquivo” aqui, ou copie o arquivo .srm para esta pasta.</p>
-      <button type="button" id="btnOpenFolder">Abrir pasta</button>
-    </div>
-    <div id="desktopFolderError" class="notice" role="alert" hidden>
-      <p id="desktopFolderErrorText"></p>
-      <button type="button" id="btnFolderRetry">Tentar novamente</button>
-    </div>
-    <div id="desktopMigrate" class="notice" role="note" hidden>
-      <p>Há sermões guardados dentro do app (no armazenamento interno). Quer copiá-los para a pasta de sermões?</p>
-      <button type="button" id="btnDesktopMigrate" class="primary"></button>
-    </div>
-
     <h3>Sermão atual</h3>
     <p id="libCurrent"><span id="libCurrentTitle"></span><span id="libCurrentExample" class="lib-flag" hidden>Sermão de exemplo</span><span id="libCurrentDirty" class="lib-flag" hidden>Alterações não salvas</span></p>
     <div class="toolbar">
@@ -4109,16 +4104,45 @@ globalThis.PulpitBoot = Object.freeze({ applyAppearance });
     <div id="libraryStatus" role="status"></div>
     <div class="import-result" id="libraryImportResult" aria-live="polite" data-state=""></div>
 
-    <h3>Biblioteca</h3>
-    <div class="toolbar">
-      <button id="btnLibOpen">Abrir arquivo</button>
-      <button id="btnLoadExample">Carregar sermão de exemplo</button>
+    <div class="lib-tabs" role="tablist" aria-label="Onde abrir sermões" id="libTabs">
+      <button type="button" role="tab" id="tabLocal" class="lib-tab" aria-controls="tabpanelLocal" aria-selected="true" data-tab="local">Biblioteca</button>
+      <button type="button" role="tab" id="tabComputer" class="lib-tab" aria-controls="tabpanelComputer" aria-selected="false" tabindex="-1" data-tab="computer">Computador</button>
+      <button type="button" role="tab" id="tabDrive" class="lib-tab" aria-controls="tabpanelDrive" aria-selected="false" tabindex="-1" data-tab="drive" hidden>Google Drive</button>
     </div>
-    <input id="fileInput" type="file" accept=".srm,.json,application/json" hidden>
-    <p id="libraryEmpty">Nenhum sermão salvo ainda.</p>
-    <ul id="libraryList" class="lib-list"></ul>
 
-    <div id="driveSection" class="drive" hidden>
+    <div id="tabpanelLocal" role="tabpanel" aria-labelledby="tabLocal" data-panel="local">
+      <div id="storageNotice" class="notice" role="note">Atenção: os sermões salvos aqui ficam guardados apenas neste navegador, neste aparelho. Eles não são permanentes: limpar os dados de navegação, usar uma janela privada (anônima) ou trocar de navegador ou de aparelho pode apagá-los. Para não perder nada, use “Salvar arquivo no computador” e guarde os arquivos em uma pasta fácil de encontrar.</div>
+      <p id="storageUnavailable" class="notice" role="alert" hidden></p>
+      <div class="toolbar">
+        <button id="btnLoadExample">Carregar sermão de exemplo</button>
+      </div>
+      <p id="libraryEmpty">Nenhum sermão salvo ainda.</p>
+      <ul id="libraryList" class="lib-list"></ul>
+    </div>
+
+    <div id="tabpanelComputer" role="tabpanel" aria-labelledby="tabComputer" data-panel="computer" hidden>
+      <div id="desktopFolderNotice" class="notice" role="note" hidden>
+        <p>Seus sermões ficam como arquivos .srm nesta pasta do computador:</p>
+        <p><code id="desktopFolderPath"></code></p>
+        <button type="button" id="btnOpenFolder">Abrir pasta</button>
+      </div>
+      <div id="desktopFolderError" class="notice" role="alert" hidden>
+        <p id="desktopFolderErrorText"></p>
+        <button type="button" id="btnFolderRetry">Tentar novamente</button>
+      </div>
+      <div id="desktopMigrate" class="notice" role="note" hidden>
+        <p>Há sermões guardados dentro do app. Quer copiá-los para a pasta de sermões?</p>
+        <button type="button" id="btnDesktopMigrate" class="primary"></button>
+      </div>
+      <div class="toolbar">
+        <button id="btnLibOpen">Abrir arquivo</button>
+      </div>
+      <input id="fileInput" type="file" accept=".srm,.json,application/json" hidden>
+      <div id="computerListSlot"></div>
+    </div>
+
+    <div id="tabpanelDrive" role="tabpanel" aria-labelledby="tabDrive" data-panel="drive" hidden>
+    <div id="driveSection" class="drive">
       <h3 id="driveHeading">Google Drive</h3>
       <p class="hint">Guarde o sermão atual na sua conta do Google Drive, na pasta “Lighthouse app”, e abra-o em qualquer aparelho. O app só enxerga os arquivos que ele mesmo criou no seu Drive.</p>
       <div class="toolbar">
@@ -4136,6 +4160,7 @@ globalThis.PulpitBoot = Object.freeze({ applyAppearance });
         <svg data-icon="clock" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
         <svg data-icon="file" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6"/></svg>
       </template>
+    </div>
     </div>
     <p id="desktopVersion" class="hint" hidden></p>
   </div>
@@ -4336,6 +4361,8 @@ globalThis.PulpitBoot = Object.freeze({ applyAppearance });
       </section>
       <footer class="ed-foot">
         <p id="editorStorageNotice" class="hint">Os dados ficam apenas neste navegador. Use “Salvar arquivo” para guardar uma cópia segura no seu computador.</p>
+        <button type="button" id="autosaveToggle" class="ed-autosave" role="switch" aria-checked="true" hidden>Salvar automaticamente</button>
+        <p id="autosaveHint" class="hint" aria-live="polite" hidden>Salvamento automático desligado. Salve com Ctrl+S (⌘S) e abra com Ctrl+O (⌘O).</p>
       </footer>
     </main>
   </div>
@@ -5075,6 +5102,10 @@ function importSermonText(text, container, folderSermons = []) {
   const { sermon, warning } = core.resolveIdCollision(read.sermon, holders);
   const written = activate(sermon, warning !== null);
   if (!written) return showImportResult(container, { state: "cancelled" });
+  if (desktop && !core.isExampleSermon(sermon)) {
+    // an imported sermon becomes a file in the sermons folder at once
+    desktop.library.save({ text: core.serializeSermon(sermon), title: sermon.title.trim() || sermon.id }).then(desktopRefreshList).catch(() => {});
+  }
   const warnings = warning ? [...read.warnings, warning] : read.warnings;
   const outcome = { state: "success", sermon, warnings, saveFailed: !written.ok };
   showImportResult(container, outcome);
@@ -5394,7 +5425,8 @@ function setDriveBusy(busy) {
 }
 
 function refreshDrive() {
-  $("driveSection").hidden = !driveEnabled();
+  $("tabDrive").hidden = !driveEnabled();
+  if (!driveEnabled() && libraryTab === "drive") setLibraryTab(desktop ? "computer" : "local");
   $("btnEditorDrive").hidden = !driveEnabled();
   $("btnDriveDisconnect").hidden = driveToken() === null;
 }
@@ -5425,6 +5457,7 @@ const driveRunners = {
 function resumeDrive(reply) {
   if (!reply) return;
   refreshDrive();
+  if (driveEnabled()) setLibraryTab("drive");
   if (reply.message) driveStatusEl().textContent = reply.message;
   if (reply.action) driveRunners[reply.action]();
 }
@@ -5446,6 +5479,7 @@ let desktopEntries = []; // the folder listing: { file, name, savedAt, size, inv
 let desktopFolder = { status: "ok", path: "" };
 let desktopListRequest = 0;
 let autosaveRevision = 0;
+let autosaveOn = true; // the editor's toggle; off means the file only changes on Ctrl/Cmd+S
 let autosaveTimer = null;
 let presentingNow = null; // null until the first report, so the main process always hears the page's state once
 let updateNotice = null; // the last "available" or "downloaded" notice
@@ -5463,9 +5497,13 @@ function prepareDesktop() {
     document.documentElement.classList.add("mac-titlebar");
     if (desktop.window) desktop.window.onFullScreen((full) => document.documentElement.classList.toggle("mac-fullscreen", full === true));
   }
-  $("storageNotice").hidden = true;
+  // no browser library on the desktop: the folder list takes its place in the Computador tab
+  $("tabLocal").hidden = true;
+  $("computerListSlot").append($("libraryEmpty"), $("libraryList"));
   $("editorStorageNotice").hidden = true;
+  $("autosaveToggle").hidden = false;
   $("desktopFolderNotice").hidden = false;
+  setLibraryTab("computer");
   $("desktopVersion").textContent = MSG.version(desktop.version);
   $("desktopVersion").hidden = false;
   $("desktopDndTipText").textContent = desktop.platform === "darwin" ? MSG.dndTipMac : desktop.platform === "win32" ? MSG.dndTipWindows : MSG.dndTipOther;
@@ -5533,16 +5571,82 @@ function focusDesktopAction(file) {
 /* -- saving the current sermon -- */
 
 function queueAutosave() {
+  refreshAutosaveHint();
   if (!working.dirty || core.isExampleSermon(working.sermon)) return;
   autosaveRevision += 1;
+  if (!autosaveOn) return;
   clearTimeout(autosaveTimer);
   autosaveTimer = setTimeout(sendAutosave, 250);
+}
+
+/** The reminder under the editor shows only while autosave is off and there is something unsaved. */
+function refreshAutosaveHint() {
+  const hint = $("autosaveHint");
+  hint.hidden = !(desktop && !autosaveOn && working.dirty);
+}
+
+async function setAutosave(on) {
+  autosaveOn = on;
+  $("autosaveToggle").setAttribute("aria-checked", String(on));
+  desktop.prefs.set("autosave", on).catch(() => {});
+  if (on) {
+    queueAutosave(); // what piled up while it was off goes out now
+  } else {
+    clearTimeout(autosaveTimer);
+    autosaveTimer = null;
+  }
+  refreshAutosaveHint();
+}
+
+/** Ctrl/Cmd+S: writes the current sermon to its file now, whatever the toggle says. */
+async function desktopManualSave() {
+  if (presentingNow === true) return;
+  if (core.isExampleSermon(working.sermon)) return showToastText(MSG.exampleNotSaved);
+  const sermon = working.sermon;
+  clearTimeout(autosaveTimer);
+  autosaveTimer = null;
+  let result = null;
+  try {
+    result = await desktop.library.save({ text: core.serializeSermon(sermon), title: sermon.title.trim() || sermon.id });
+  } catch (e) {
+    result = null;
+  }
+  if (!result || !result.ok) return showToastText(MSG.folderSaveFailed);
+  if (core.sermonsEqual(working.sermon, sermon)) {
+    working.dirty = false;
+    core.writeWorkingCopy(storage, working);
+    $("libCurrentDirty").hidden = true;
+  }
+  refreshAutosaveHint();
+  showToastText(MSG.saved);
+}
+
+/** Ctrl/Cmd+S and Ctrl/Cmd+O on the desktop. */
+function onDesktopShortcut(e) {
+  if (!(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey || e.repeat) return;
+  const key = e.key.toLowerCase();
+  if (key !== "s" && key !== "o") return;
+  e.preventDefault();
+  if (presentingNow === true || document.querySelector("dialog[open]")) return;
+  if (key === "s") desktopManualSave();
+  else {
+    desktopOpenFile().then((outcome) => {
+      if (outcome && outcome.state === "success") location.hash = "#/";
+    });
+  }
+}
+
+function showToastText(text) {
+  const root = $("edToast");
+  root.replaceChildren(el("div", { class: "ed-toast-box" }, el("span", { class: "ed-toast-text" }, text)));
+  root.dataset.state = "shown";
+  armToast();
 }
 
 function sendAutosave() {
   clearTimeout(autosaveTimer);
   autosaveTimer = null;
-  if (!working.dirty || core.isExampleSermon(working.sermon)) return;
+  if (!autosaveOn || !working.dirty || core.isExampleSermon(working.sermon)) return;
   const sermon = working.sermon;
   return desktop.library.autosave({ text: core.serializeSermon(sermon), title: sermon.title.trim() || sermon.id, rev: autosaveRevision }).catch(() => {});
 }
@@ -5915,6 +6019,8 @@ function bindDesktop() {
     finishRename(null);
   });
   on(window, "pagehide", sendAutosave);
+  on(window, "keydown", onDesktopShortcut);
+  on($("autosaveToggle"), "click", () => setAutosave(!autosaveOn));
   desktop.library.onChanged(desktopRefreshList);
   desktop.library.onAutosaved(onAutosaved);
   desktop.library.onAutosaveError(onAutosaveError);
@@ -5935,6 +6041,13 @@ async function startDesktop() {
   applyFolderInfo(info);
   await desktopRefreshList();
   offerMigration(info);
+  try {
+    const pref = await desktop.prefs.get("autosave");
+    autosaveOn = !(pref && pref.value === false);
+  } catch (e) {
+    autosaveOn = true;
+  }
+  $("autosaveToggle").setAttribute("aria-checked", String(autosaveOn));
   queueAutosave(); // a copy left dirty by a crash is written at once
   try {
     const [seen, support] = await Promise.all([desktop.prefs.get("dndTipSeen"), desktop.presentation.info()]);
@@ -6066,6 +6179,32 @@ const libraryBackground = () => [$("homeBar"), $("stage"), document.querySelecto
 /** Element.checkVisibility is missing before Safari 17.4. */
 const shown = (node) => (typeof node.checkVisibility === "function" ? node.checkVisibility() : node.getClientRects().length > 0);
 
+let libraryTab = "local";
+
+/** Shows one of the panel's tabs: the saved-in-this-browser library (web only), files on the computer, or Google Drive. */
+function setLibraryTab(name, { focus = false } = {}) {
+  libraryTab = name;
+  for (const tab of document.querySelectorAll("#libTabs [data-tab]")) {
+    const on = tab.dataset.tab === name;
+    tab.setAttribute("aria-selected", String(on));
+    tab.tabIndex = on ? 0 : -1;
+    if (on && focus) tab.focus();
+  }
+  for (const panel of document.querySelectorAll("#libraryBody [data-panel]")) panel.hidden = panel.dataset.panel !== name;
+}
+
+function onTabKey(e) {
+  const tabs = [...document.querySelectorAll("#libTabs [data-tab]")].filter((tab) => !tab.hidden);
+  const at = tabs.indexOf(document.activeElement);
+  if (at < 0) return;
+  const step = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
+  const next = e.key === "Home" ? 0 : e.key === "End" ? tabs.length - 1 : step === undefined ? -1 : (at + step + tabs.length) % tabs.length;
+  if (next < 0) return;
+  e.preventDefault();
+  setLibraryTab(tabs[next].dataset.tab, { focus: true });
+  if (tabs[next].dataset.tab === "drive") refreshDrive();
+}
+
 function openLibrary({ opener = document.activeElement } = {}) {
   if (libraryOpen()) return;
   if (body.classList.contains("panel-open") && !body.classList.contains("pinned")) setPanel(false);
@@ -6117,7 +6256,7 @@ function handleLibraryKey(e) {
 
 /* ---------- 12. View: Novo sermão ---------- */
 
-function createSermon(e) {
+async function createSermon(e) {
   e.preventDefault();
   const title = $("newTitle").value.trim();
   if (title === "") {
@@ -6125,7 +6264,24 @@ function createSermon(e) {
     $("newTitle").focus();
     return;
   }
-  if (!activate(core.createEmptySermon(title, takenIds()), true)) return;
+  const sermon = core.createEmptySermon(title, takenIds());
+  if (desktop) {
+    // on the desktop every sermon is a file from the start: it is written to the sermons folder before the editor opens
+    if (working.dirty && !window.confirm(MSG.unsaved(working.sermon.title))) return;
+    let result = null;
+    try {
+      result = await desktop.library.save({ text: core.serializeSermon(sermon), title: sermon.title.trim() || sermon.id });
+    } catch (error) {
+      result = null;
+    }
+    if (!result || !result.ok) {
+      $("newTitleError").textContent = MSG.folderSaveFailed;
+      return;
+    }
+    working.dirty = false; // the confirm above already covered the unsaved edits
+    await desktopRefreshList();
+  }
+  if (!activate(sermon, true)) return;
   resetNewForm();
   location.hash = "#/editar";
 }
@@ -8267,6 +8423,11 @@ function bindViews() {
     // A clean import goes straight to the presentation; warnings or a failed save stay on screen to be read.
     if (outcome && outcome.warnings.length === 0 && !outcome.saveFailed) location.hash = "#/";
   });
+  on($("libTabs"), "click", (e) => {
+    const tab = e.target.closest("[data-tab]");
+    if (tab) setLibraryTab(tab.dataset.tab);
+  });
+  on($("libTabs"), "keydown", onTabKey);
   on($("btnLibSave"), "click", () => saveToLibrary($("libraryStatus")));
   on($("btnLibExport"), "click", () => exportWorking($("libraryStatus")));
   on($("btnLibOpen"), "click", () => (desktop ? desktopOpenFile() : $("fileInput").click()));

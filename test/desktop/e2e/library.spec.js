@@ -259,3 +259,48 @@ test("'Salvar arquivo no computador' saves the canonical .srm where the (stubbed
   expect(saved.id).toBe("exportar");
   expect(saved.title).toBe("Para exportar");
 });
+
+test("creating a new sermon writes its file to the folder at once", async () => {
+  ctx = await launch();
+  const { win, root } = ctx;
+  await go(win, "#/novo");
+  await win.locator("#newTitle").fill("Sermão do domingo");
+  await win.locator("#btnCreateSermon").click();
+  await expect(win.locator("body")).toHaveAttribute("data-view", "editor");
+  await expect.poll(() => srmFiles(root)).toHaveLength(1);
+  expect(readJson(path.join(root, srmFiles(root)[0])).title).toBe("Sermão do domingo");
+});
+
+test("with autosave off the file changes only on Ctrl/Cmd+S", async () => {
+  ctx = await launch();
+  const { win, root } = ctx;
+  await seed(win, workingCopy(sermon({ id: "manual", title: "Manual" })));
+  await go(win, "#/editar");
+  await expect(win.locator("#autosaveToggle")).toHaveAttribute("aria-checked", "true");
+  await win.locator("#autosaveToggle").click();
+  await expect(win.locator("#autosaveToggle")).toHaveAttribute("aria-checked", "false");
+  await win.locator("#edTitle").fill("Só na memória");
+  await win.waitForTimeout(1800);
+  expect(srmFiles(root)).toHaveLength(0);
+  await expect(win.locator("#autosaveHint")).toBeVisible();
+  await win.keyboard.press(process.platform === "darwin" ? "Meta+S" : "Control+S");
+  await expect.poll(() => srmFiles(root)).toHaveLength(1);
+  expect(readJson(path.join(root, srmFiles(root)[0])).title).toBe("Só na memória");
+  await expect(win.locator("#autosaveHint")).toBeHidden();
+});
+
+test("the panel has Computador and Google Drive tabs only, and Ctrl/Cmd+O opens the file dialog", async () => {
+  ctx = await launch();
+  const { app, win } = ctx;
+  await openLibrary(win);
+  await expect(win.locator("#tabLocal")).toBeHidden();
+  await expect(win.locator("#tabComputer")).toHaveAttribute("aria-selected", "true");
+  await expect(win.locator("#storageNotice")).toBeHidden();
+  await win.locator("#btnLibraryClose").click();
+  const elsewhere = mkTmp();
+  const file = path.join(elsewhere, "Atalho.srm");
+  fs.writeFileSync(file, sermonText({ id: "atalho", title: "Pelo atalho" }));
+  await lh(app, (_, p) => globalThis.__lighthouse.stubDialogs({ open: p }), file);
+  await win.keyboard.press(process.platform === "darwin" ? "Meta+O" : "Control+O");
+  await expect.poll(() => win.evaluate(() => JSON.parse(localStorage.getItem("pulpito-app:current") || "{}").sermon?.title)).toBe("Pelo atalho");
+});

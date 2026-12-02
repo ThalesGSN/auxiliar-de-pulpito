@@ -17,6 +17,7 @@ async function openLibrary(page, options = {}) {
 
 test("[N-10.2] the Abrir arquivo button opens the hidden file input", async ({ page }) => {
   await openLibrary(page);
+  await page.locator("#tabComputer").click();
   const input = page.locator("#fileInput");
   await expect(input).toHaveAttribute("type", "file");
   await expect(input).toHaveAttribute("accept", ".srm,.json,application/json");

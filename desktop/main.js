@@ -407,7 +407,7 @@ async function start() {
     return { ok: true };
   });
 
-  const PREF_KEYS = ["dndTipSeen"];
+  const PREF_KEYS = ["dndTipSeen", "autosave"];
   handle("prefs:get", async (key) => {
     if (!PREF_KEYS.includes(/** @type {string} */ (key))) throw coded("E_ARGS");
     return { ok: true, value: await prefs.get(/** @type {string} */ (key)) };

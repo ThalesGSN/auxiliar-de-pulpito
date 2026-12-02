@@ -16,7 +16,7 @@ async function domTree(locator) {
   return locator.evaluate((root) => {
     const KEEP = (name) =>
       name === "id" || name === "class" || name === "role" || name === "href" || name === "disabled" ||
-      name === "hidden" || name === "tabindex" || name.startsWith("aria-") || name.startsWith("data-");
+      name === "hidden" || name === "tabindex" || name.startsWith("aria-") || (name.startsWith("data-") && !name.startsWith("data-i18n"));
     const walk = (el) => {
       const attrs = {};
       for (const a of [...el.attributes].sort((x, y) => (x.name < y.name ? -1 : 1))) {

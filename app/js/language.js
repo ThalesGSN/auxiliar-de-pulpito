@@ -8,19 +8,22 @@ import { S } from "./state.js";
 
 const TRANSLATED_ATTRIBUTES = ["title", "aria-label", "placeholder"];
 
-/** Puts the page's written-in text (the markup, before anything is rendered into it) in the current language. */
+/**
+ * Puts the page's written-in text (the markup, before anything is rendered into it) in the current language.
+ * An element marked data-i18n="key" gets its text from t(key); data-i18n-title / -aria-label / -placeholder do the same
+ * for that attribute. The markup keeps the English text, shown when a key is missing.
+ */
 export function translateStatic(root) {
-  if (getLocale() === "pt") return;
-  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
-  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-    if (node.parentElement.closest("script, style")) continue;
-    const text = node.nodeValue.trim();
-    const translated = text === "" ? text : t(text);
-    if (translated !== text) node.nodeValue = node.nodeValue.replace(text, () => translated);
+  for (const element of root.querySelectorAll("[data-i18n]")) {
+    const key = element.getAttribute("data-i18n");
+    const text = t(key);
+    if (text !== key) element.textContent = element.textContent.match(/^\s*/)[0] + text + element.textContent.match(/\s*$/)[0];
   }
-  for (const element of root.querySelectorAll("[title], [aria-label], [placeholder]")) {
-    for (const name of TRANSLATED_ATTRIBUTES) {
-      if (element.hasAttribute(name)) element.setAttribute(name, t(element.getAttribute(name)));
+  for (const name of TRANSLATED_ATTRIBUTES) {
+    for (const element of root.querySelectorAll(`[data-i18n-${name}]`)) {
+      const key = element.getAttribute(`data-i18n-${name}`);
+      const text = t(key);
+      if (text !== key) element.setAttribute(name, text);
     }
   }
 }
@@ -32,7 +35,7 @@ export function translateStatic(root) {
 export function refreshLanguageButtons() {
   const english = getLocale() === "en";
   const vars = english ? { current: "English", code: "EN", other: "Português" } : { current: "Português", code: "PT", other: "English" };
-  const label = t("Idioma: {current} ({code}). Mudar para {other}", vars);
+  const label = t("lang.switch", vars);
   // The name read by assistive technology marks the other language's own name with its own lang.
   const at = label.lastIndexOf(vars.other);
   const otherLang = english ? "pt-BR" : "en";

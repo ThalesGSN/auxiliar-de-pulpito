@@ -46,6 +46,7 @@ test("[desktop-seam] window.lighthouseDesktop is undefined and the browser stora
 
 test("[desktop-seam] the web still uses the file input and the download link for files", async ({ page }) => {
   await openApp(page, { sermon: sermon({ id: "web-file", title: "Arquivo web" }), hash: "#/biblioteca" });
+  await page.locator("#tabComputer").click();
   const [chooser] = await Promise.all([page.waitForEvent("filechooser"), page.locator("#btnLibOpen").click()]);
   expect(chooser.isMultiple()).toBe(false);
   const [download] = await Promise.all([page.waitForEvent("download"), page.locator("#btnLibExport").click()]);

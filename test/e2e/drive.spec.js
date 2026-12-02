@@ -108,6 +108,7 @@ async function openLibrary(page, options) {
   await openApp(page, { ...options, hash: "#/biblioteca" });
   await expect(page.locator("body")).toHaveAttribute("data-view", "presenter");
   await expect(page.locator("#libraryPanel")).toBeVisible();
+  if (await page.locator("#tabDrive").isVisible()) await page.locator("#tabDrive").click();
 }
 
 test("[D-5] without a client id the Drive section stays hidden and nothing reaches Google", async ({ page }) => {

@@ -301,6 +301,8 @@
     "ui.theme.dark": "Tema escuro",
     "ui.theme.tooltip": "Tema claro ou escuro, neste aparelho",
     "ui.more": "Mais opções",
+    "ui.more.language": "Idioma",
+    "ui.more.darkMode": "Modo escuro",
     "ui.time": "Tempo",
     "ui.timers.colors": "Cores",
     "ui.timers.down": "Regressivo",

@@ -924,8 +924,9 @@ dialog.new-dialog[open] { animation: nd-in .28s var(--ease); }
   padding: 6px; border: 1px solid var(--faint); border-radius: 12px; background: var(--panel); box-shadow: 0 8px 24px rgba(0, 0, 0, .35);
 }
 .more-pop[hidden] { display: none; }
+.more-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.more-label { color: var(--muted); font-size: 15px; white-space: nowrap; }
 .more-pop .lang-btn { justify-content: center; }
-.more-pop .theme-switch { align-self: center; }
 #view-editor .ed-top .more-btn { padding: 0; width: var(--ed-tap); min-width: 44px; }
 #view-editor .ed-top .more-pop .lang-btn { width: auto; padding: 0 12px; }
 #view-editor .ed-top .more-pop .lang-btn .lang-code { position: static !important; width: auto; height: auto; margin: 0 0 0 6px; clip: auto; overflow: visible; }

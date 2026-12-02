@@ -895,6 +895,8 @@ dialog.new-dialog[open] { animation: nd-in .28s var(--ease); }
 .new-dialog button.nd-card-ai { border-color: color-mix(in srgb, var(--accent) 55%, var(--faint)); }
 .new-dialog button.nd-back { min-height: 36px; padding: 0 .2em; margin: -6px 0 6px; border: 0; border-radius: 6px; color: var(--muted); font-size: 15px; }
 .new-dialog button.nd-back:hover { color: var(--fg); }
+.new-dialog button.nd-leave { min-height: 40px; margin-top: 18px; padding: 0 .2em; border: 0; border-radius: 6px; color: var(--muted); font-size: 15px; }
+.new-dialog button.nd-leave:hover { color: var(--fg); }
 .nd-lead { color: var(--muted); font-size: 15px; margin: -8px 0 18px; }
 .nd-steps { display: grid; gap: 12px; }
 .nd-item { padding: 16px 18px; border: 1px solid var(--faint); border-radius: 14px; background: var(--panel); }

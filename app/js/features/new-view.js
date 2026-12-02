@@ -2,12 +2,13 @@
 import { createEmptySermon } from "../core/ids.js";
 import { $, on } from "../dom.js";
 import { callLazy, hooks } from "../lazy.js";
-import { activate, takenIds } from "../state.js";
+import { S, activate, saveWorking, takenIds } from "../state.js";
 
 /* ---------- 12. Novo sermão: an empty sermon in the editor, behind a window that cannot be dismissed ---------- */
 
 const IDS = { minutes: "npMinutes", hint: "npMinutesHint", text: "npText", status: "npCopyStatus" };
 let bound = false;
+let previous = null; // the working copy before "Novo sermão" was clicked, put back if the user leaves without choosing
 
 function showStep(step) {
   $("ndChoose").hidden = step !== "choose";
@@ -16,7 +17,22 @@ function showStep(step) {
   $(step === "ai" ? "ndAiTitle" : "newDialogTitle").focus({ preventScroll: true });
 }
 
+/** Leaves without creating anything: the sermon that was open comes back, and so does the presentation. */
+function leave() {
+  const dialog = $("newDialog");
+  if (dialog.open) dialog.close();
+  if (previous) {
+    const { sermon, dirty } = previous;
+    previous = null;
+    activate(sermon); // the empty sermon is never dirty, so this does not ask anything
+    S.working.dirty = dirty;
+    saveWorking();
+  }
+  location.hash = "#/";
+}
+
 function finish() {
+  previous = null;
   const dialog = $("newDialog");
   if (dialog.open) dialog.close();
   hooks.refreshEditor?.();
@@ -38,6 +54,7 @@ function bind() {
   const dialog = $("newDialog");
   // Not dismissable: Escape is swallowed, and the dialog has no close button and no backdrop click.
   on(dialog, "cancel", (e) => e.preventDefault());
+  on($("ndLeave"), "click", leave);
   on($("ndBlank"), "click", finish);
   on($("ndAi"), "click", () => showStep("ai"));
   on($("ndBack"), "click", () => showStep("choose"));
@@ -48,7 +65,10 @@ function bind() {
   on($("npContinue"), "click", finish);
   // leaving the editor by any route (the browser's back button, a link) closes the window
   on(window, "hashchange", () => {
-    if (dialog.open && location.hash !== "#/editar" && location.hash !== "#/novo") dialog.close();
+    if (dialog.open && location.hash !== "#/editar" && location.hash !== "#/novo") {
+      dialog.close();
+      previous = null;
+    }
   });
 }
 
@@ -64,10 +84,12 @@ function resetDialog() {
 /** Route "#/novo": makes an empty sermon current (asking first about unsaved edits), shows the editor and asks how to start. */
 function startNewSermon() {
   if (!bound) bind();
+  const before = { sermon: S.working.sermon, dirty: S.working.dirty };
   if (!activate(createEmptySermon("", takenIds()), true)) {
     location.replace("#/");
     return;
   }
+  previous = before;
   resetDialog();
   location.replace("#/editar");
   const dialog = $("newDialog");

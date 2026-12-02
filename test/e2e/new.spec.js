@@ -96,3 +96,17 @@ test("[N-9.7][N-5.4][N-11.3] creating a sermon while the current one has unsaved
   await expect(dialog(page)).toBeVisible();
   expect((await workingCopy(page)).sermon.title).toBe("");
 });
+
+test("[N-9.7] the window's back button returns to the presentation and keeps the sermon that was open", async ({ page }) => {
+  await openApp(page, { sermon: sermon({ title: "Em edição" }), dirty: true });
+  const accepted = answerNextDialog(page, "accept");
+  await go(page, "#/novo");
+  await accepted;
+  await expect(dialog(page)).toBeVisible();
+  await page.locator("#ndLeave").click();
+  await expect(dialog(page)).toBeHidden();
+  await expect(body(page)).toHaveAttribute("data-view", "presenter");
+  const wc = await workingCopy(page);
+  expect(wc.sermon.id).toBe("teste-simples");
+  expect(wc.dirty).toBe(true);
+});

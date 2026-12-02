@@ -168,12 +168,12 @@ test("a localStorage library is offered for import; importing writes the files o
   await expect.poll(() => srmFiles(root)).toEqual(["Migrado A.srm", "Migrado B.srm"]);
   expect(readJson(path.join(root, "Migrado A.srm")).id).toBe("mig-a");
   await expect(win.locator("#desktopMigrate")).toBeHidden();
-  await expect(win.locator('#libraryList li.lib-item[data-file="Migrado A.srm"]')).toBeVisible();
+  await expect(win.locator('#libraryList li.lib-card[data-key="Migrado A.srm"]')).toBeVisible();
 
   await ctx.app.close();
   ctx = await launch({ docs, userData });
   await openLibrary(ctx.win);
-  await expect(ctx.win.locator("#libraryList li.lib-item")).toHaveCount(2);
+  await expect(ctx.win.locator("#libraryList li.lib-card")).toHaveCount(2);
   await expect(ctx.win.locator("#desktopMigrate"), "not offered again").toBeHidden();
   expect(srmFiles(root)).toEqual(["Migrado A.srm", "Migrado B.srm"]);
 });

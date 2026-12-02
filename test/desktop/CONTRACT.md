@@ -494,11 +494,10 @@ Main loads the window at `app://lighthouse/index.html`. When `!app.isPackaged` a
   opened: string[],                    // every path given to openPath and URL given to openExternal, in order
   presentationActive(): boolean,
   powerBlockerActive(): boolean,       // the presentation's blocker is started (powerSaveBlocker.isStarted)
-  stubDialogs({ open, save, confirm }): void,
+  stubDialogs({ open, save }): void,
                                        // replaces the native dialogs until changed (keys left out keep their stub):
                                        // files.open() reads `open` (a path, or null = cancelled);
                                        // files.saveAs() writes to `save` (a path, or null = cancelled);
-                                       // the delete confirmation answers `confirm` (true = move to trash)
   emitUpdate(event, payload): void,    // emits on the in-memory updater, e.g. ("update-available", { version })
 }
 ```
@@ -522,19 +521,20 @@ Every new Portuguese text has an English entry.
 | `#desktopVersion` | Library panel footer; text contains the app version. |
 | `#desktopRenameDialog` | See "Rename" below. |
 
-Desktop library entries are `li.lib-item` with `data-file="<file name>"` (and `data-id` when
-known); an unparseable file has `data-invalid="true"`. The buttons keep the web's aria-labels
-(`Abrir {name}`, `Renomear {name}`, `Excluir {name}`), with `{name}` = the file name without
-`.srm`. The list refreshes on `library:changed` while the panel is open.
+The saved-sermons panel is one list of cards (`li.lib-card`) for every source; a desktop entry has
+`data-source="folder"` and `data-key="<file name>"` (and `data-id` when known); an unparseable file has
+`data-invalid="true"` (no edit button). Each card has a cover preview (`.lib-thumb`, read through
+`library.read(file)`), a source icon (`.lib-src`) and the buttons `Abrir {name}`, `Editar {name}` and
+`Excluir {name}`, with `{name}` = the file name without `.srm`. The list refreshes on `library:changed`
+while the panel is open. There is no rename button in the panel (the title is edited in the editor);
+`library.rename` stays in the API.
 
-- **Rename**: Electron has no `window.prompt`, so desktop rename uses in-page markup (also
-  hidden on the web): `#desktopRenameDialog` containing the text input `#desktopRenameInput`
-  (pre-filled with the current name) and the buttons `#btnDesktopRenameOk` /
-  `#btnDesktopRenameCancel`. Enter in the input confirms. A blank name shows the web's message
-  "O nome não pode ficar vazio." in `#libraryStatus` and renames nothing.
-- **Delete**: `library.remove(file)` asks in **main** with a native message box (stubbed in test
-  mode by `stubDialogs({ confirm })`), then trashes. The renderer does not call `window.confirm`
-  for it.
+- **Delete**: the page asks first with its own modal (`#libDeleteDialog`, which says the action cannot
+  be undone); only after the confirmation does it call `library.remove(file)`, which flushes, trashes
+  and resolves `{ ok: true }`. Main shows no message box of its own and the renderer does not call
+  `window.confirm`.
+- **Wording**: on the desktop nothing in the page mentions a "biblioteca": `#btnLibSave` and
+  `#btnEditorSave` read "Salvar" (they write the file in the folder), and the browser-only notes are hidden.
 - **Id collisions on import** (Abrir arquivo, OS open requests): the web's `resolveIdCollision`
   semantics apply to the folder's sermons too. If a folder file has the same id **and** the same
   canonical content, the imported sermon keeps its id (it just opens); if the content differs, it

@@ -15,15 +15,15 @@ async function openLibrary(page, options = {}) {
   await expect(page.locator("#libraryPanel")).toBeVisible();
 }
 
-test("[N-10.2] the Abrir arquivo button opens the hidden file input", async ({ page }) => {
+test("[N-10.2] the ⋯ menu's 'Abrir sermão do computador' opens the hidden file input", async ({ page }) => {
   await openLibrary(page);
-  await page.locator("#tabComputer").click();
+  await page.locator("#btnLibMenu").click();
   const input = page.locator("#fileInput");
   await expect(input).toHaveAttribute("type", "file");
   await expect(input).toHaveAttribute("accept", ".srm,.json,application/json");
   await expect(input).toBeHidden();
-  await expect(page.locator("#btnLibOpen")).toHaveText("Abrir arquivo");
-  const [chooser] = await Promise.all([page.waitForEvent("filechooser"), page.locator("#btnLibOpen").click()]);
+  await expect(page.locator("#miOpenComputer")).toHaveText("Abrir sermão do computador…");
+  const [chooser] = await Promise.all([page.waitForEvent("filechooser"), page.locator("#miOpenComputer").click()]);
   expect(chooser.isMultiple()).toBe(false);
 });
 
@@ -186,7 +186,7 @@ test("[14.6][N-10.2][N-3.2][H-2.3] after opening a file in #/biblioteca, 'Sermã
   });
   await expect(page.locator("#libCurrentTitle")).toHaveText("Sem área VIP na casa do Rei");
   await expect(page.locator("#libCurrentExample")).toBeVisible();
-  await expect(page.locator(`#libraryList li.lib-item[data-id="${a.id}"] .lib-current`)).toHaveCount(0);
+  await expect(page.locator(`#libraryList li.lib-card[data-id="${a.id}"] .lib-current`)).toHaveCount(0);
 
   await page.locator("#fileInput").setInputFiles(file("a.json", fixtureText("collision-a.json")));
   await expect(result(page)).toHaveAttribute("data-state", "success");
@@ -194,12 +194,12 @@ test("[14.6][N-10.2][N-3.2][H-2.3] after opening a file in #/biblioteca, 'Sermã
   await expect(page.locator("#libraryPanel")).toBeVisible();
   await expect(page.locator("#libCurrentTitle")).toHaveText("Sermão A");
   await expect(page.locator("#libCurrentExample")).toBeHidden();
-  await expect(page.locator(`#libraryList li.lib-item[data-id="${a.id}"] .lib-current`)).toHaveText("(atual)");
+  await expect(page.locator(`#libraryList li.lib-card[data-id="${a.id}"] .lib-current`)).toHaveText("(atual)");
 
   await page.locator("#fileInput").setInputFiles(file("exemplo.json", exampleText()));
   await expect(page.locator("#libCurrentTitle")).toHaveText("Sem área VIP na casa do Rei");
   await expect(page.locator("#libCurrentExample")).toBeVisible();
-  await expect(page.locator(`#libraryList li.lib-item[data-id="${a.id}"] .lib-current`)).toHaveCount(0);
+  await expect(page.locator(`#libraryList li.lib-card[data-id="${a.id}"] .lib-current`)).toHaveCount(0);
 });
 
 test("[14.6][N-11.3] opening a file shows an unsaved mark only when the new sermon is unsaved: none right after a load", async ({ page }) => {

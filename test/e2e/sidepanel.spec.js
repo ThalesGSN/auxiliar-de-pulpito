@@ -230,33 +230,32 @@ test("[H-2.4] focus: the heading on open (no ring), Tab and Shift+Tab stay insid
     expect(inside, `Tab ${k + 1}: focus stays in the panel`).toBe(true);
   }
 
-  await page.locator("#btnLibraryClose").focus();
+  await page.locator("#btnLibMenu").focus();
   await page.keyboard.press("Shift+Tab");
   const last = await page.evaluate((sel) => {
     const items = [...document.getElementById("libraryPanel").querySelectorAll(sel)].filter((e) => e.checkVisibility());
     const end = items[items.length - 1];
     return { lastIsFocused: end === document.activeElement, last: end && (end.id || end.getAttribute("aria-label") || end.textContent) };
   }, FOCUSABLE);
-  expect(last.lastIsFocused, `Shift+Tab from ✕ lands on the last control (${last.last})`).toBe(true);
+  expect(last.lastIsFocused, `Shift+Tab from the first control lands on the last control (${last.last})`).toBe(true);
 
   await page.keyboard.press("Escape");
   await expectClosed(page);
   await expect(burger(page)).toBeFocused();
 });
 
-test("[H-2.4] after renaming, focus is on that entry's Renomear; after deleting, on the heading; Tab stays inside", async ({ page }) => {
+test("[H-2.4] after cancelling a delete focus returns to that entry's button; after deleting, on the heading; Tab stays inside", async ({ page }) => {
   await openApp(page, { sermon: sermonB(), seed: { "pulpito-app:library": LIB() } });
   await openLibraryPanel(page);
 
-  const renamed = answerNextDialog(page, "accept", "Estudo Z");
-  await page.getByRole("button", { name: "Renomear Estudo A", exact: true }).click();
-  await renamed;
-  await expect(page.locator('#libraryList li[data-id="estudo-a"] .lib-name')).toHaveText("Estudo Z");
-  await expect(page.locator('#libraryList li[data-id="estudo-a"] button[data-action="rename"]')).toBeFocused();
+  const del = page.getByRole("button", { name: "Excluir Estudo A", exact: true });
+  await del.click();
+  await expect(page.locator("#btnLibDeleteCancel")).toBeFocused();
+  await page.locator("#btnLibDeleteCancel").click();
+  await expect(del).toBeFocused();
 
-  const deleted = answerNextDialog(page, "accept");
-  await page.getByRole("button", { name: "Excluir Estudo Z", exact: true }).click();
-  await deleted;
+  await del.click();
+  await page.locator("#btnLibDeleteConfirm").click();
   await expect(page.locator('#libraryList li[data-id="estudo-a"]')).toHaveCount(0);
   await expect(heading(page)).toBeFocused();
   for (let k = 0; k < 5; k++) {
@@ -287,7 +286,6 @@ test("[H-2.6][N-11.2] the non-permanence warning is the first thing in the panel
   await expect(notice).toBeVisible();
   await expect(notice).toHaveText(NOTICE);
   await expect(notice).toHaveAttribute("role", "note");
-  await expect(page.locator("#tabLocal")).toHaveAttribute("aria-selected", "true");
   const b = await notice.boundingBox();
   const { width: vw, height: vh } = page.viewportSize();
   expect(b.x).toBeGreaterThanOrEqual(0);
@@ -308,16 +306,14 @@ test("[H-2.7] the empty state says so, and goes away once a sermon is saved", as
   await expect(page.locator("#libraryList li")).toHaveCount(1);
 });
 
-test("[H-2.5] every feature of the old page lives in the panel, with Google Drive last; #libNew is gone", async ({ page }) => {
+test("[H-2.5] every feature of the old page lives in the panel, Google Drive and opening a file in the ⋯ menu; #libNew is gone", async ({ page }) => {
   await openApp(page);
   await openLibraryPanel(page);
-  await expect(page.locator("#libTabs [role=tab]:visible")).toHaveText(["Biblioteca", "Computador", "Google Drive"]);
-  for (const id of ["btnLibSave", "btnLibExport", "btnLoadExample", "libCurrentTitle"]) {
+  await expect(page.locator("#libTabs")).toHaveCount(0);
+  for (const id of ["btnLibSave", "btnLibExport", "btnLoadExample", "libCurrentTitle", "btnLibMenu"]) {
     await expect(page.locator(`#libraryPanel #${id}`), id).toBeVisible();
   }
-  await page.locator("#tabComputer").click();
-  await expect(page.locator("#libraryPanel #btnLibOpen")).toBeVisible();
-  for (const id of ["fileInput", "driveSection", "libraryStatus", "libraryImportResult", "storageUnavailable", "libraryEmpty", "libraryList"]) {
+  for (const id of ["fileInput", "libraryStatus", "libraryImportResult", "storageUnavailable", "libraryEmpty", "libraryList", "miOpenComputer"]) {
     await expect(page.locator(`#libraryPanel #${id}`), id).toHaveCount(1);
   }
   await expect(page.locator("#libNew")).toHaveCount(0);
@@ -325,10 +321,8 @@ test("[H-2.5] every feature of the old page lives in the panel, with Google Driv
   await enableDrive(page);
   await page.reload();
   await openLibraryPanel(page);
-  await expect(page.locator("#libTabs [role=tab]:visible")).toHaveText(["Biblioteca", "Computador", "Google Drive"]);
-  await page.locator("#tabDrive").click();
-  await expect(page.locator("#libraryPanel #driveSection")).toBeVisible();
-  await expect(page.locator("#libraryPanel #btnDriveSave")).toBeVisible();
+  await page.locator("#btnLibMenu").click();
+  await expect(page.locator("#libMenu [role=menuitem]:visible")).toHaveText(["Abrir sermão do computador…", "Conectar ao Google Drive"]);
 });
 
 test("[H-2.8] #/biblioteca is a deep link: it becomes #/ and opens the panel over the presenter, from anywhere", async ({ page }) => {
@@ -418,6 +412,8 @@ for (const theme of ["light", "dark"]) {
     await openApp(page, { sermon: accented, seed: { "pulpito-app:library": ONE() } });
     await openLibraryPanel(page);
     await expect(heading(page)).toBeFocused();
+    await page.keyboard.press("Tab");
+    await expect(page.locator("#btnLibMenu")).toBeFocused();
     await page.keyboard.press("Tab");
     await expect(page.locator("#btnLibraryClose")).toBeFocused();
     const accent = toRgbString(await cssVar(page, "--accent"));
@@ -546,9 +542,9 @@ test.describe("an English browser", () => {
     await expect(page.locator("#libraryEmpty")).toHaveText("No saved sermons yet.");
     await expect(page.locator("#btnLibraryClose")).toHaveAttribute("aria-label", "Close");
     await expect(page.locator("#btnLibraryClose")).toHaveAttribute("title", "Close (Esc)");
-    await expect(page.locator("#libTabs [role=tab]:visible")).toHaveText(["Library", "Computer", "Google Drive"]);
-    await page.locator("#tabComputer").click();
-    await expect(page.locator("#btnLibOpen")).toHaveText("Open file");
+    await expect(page.locator("#btnLibMenu")).toHaveAttribute("aria-label", "More options");
+    await page.locator("#btnLibMenu").click();
+    await expect(page.locator("#miOpenComputer")).toHaveText("Open a sermon from this computer…");
     await expect(burger(page)).toHaveAttribute("aria-label", "Saved sermons");
   });
 });

@@ -50,10 +50,10 @@ app/
 | Working sermon, session, settings, library storage glue, `activate()` | `state.js`, `core/storage.js` |
 | Sermon JSON: parse, validate, canonical text | `core/json.js`, `core/validate.js`, `core/serialize.js`, `core/ids.js` |
 | Inline markup `*italic* **bold**`, verses | `core/markup.js` |
-| Saved sermons panel (local library, tabs, rename/delete/open) | chunk **library**: `features/library.js` |
+| Saved sermons panel: one list of cover cards (browser library, sermons folder, Google Drive), open/edit/delete with an in-page confirm, the ⋯ menu (open from computer, Drive) | chunk **library**: `features/library.js` (covers are read lazily: `desktopReadSermon`, `fetchDriveSermon`) |
 | Paste/import JSON, open a file, import result box | chunk **library**: `features/import.js` |
 | Save to library, "Salvar arquivo" download | chunk **library**: `features/save.js` |
-| Google Drive (sign-in, save, list, trash) | chunk **library**: `features/drive.js`; pure helpers `core/drive.js`; client id in `core/constants.js` (`DRIVE`) |
+| Google Drive (sign-in, save, list for the panel, trash) | chunk **library**: `features/drive.js`; pure helpers `core/drive.js`; client id in `core/constants.js` (`DRIVE`) |
 | Desktop shell integration (folder library, autosave, native dialogs, updates, DND tip, mac title bar) | chunk **desktop**: `features/desktop.js` (only when `window.lighthouseDesktop`); main side in `desktop/` |
 | "Gerar slides com IA" view and the chatbot prompt | chunk **prompt**: `features/prompt-view.js`; text in `core/prompt.js` |
 | "Novo sermão" view | chunk **newview**: `features/new-view.js` |

@@ -31,8 +31,9 @@ test("Abrir arquivo: a file identical to one in the folder (same id) just opens 
   fs.writeFileSync(file, text);
   await lh(app, (_, p) => globalThis.__lighthouse.stubDialogs({ open: p }), file);
   await openLibrary(win);
-  await expect(win.locator('#libraryList li.lib-item[data-file="Duplicado.srm"]')).toBeVisible();
-  await win.locator("#btnLibOpen").click();
+  await expect(win.locator('#libraryList li.lib-card[data-key="Duplicado.srm"]')).toBeVisible();
+  await win.locator("#btnLibMenu").click();
+  await win.locator("#miOpenComputer").click();
   await expect(win.locator("#libraryImportResult")).toHaveAttribute("data-state", "success");
   await expect(win.locator("#libCurrentTitle")).toHaveText("Duplicado");
   expect((await current(win)).sermon.id).toBe("dup");
@@ -48,8 +49,9 @@ test("Abrir arquivo: a different sermon with an id already in the folder is impo
   fs.writeFileSync(file, sermonText({ id: "dup", title: "Outro conteúdo" }));
   await lh(app, (_, p) => globalThis.__lighthouse.stubDialogs({ open: p }), file);
   await openLibrary(win);
-  await expect(win.locator('#libraryList li.lib-item[data-file="Original.srm"]')).toBeVisible();
-  await win.locator("#btnLibOpen").click();
+  await expect(win.locator('#libraryList li.lib-card[data-key="Original.srm"]')).toBeVisible();
+  await win.locator("#btnLibMenu").click();
+  await win.locator("#miOpenComputer").click();
   await expect(win.locator("#libraryImportResult")).toHaveAttribute("data-state", "success");
   await expect(win.locator("#libCurrentTitle")).toHaveText("Outro conteúdo");
   const id = (await current(win)).sermon.id;
@@ -93,27 +95,23 @@ test("quitting right after an edit (inside the autosave delay) still saves the l
   expect(readJson(path.join(root, srmFiles(root)[0])).title).toBe("Editado antes de fechar");
   ctx = await launch({ docs, userData });
   await openLibrary(ctx.win);
-  await expect(ctx.win.locator("#libraryList li.lib-item")).toHaveCount(1);
+  await expect(ctx.win.locator("#libraryList li.lib-card")).toHaveCount(1);
 });
 
-test("a file with an NFD-accented name and double spaces is listed and can be opened, renamed and deleted", async () => {
+test("a file with an NFD-accented name and double spaces is listed and can be opened and deleted", async () => {
   const nfd = "Sermão  de Páscoa.srm";
   const docs = prefill({ [nfd]: sermonText({ id: "nfd", title: "Páscoa" }) });
   ctx = await launch({ docs });
-  const { app, win } = ctx;
+  const { win } = ctx;
   const root = path.join(docs, "Lighthouse Sermons");
   await openLibrary(win);
-  const item = win.locator("#libraryList li.lib-item");
+  const item = win.locator("#libraryList li.lib-card");
   await expect(item).toHaveCount(1);
-  expect(await item.first().getAttribute("data-file")).toBe(nfd);
+  expect(await item.first().getAttribute("data-key")).toBe(nfd);
   await item.first().locator('button[data-action="open"]').click();
   await expect(win.locator("#stage .capa h1.titulo")).toHaveText("Páscoa");
   await openLibrary(win);
-  await win.locator('#libraryList li.lib-item button[data-action="rename"]').first().click();
-  await win.locator("#desktopRenameInput").fill("Renomeado");
-  await win.locator("#btnDesktopRenameOk").click();
-  await expect.poll(() => srmFiles(root)).toEqual(["Renomeado.srm"]);
-  await lh(app, () => globalThis.__lighthouse.stubDialogs({ confirm: true }));
-  await win.locator('#libraryList li.lib-item[data-file="Renomeado.srm"] button[data-action="delete"]').click();
+  await win.locator('#libraryList li.lib-card button[data-action="delete"]').first().click();
+  await win.locator("#btnLibDeleteConfirm").click();
   await expect.poll(() => srmFiles(root)).toEqual([]);
 });

@@ -9,8 +9,8 @@ const NOTICE =
   "Atenção: os sermões salvos aqui ficam guardados apenas neste navegador, neste aparelho. Eles não são permanentes: limpar os dados de navegação, usar uma janela privada (anônima) ou trocar de navegador ou de aparelho pode apagá-los. Para não perder nada, use “Salvar arquivo no computador” e guarde os arquivos em uma pasta fácil de encontrar.";
 const EDITOR_NOTICE = "Os dados ficam apenas neste navegador. Use “Salvar arquivo” para guardar uma cópia segura no seu computador.";
 
-const DESKTOP_ONLY = ["#desktopFolderNotice", "#desktopFolderError", "#desktopMigrate", "#desktopUpdateBanner", "#desktopDndTip", "#desktopVersion", "#desktopRenameDialog"];
-const DESKTOP_CONTROLS = ["#desktopFolderPath", "#btnOpenFolder", "#btnFolderRetry", "#btnDesktopMigrate", "#desktopUpdateText", "#btnUpdateDownload", "#btnUpdateOpenPage", "#btnUpdateLater", "#btnUpdateInstall", "#btnDndTipDismiss", "#desktopRenameInput", "#btnDesktopRenameOk", "#btnDesktopRenameCancel"];
+const DESKTOP_ONLY = ["#desktopFolderNotice", "#desktopFolderError", "#desktopMigrate", "#desktopUpdateBanner", "#desktopDndTip", "#desktopVersion"];
+const DESKTOP_CONTROLS = ["#desktopFolderPath", "#btnOpenFolder", "#btnFolderRetry", "#btnDesktopMigrate", "#desktopUpdateText", "#btnUpdateDownload", "#btnUpdateOpenPage", "#btnUpdateLater", "#btnUpdateInstall", "#btnDndTipDismiss"];
 
 test("[desktop-seam] the desktop-only elements are in the web page, hidden by the hidden attribute", { tag: ["@mobile"] }, async ({ page }) => {
   const errors = trackErrors(page);
@@ -46,8 +46,8 @@ test("[desktop-seam] window.lighthouseDesktop is undefined and the browser stora
 
 test("[desktop-seam] the web still uses the file input and the download link for files", async ({ page }) => {
   await openApp(page, { sermon: sermon({ id: "web-file", title: "Arquivo web" }), hash: "#/biblioteca" });
-  await page.locator("#tabComputer").click();
-  const [chooser] = await Promise.all([page.waitForEvent("filechooser"), page.locator("#btnLibOpen").click()]);
+  await page.locator("#btnLibMenu").click();
+  const [chooser] = await Promise.all([page.waitForEvent("filechooser"), page.locator("#miOpenComputer").click()]);
   expect(chooser.isMultiple()).toBe(false);
   const [download] = await Promise.all([page.waitForEvent("download"), page.locator("#btnLibExport").click()]);
   expect(download.suggestedFilename()).toBe("arquivo-web.srm");

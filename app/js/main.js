@@ -2,11 +2,11 @@
 import { applyLook, toggleTheme } from "./appearance.js";
 import { EDITOR_HISTORY, createHistory } from "./core/history.js";
 import { getLocale } from "./core/locale.js";
-import { applyReadingOverride, libraryGet, readSettings, syncReadingOverride } from "./core/storage.js";
+import { applyReadingOverride, readSettings, syncReadingOverride } from "./core/storage.js";
 import { $, body, inPresenter, on } from "./dom.js";
 import { refreshLanguageButtons, switchLanguage, translateStatic } from "./language.js";
 import { DRIVE, EXAMPLE_ID, EXAMPLE_ID_EN } from "./core/constants.js";
-import { callLazy, hooks, lazyFn, load } from "./lazy.js";
+import { callLazy, hooks, lazyFn } from "./lazy.js";
 import { MSG, desktop } from "./messages.js";
 import { go, restorePinnedPanel, setPanel, togglePanel, togglePause, togglePin } from "./presenter/actions.js";
 import { keepAwake, tick } from "./presenter/clock.js";
@@ -54,14 +54,8 @@ function bindViews() {
     // A clean import goes straight to the presentation; warnings or a failed save stay on screen to be read.
     if (outcome && outcome.warnings.length === 0 && !outcome.saveFailed) location.hash = "#/";
   });
-  on($("libTabs"), "click", (e) => {
-    const tab = e.target.closest("[data-tab]");
-    if (tab) callLazy("library", "setLibraryTab", tab.dataset.tab);
-  });
-  on($("libTabs"), "keydown", lazyFn("library", "onTabKey"));
   on($("btnLibSave"), "click", () => callLazy("library", "saveToLibrary", $("libraryStatus")));
   on($("btnLibExport"), "click", () => callLazy("library", "exportWorking", $("libraryStatus")));
-  on($("btnLibOpen"), "click", () => (desktop ? callLazy("desktop", "desktopOpenFile") : $("fileInput").click()));
   on($("btnLoadExample"), "click", lazyFn("library", "loadExample"));
   on($("fileInput"), "change", (e) => {
     const [file] = e.target.files;
@@ -69,20 +63,25 @@ function bindViews() {
   });
   on($("libraryList"), "click", (e) => {
     const button = e.target.closest("button[data-action]");
-    if (desktop) return callLazy("desktop", "desktopLibraryClick", button);
-    const entry = button && libraryGet(S.storage, button.closest("li").dataset.id);
-    if (entry) hooks.libraryActions[button.dataset.action](entry);
+    if (button) callLazy("library", "libraryClick", button);
   });
-  on($("btnDriveSave"), "click", () => load("library").then(() => hooks.driveRunners.save()));
-  on($("btnDriveList"), "click", () => load("library").then(() => hooks.driveRunners.list()));
-  on($("btnDriveDisconnect"), "click", lazyFn("library", "disconnectDrive"));
-  on($("driveList"), "click", (e) => {
-    const button = e.target.closest("button[data-drive-action]");
-    const file = button && S.driveFiles.get(button.closest("li").dataset.driveId);
-    if (!file) return;
-    if (button.dataset.driveAction === "trash") callLazy("library", "runDrive", "list", () => callLazy("library", "trashOnDrive", file));
-    else callLazy("library", "runDrive", "list", () => callLazy("library", "openFromDrive", file));
+  on($("btnLibMenu"), "click", () => callLazy("library", "toggleLibMenu"));
+  on($("btnLibMenu"), "keydown", (e) => {
+    if (e.key === "ArrowDown") {
+      e.preventDefault();
+      callLazy("library", "toggleLibMenu", true, { focus: true });
+    }
   });
+  on($("libMenu"), "click", (e) => {
+    const item = e.target.closest("button[role=menuitem]");
+    if (item) callLazy("library", "pickLibMenu", item.id);
+  });
+  on(document, "click", (e) => {
+    if (!$("libMenu").hidden && !$("libMenu").contains(e.target) && !$("btnLibMenu").contains(e.target)) hooks.toggleLibMenu?.(false);
+  });
+  on($("btnLibDeleteConfirm"), "click", () => hooks.finishDelete?.(true));
+  on($("btnLibDeleteCancel"), "click", () => hooks.finishDelete?.(false));
+  on($("libDeleteDialog"), "cancel", () => hooks.finishDelete?.(false));
   on($("newSermonForm"), "submit", lazyFn("newview", "createSermon"));
 }
 
@@ -123,7 +122,6 @@ async function main() {
   bindPresenter();
   bindViews();
   applyLook();
-  $("tabDrive").hidden = !driveOffered();
   $("btnEditorDrive").hidden = !driveOffered();
   const oauth = looksLikeOAuthReply() ? await callLazy("library", "consumeOAuthReply") : null;
   on(window, "hashchange", async () => {

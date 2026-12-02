@@ -10,7 +10,17 @@ const MSG_UNSAVED = (title) =>
 
 const body = (page) => page.locator("body");
 const status = (page) => page.locator("#libraryStatus");
-const itemOf = (page, id) => page.locator(`#libraryList li.lib-item[data-id="${id}"]`);
+const itemOf = (page, id) => page.locator(`#libraryList li.lib-card[data-id="${id}"]`);
+
+const confirmDelete = async (page, name, { accept = true } = {}) => {
+  await page.getByRole("button", { name: `Excluir ${name}`, exact: true }).click();
+  const dialog = page.locator("#libDeleteDialog");
+  await expect(dialog).toBeVisible();
+  await expect(page.locator("#libDeleteName")).toHaveText(name);
+  await expect(dialog).toContainText("Esta ação não pode ser desfeita");
+  await page.locator(accept ? "#btnLibDeleteConfirm" : "#btnLibDeleteCancel").click();
+  await expect(dialog).toBeHidden();
+};
 
 const sermonA = () => sermon({ id: "estudo-a", title: "Estudo A", passage: "Sl 1", slides: [cover(), item("A1"), item("A2")] });
 const sermonB = () => sermon({ id: "estudo-b", title: "Estudo B", passage: "Sl 2", slides: [cover(), item("B1"), item("B2"), item("B3")] });
@@ -43,7 +53,7 @@ test("[N-11.1][N-3.2][H-2.5] the page for the example: headings, current sermon,
   await openLibrary(page);
   await expect(page.locator("#libraryHeading")).toHaveText("Sermões salvos");
   await expect(page.locator("#libraryPanel h3:visible")).toHaveText(["Sermão atual"]);
-  await expect(page.locator("#libTabs [role=tab]:visible")).toHaveText(["Biblioteca", "Computador", "Google Drive"]);
+  await expect(page.locator("#libTabs")).toHaveCount(0);
   await expect(page.locator("#libCurrentTitle")).toHaveText("Sem área VIP na casa do Rei");
   await expect(page.locator("#libCurrentExample")).toHaveText("Sermão de exemplo");
   await expect(page.locator("#libCurrentExample")).toBeVisible();
@@ -51,9 +61,10 @@ test("[N-11.1][N-3.2][H-2.5] the page for the example: headings, current sermon,
   await expect(page.locator("#btnLibSave")).toHaveText("Salvar na biblioteca");
   await expect(page.locator("#btnLibExport")).toHaveText("Salvar arquivo no computador");
   await expect(page.locator("#btnLoadExample")).toHaveText("Carregar sermão de exemplo");
-  await page.locator("#tabComputer").click();
-  await expect(page.locator("#btnLibOpen")).toHaveText("Abrir arquivo");
-  await page.locator("#tabLocal").click();
+  await page.locator("#btnLibMenu").click();
+  await expect(page.locator("#miOpenComputer")).toHaveText("Abrir sermão do computador…");
+  await page.keyboard.press("Escape");
+  await expect(page.locator("#libMenu")).toBeHidden();
   await expect(page.locator("#libNew")).toHaveCount(0);
   await expect(status(page)).toHaveAttribute("role", "status");
   await expect(page.locator("#libraryImportResult")).toHaveAttribute("aria-live", "polite");
@@ -79,9 +90,10 @@ test("[N-11.1] saving adds the entry (name, passage, date, current marker) and c
   await expect(row.locator(".lib-name")).toHaveText("Estudo A");
   await expect(row.locator(".lib-meta")).toHaveText("Sl 1 · salvo em 01/03/2026 15:00");
   await expect(row.locator(".lib-current")).toHaveText("(atual)");
-  await expect(row.getByRole("button", { name: "Abrir Estudo A", exact: true })).toHaveText("Abrir");
-  await expect(row.getByRole("button", { name: "Renomear Estudo A", exact: true })).toHaveText("Renomear");
-  await expect(row.getByRole("button", { name: "Excluir Estudo A", exact: true })).toHaveText("Excluir");
+  await expect(row.getByRole("button", { name: "Abrir Estudo A", exact: true })).toBeVisible();
+  await expect(row.getByRole("button", { name: "Editar Estudo A", exact: true })).toBeVisible();
+  await expect(row.getByRole("button", { name: "Excluir Estudo A", exact: true })).toBeVisible();
+  await expect(row.locator(".lib-src")).toHaveAttribute("aria-label", "Salvo neste navegador");
   expect((await workingCopy(page)).dirty).toBe(false);
   expect((await readKey(page, "pulpito-app:library")).entries).toHaveLength(1);
 });
@@ -104,8 +116,8 @@ test("[N-3.5][N-11.1] saving the example is refused with the explanation", async
 
 test("[N-11.1] the list is ordered by date, newest first, and marks only the current sermon", async ({ page }) => {
   await openLibrary(page, { sermon: sermonB(), seed: { "pulpito-app:library": LIB() } });
-  await expect(page.locator("#libraryList li.lib-item")).toHaveCount(2);
-  expect(await page.locator("#libraryList li.lib-item").evaluateAll((els) => els.map((e) => e.dataset.id))).toEqual(["estudo-a", "estudo-b"]);
+  await expect(page.locator("#libraryList li.lib-card")).toHaveCount(2);
+  expect(await page.locator("#libraryList li.lib-card").evaluateAll((els) => els.map((e) => e.dataset.id))).toEqual(["estudo-a", "estudo-b"]);
   await expect(itemOf(page, "estudo-b").locator(".lib-current")).toBeVisible();
   await expect(itemOf(page, "estudo-a").locator(".lib-current")).toHaveCount(0);
   await expect(itemOf(page, "estudo-a").locator(".lib-meta")).toHaveText("Sl 1 · salvo em 02/02/2026 07:00");
@@ -126,37 +138,6 @@ test("[N-11.1][R-8.4] opening an entry presents it and resumes its own session",
   await expect(itemOf(page, "estudo-b").locator(".lib-current")).toBeVisible();
 });
 
-test("[N-11.1] renaming: the prompt offers the current name; the new name, an empty name and a cancel", async ({ page }) => {
-  await openLibrary(page, { sermon: sermonB(), seed: { "pulpito-app:library": LIB() } });
-  const rename = page.getByRole("button", { name: "Renomear Estudo A", exact: true });
-
-  const asked = answerNextDialog(page, "accept", "Nome novo");
-  await rename.click();
-  const info = await asked;
-  expect(info.type).toBe("prompt");
-  expect(info.message).toBe("Novo nome para “Estudo A”:");
-  expect(info.defaultValue).toBe("Estudo A");
-  await expect(status(page)).toHaveText("Nome alterado.");
-  await expect(itemOf(page, "estudo-a").locator(".lib-name")).toHaveText("Nome novo");
-  await expect(page.getByRole("button", { name: "Abrir Nome novo", exact: true })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Excluir Nome novo", exact: true })).toBeVisible();
-  expect((await readKey(page, "pulpito-app:library")).entries.find((e) => e.id === "estudo-a")).toMatchObject({ name: "Nome novo" });
-  expect((await readKey(page, "pulpito-app:library")).entries.find((e) => e.id === "estudo-a").sermon.title, "only the entry name changes").toBe("Estudo A");
-
-  const empty = answerNextDialog(page, "accept", "   ");
-  await page.getByRole("button", { name: "Renomear Nome novo", exact: true }).click();
-  expect((await empty).defaultValue).toBe("Nome novo");
-  await expect(status(page)).toHaveText("O nome não pode ficar vazio.");
-  await expect(itemOf(page, "estudo-a").locator(".lib-name")).toHaveText("Nome novo");
-
-  await go(page, "#/biblioteca");
-  const cancelled = answerNextDialog(page, "dismiss");
-  await page.getByRole("button", { name: "Renomear Nome novo", exact: true }).click();
-  await cancelled;
-  await expect(itemOf(page, "estudo-a").locator(".lib-name")).toHaveText("Nome novo");
-  await expect(status(page)).not.toHaveText("Nome alterado.");
-});
-
 test("[N-11.1][N-11.4] deleting: dismiss keeps it; accept removes the entry and the sermon's stored session and reading text", async ({ page }) => {
   await openLibrary(page, {
     sermon: sermonB(),
@@ -167,16 +148,11 @@ test("[N-11.1][N-11.4] deleting: dismiss keeps it; accept removes the entry and 
       "pulpito:estudo-b": sessionState({ i: 1, started: true }),
     },
   });
-  const del = page.getByRole("button", { name: "Excluir Estudo A", exact: true });
-  const dismissed = answerNextDialog(page, "dismiss");
-  await del.click();
-  expect((await dismissed).message).toBe("Excluir “Estudo A” da biblioteca? Esta ação não pode ser desfeita.");
+  await confirmDelete(page, "Estudo A", { accept: false });
   await expect(itemOf(page, "estudo-a")).toHaveCount(1);
   expect(await readKey(page, "pulpito:estudo-a")).not.toBeNull();
 
-  const accepted = answerNextDialog(page, "accept");
-  await del.click();
-  await accepted;
+  await confirmDelete(page, "Estudo A");
   await expect(status(page)).toHaveText("“Estudo A” foi excluído da biblioteca.");
   await expect(itemOf(page, "estudo-a")).toHaveCount(0);
   await expect(itemOf(page, "estudo-b")).toHaveCount(1);
@@ -192,9 +168,7 @@ test("[N-11.3][N-11.4] deleting the saved copy of the current sermon marks it as
     seed: { "pulpito-app:library": LIB(), "pulpito:estudo-b": sessionState({ i: 2, started: true }) },
   });
   await expect(page.locator("#libCurrentDirty")).toBeHidden();
-  const accepted = answerNextDialog(page, "accept");
-  await page.getByRole("button", { name: "Excluir Estudo B", exact: true }).click();
-  await accepted;
+  await confirmDelete(page, "Estudo B");
   await expect(itemOf(page, "estudo-b")).toHaveCount(0);
   await expect(page.locator("#libCurrentDirty")).toBeVisible();
   expect((await workingCopy(page)).dirty).toBe(true);
@@ -268,39 +242,17 @@ test("[N-11.1][N-5.3] a saved sermon and an imported one with the same id never 
   await expect(page.locator("#jsonResult ul.import-issues.warnings")).toBeVisible();
   await go(page, "#/biblioteca");
   await page.locator("#btnLibSave").click();
-  expect(await page.locator("#libraryList li.lib-item").evaluateAll((els) => els.map((e) => e.dataset.id).sort())).toEqual(["mesmo-id", "mesmo-id-2"]);
+  expect(await page.locator("#libraryList li.lib-card").evaluateAll((els) => els.map((e) => e.dataset.id).sort())).toEqual(["mesmo-id", "mesmo-id-2"]);
 });
 
 // ---------------------------------------------------------------------------
-// 14.4 Rename and delete report write failures
+// 14.4 Delete reports write failures
 // ---------------------------------------------------------------------------
 
 const MSG_LIBRARY_WRITE_FAILED =
   "Não foi possível alterar a biblioteca: o armazenamento do navegador está cheio ou indisponível. Nada foi mudado.";
 
 for (const [label, errorName] of [["quota", "QuotaExceededError"], ["unavailable", "SecurityError"]]) {
-  test(`[14.4][N-12.3][N-11.1] a failed rename (${label}) shows the write-failed message, keeps the name and the entry; once writes work it succeeds`, async ({ page }) => {
-    await openLibrary(page, { sermon: sermonB(), seed: { "pulpito-app:library": LIB() } });
-    const before = await rawKey(page, "pulpito-app:library");
-    await failWrites(page, "pulpito-app:library", errorName);
-
-    const asked = answerNextDialog(page, "accept", "Nome que não cabe");
-    await page.getByRole("button", { name: "Renomear Estudo A", exact: true }).click();
-    await asked;
-    await expect(status(page)).toHaveText(MSG_LIBRARY_WRITE_FAILED);
-    await expect(status(page)).not.toHaveText("Nome alterado.");
-    await expect(itemOf(page, "estudo-a").locator(".lib-name")).toHaveText("Estudo A");
-    await expect(itemOf(page, "estudo-a")).toHaveCount(1);
-    expect(await rawKey(page, "pulpito-app:library")).toBe(before);
-
-    await restoreWrites(page);
-    const again = answerNextDialog(page, "accept", "Nome que cabe");
-    await page.getByRole("button", { name: "Renomear Estudo A", exact: true }).click();
-    await again;
-    await expect(status(page)).toHaveText("Nome alterado.");
-    await expect(itemOf(page, "estudo-a").locator(".lib-name")).toHaveText("Nome que cabe");
-  });
-
   test(`[14.4][N-12.3][N-11.4] a failed delete (${label}) shows the write-failed message, keeps the entry and removes no session or reading data`, async ({ page }) => {
     await openLibrary(page, {
       sermon: sermonB(),
@@ -313,9 +265,7 @@ for (const [label, errorName] of [["quota", "QuotaExceededError"], ["unavailable
     const before = await rawKey(page, "pulpito-app:library");
     await failWrites(page, "pulpito-app:library", errorName);
 
-    const accepted = answerNextDialog(page, "accept");
-    await page.getByRole("button", { name: "Excluir Estudo A", exact: true }).click();
-    expect((await accepted).message).toBe("Excluir “Estudo A” da biblioteca? Esta ação não pode ser desfeita.");
+    await confirmDelete(page, "Estudo A");
     await expect(status(page)).toHaveText(MSG_LIBRARY_WRITE_FAILED);
     await expect(itemOf(page, "estudo-a")).toHaveCount(1);
     await expect(itemOf(page, "estudo-b")).toHaveCount(1);
@@ -324,9 +274,7 @@ for (const [label, errorName] of [["quota", "QuotaExceededError"], ["unavailable
     expect(await rawKey(page, "pulpito:estudo-a:leitura")).not.toBeNull();
 
     await restoreWrites(page);
-    const again = answerNextDialog(page, "accept");
-    await page.getByRole("button", { name: "Excluir Estudo A", exact: true }).click();
-    await again;
+    await confirmDelete(page, "Estudo A");
     await expect(status(page)).toHaveText("“Estudo A” foi excluído da biblioteca.");
     await expect(itemOf(page, "estudo-a")).toHaveCount(0);
     expect(await rawKey(page, "pulpito:estudo-a")).toBeNull();
@@ -337,28 +285,11 @@ for (const [label, errorName] of [["quota", "QuotaExceededError"], ["unavailable
 test("[14.4] deleting the current sermon's entry with a failed write does not mark the sermon unsaved", async ({ page }) => {
   await openLibrary(page, { sermon: sermonB(), seed: { "pulpito-app:library": LIB() } });
   await failWrites(page, "pulpito-app:library");
-  const accepted = answerNextDialog(page, "accept");
-  await page.getByRole("button", { name: "Excluir Estudo B", exact: true }).click();
-  await accepted;
+  await confirmDelete(page, "Estudo B");
   await expect(status(page)).toHaveText(MSG_LIBRARY_WRITE_FAILED);
   await expect(itemOf(page, "estudo-b")).toHaveCount(1);
   await expect(page.locator("#libCurrentDirty")).toBeHidden();
   expect((await workingCopy(page)).dirty).toBe(false);
-});
-
-test("[14.4] the empty-name message is shown only for an empty name, never for a write failure", async ({ page }) => {
-  await openLibrary(page, { sermon: sermonB(), seed: { "pulpito-app:library": LIB() } });
-  const empty = answerNextDialog(page, "accept", "   ");
-  await page.getByRole("button", { name: "Renomear Estudo A", exact: true }).click();
-  await empty;
-  await expect(status(page)).toHaveText("O nome não pode ficar vazio.");
-
-  await failWrites(page, "pulpito-app:library");
-  const named = answerNextDialog(page, "accept", "Algum nome");
-  await page.getByRole("button", { name: "Renomear Estudo A", exact: true }).click();
-  await named;
-  await expect(status(page)).toHaveText(MSG_LIBRARY_WRITE_FAILED);
-  await expect(status(page)).not.toContainText("vazio");
 });
 
 // ---------------------------------------------------------------------------
@@ -370,11 +301,53 @@ test("[14.16][N-11.1] an entry whose savedAt is not a valid date omits 'salvo em
   const empty = entry(sermon({ id: "sem-passagem", title: "Sem passagem", passage: "", slides: [cover(), item("X1")] }), "Sem passagem", "ontem");
   const good = entry(sermonB(), "Estudo B", B_AT);
   await openLibrary(page, { seed: { "pulpito-app:library": library(bad, empty, good) } });
-  await expect(page.locator("#libraryList li.lib-item")).toHaveCount(3);
+  await expect(page.locator("#libraryList li.lib-card")).toHaveCount(3);
   await expect(itemOf(page, "estudo-a").locator(".lib-meta")).toHaveText("Sl 1");
   await expect(itemOf(page, "sem-passagem").locator(".lib-meta")).toHaveText("");
   await expect(itemOf(page, "estudo-b").locator(".lib-meta")).toHaveText("Sl 2 · salvo em 01/02/2026 07:00");
   await expect(page.locator("#libraryPanel")).not.toContainText("NaN");
   await expect(page.locator("#libraryPanel")).not.toContainText("Invalid");
   await expect(itemOf(page, "estudo-a").locator(".lib-meta")).not.toContainText("salvo em");
+});
+
+// ---------------------------------------------------------------------------
+// The unified list: covers, edit button, source icon, the ⋯ menu
+// ---------------------------------------------------------------------------
+
+test("[lib-rail] every card shows the sermon's cover; the cover is that sermon's title", async ({ page }) => {
+  await openLibrary(page, { seed: { "pulpito-app:library": LIB() } });
+  const card = itemOf(page, "estudo-a");
+  await expect(card.locator(".lib-thumb .slide.capa .titulo")).toHaveText("Estudo A");
+  await expect(itemOf(page, "estudo-b").locator(".lib-thumb .slide.capa .titulo")).toHaveText("Estudo B");
+  const box = await card.locator(".lib-thumb").boundingBox();
+  expect(box.width / box.height).toBeCloseTo(1.6, 1);
+});
+
+test("[lib-rail] the edit button opens that sermon in the editor and closes the panel", async ({ page }) => {
+  await openLibrary(page, { seed: { "pulpito-app:library": LIB() } });
+  await page.getByRole("button", { name: "Editar Estudo B", exact: true }).click();
+  await expect(body(page)).toHaveAttribute("data-view", "editor");
+  await expect(page.locator("#libraryPanel")).toBeHidden();
+  expect((await workingCopy(page)).sermon.id).toBe("estudo-b");
+});
+
+test("[lib-rail] the ⋯ menu holds opening from the computer and connecting to Google Drive", async ({ page }) => {
+  await openLibrary(page);
+  await page.locator("#btnLibMenu").click();
+  await expect(page.locator("#btnLibMenu")).toHaveAttribute("aria-expanded", "true");
+  await expect(page.locator("#libMenu [role=menuitem]:visible")).toHaveText(["Abrir sermão do computador…", "Conectar ao Google Drive"]);
+  const chooser = page.waitForEvent("filechooser");
+  await page.locator("#miOpenComputer").click();
+  await chooser;
+  await expect(page.locator("#libMenu")).toBeHidden();
+});
+
+test("[lib-rail] the delete box says it cannot be undone and Escape cancels it", async ({ page }) => {
+  await openLibrary(page, { seed: { "pulpito-app:library": LIB() } });
+  await page.getByRole("button", { name: "Excluir Estudo A", exact: true }).click();
+  await expect(page.locator("#libDeleteDialog")).toContainText("Esta ação não pode ser desfeita");
+  await page.keyboard.press("Escape");
+  await expect(page.locator("#libDeleteDialog")).toBeHidden();
+  await expect(page.locator("#libraryPanel")).toBeVisible();
+  await expect(itemOf(page, "estudo-a")).toHaveCount(1);
 });

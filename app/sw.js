@@ -3,7 +3,7 @@
 // Only same-origin GETs inside the app's scope are handled. Google Drive and sign-in requests pass through untouched.
 "use strict";
 
-const CACHE = "lighthouse-app-v2";
+const CACHE = "lighthouse-app-v3";
 // Everything the app loads, lazy chunks included, so every screen works offline after the first visit.
 // A unit test (test/unit/app-files.test.js) fails when a file under js/ is missing from this list.
 const SHELL = [

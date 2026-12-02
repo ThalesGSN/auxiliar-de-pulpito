@@ -340,15 +340,57 @@ body:not([data-view="presenter"]) :is(.top, .zone, .stage, .scrim, .panel, .prog
 .import-issues li { padding: 8px 12px; border-left: 3px solid var(--muted); background: var(--panel); border-radius: 0 8px 8px 0; color: var(--fg); overflow-wrap: anywhere; }
 .import-issues.errors li { border-left-color: var(--danger); }
 
-/* biblioteca */
-.lib-list { display: grid; gap: 10px; }
-.lib-item { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding: 12px 14px; border: 1px solid var(--faint); border-radius: 12px; background: var(--panel); }
-.lib-name { font-weight: 600; flex: 1 1 100%; overflow-wrap: anywhere; }
-.lib-meta { color: var(--muted); font-size: 14px; flex: 1 1 100%; }
-.lib-current { color: var(--accent); font-size: 14px; font-weight: 600; }
-.lib-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+/* biblioteca: cartões com a capa de cada sermão salvo */
+#libraryBody .notice { margin: 16px 0; padding: 10px 12px; font-size: 13px; line-height: 1.45; }
+#driveStatus:not(:empty), #libraryStatus:not(:empty) { margin: 10px 0 0; }
+.lib-cards { display: grid; gap: 12px; margin: 18px 0 0; padding: 0; list-style: none; }
+.lib-card { --ed-thumb-w: 132px; --ed-thumb-scale: .103125; border: 1px solid var(--faint); border-radius: 14px; background: var(--bg); transition: border-color .15s; }
+.lib-card:hover, .lib-card:focus-within { border-color: var(--muted); }
+.lib-panel .lib-card button.lib-open {
+  display: grid; grid-template-columns: var(--ed-thumb-w) minmax(0, 1fr); gap: 12px; align-items: start; justify-content: stretch; width: 100%; box-sizing: border-box;
+  min-height: 0; padding: 10px 10px 4px; border: 0; border-radius: 14px 14px 0 0; background: transparent; color: inherit; font: inherit; text-align: left; white-space: normal; cursor: pointer;
+}
+.lib-panel .lib-card button.lib-open:hover { background: var(--faint); }
+.lib-panel .lib-card button.lib-open:focus-visible { outline-offset: -2px; }
+.lib-panel .lib-card .lib-thumb { grid-column: 1; text-align: left; white-space: normal; }
+.lib-thumb { position: relative; display: block; width: var(--ed-thumb-w); aspect-ratio: 16 / 10; overflow: hidden; border-radius: 8px; background: var(--bg); box-shadow: 0 0 0 1px var(--faint); }
+.lib-thumb .ed-frame { position: absolute; left: 0; top: 0; transform: scale(var(--ed-thumb-scale)); overflow: hidden; }
+.lib-frame:empty { animation: lib-pulse 1.4s ease-in-out infinite; background: var(--faint); }
+@keyframes lib-pulse { 50% { opacity: .5; } }
+.lib-info { display: grid; gap: 2px; min-width: 0; }
+.lib-name { font-weight: 700; line-height: 1.25; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.lib-meta { color: var(--muted); font-size: 12px; line-height: 1.35; }
+.lib-current { color: var(--accent); font-size: 13px; font-weight: 600; }
+.lib-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 2px 10px 8px 12px; }
+.lib-src { display: inline-flex; align-items: center; color: var(--muted); }
+.lib-src svg { width: 18px; height: 18px; }
+.lib-actions { display: flex; gap: 6px; }
+.lib-card[data-invalid="true"] .lib-name { color: var(--muted); }
 .lib-flag { color: var(--accent); font-weight: 600; margin-left: 8px; }
-.lib-item[data-invalid="true"] .lib-name { color: var(--muted); }
+.lib-card button.icon-btn { width: 36px; height: 36px; min-height: 36px; }
+.lib-card button.icon-btn svg { width: 18px; height: 18px; }
+.lib-cards .icon-btn svg, .lib-src svg, .lib-more svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.lib-more svg { width: 20px; height: 20px; fill: currentColor; stroke: none; }
+
+.lib-panel .lib-head { position: relative; }
+.lib-panel .lib-head h2 { margin-right: auto; }
+.lib-panel button.lib-more { min-height: 44px; min-width: 44px; padding: 0; border: 0; border-radius: 10px; color: var(--muted); display: inline-flex; align-items: center; justify-content: center; }
+.lib-panel button.lib-more:hover:not(:disabled), .lib-panel button.lib-more[aria-expanded="true"] { color: var(--fg); background: var(--faint); }
+.lib-menu { position: absolute; z-index: 5; top: calc(100% - 6px); right: 52px; min-width: 240px; display: grid; padding: 6px; border: 1px solid var(--faint); border-radius: 12px; background: var(--bg); box-shadow: 0 10px 30px rgba(0, 0, 0, .35); }
+.lib-menu[hidden] { display: none; }
+.lib-panel .lib-menu button { min-height: 44px; padding: 0 12px; border: 0; border-radius: 8px; background: transparent; text-align: left; font: inherit; color: var(--fg); cursor: pointer; }
+.lib-panel .lib-menu button:hover:not(:disabled), .lib-panel .lib-menu button:focus-visible { background: var(--faint); }
+.lib-panel .lib-menu button[hidden] { display: none; }
+
+.lib-delete h3 { margin: 0 0 8px; font-size: 18px; }
+.lib-delete .lib-delete-name { margin: 0 0 8px; font-weight: 700; overflow-wrap: anywhere; }
+.lib-delete .lib-delete-warn { margin: 0 0 14px; color: var(--muted); }
+.lib-delete button.danger { border-color: var(--danger); color: var(--danger); }
+
+:is(.view, .lib-panel) button.icon-btn { padding: 0; border-radius: 50%; border-color: var(--faint); }
+:is(.view, .lib-panel) button.icon-btn:hover:not(:disabled) { border-color: var(--fg); }
+:is(.view, .lib-panel) button.icon-btn.danger:hover:not(:disabled) { border-color: var(--danger); color: var(--danger); }
+
 
 /* app de computador (o que só existe no app instalado fica oculto na web) */
 .lib-panel code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 13px; overflow-wrap: anywhere; user-select: all; }
@@ -368,41 +410,6 @@ dialog.download-hint { position: fixed; inset: auto 16px 16px auto; margin: 0; w
 .download-hint .toolbar { display: flex; flex-wrap: wrap; gap: 8px; }
 .download-hint a, .download-hint button { min-height: 36px; box-sizing: border-box; display: inline-flex; align-items: center; padding: .3em 1em; border: 1px solid var(--muted); border-radius: 999px; background: transparent; color: var(--fg); font: inherit; font-size: 14px; text-decoration: none; cursor: pointer; }
 .download-hint a.primary { background: var(--fg); color: var(--bg); border-color: var(--fg); font-weight: 600; }
-dialog.desktop-rename { width: min(420px, calc(100vw - 32px)); }
-.desktop-rename label { display: block; margin: 0 0 8px; font-weight: 600; overflow-wrap: anywhere; }
-.desktop-rename input { display: block; width: 100%; box-sizing: border-box; min-height: 42px; padding: 10px 12px; border: 1px solid var(--kbd-border); border-radius: 10px; background: var(--panel); color: var(--fg); font: inherit; }
-
-/* Google Drive */
-.drive-list { display: grid; gap: 12px; margin-top: 14px !important; }
-.drive-item {
-  display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 12px 16px;
-  padding: 16px 18px; border: 1px solid var(--faint); border-radius: 14px; background: var(--panel);
-  transition: border-color .15s;
-}
-.drive-item:hover { border-color: var(--muted); }
-.drive-info { display: grid; gap: 6px; min-width: 0; }
-.drive-title { font-size: 18px; font-weight: 700; line-height: 1.25; overflow-wrap: anywhere; }
-.drive-facts { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 14px; color: var(--fg); }
-.drive-facts > span { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
-.drive-facts svg { width: 15px; height: 15px; flex: none; color: var(--muted); }
-.drive-tags { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; font-size: 13px; color: var(--muted); }
-.drive-file {
-  display: inline-flex; align-items: center; gap: 6px; max-width: 100%; padding: 3px 10px 3px 8px;
-  border: 1px solid var(--faint); border-radius: 8px; background: var(--bg);
-  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; overflow-wrap: anywhere;
-}
-.drive-file svg { width: 14px; height: 14px; flex: none; }
-.drive-actions { display: flex; gap: 8px; }
-:is(.view, .lib-panel) button.icon-btn { width: 44px; height: 44px; min-height: 44px; padding: 0; border-radius: 50%; border-color: var(--faint); }
-:is(.view, .lib-panel) button.icon-btn:hover:not(:disabled) { border-color: var(--fg); }
-:is(.view, .lib-panel) button.icon-btn.danger:hover:not(:disabled) { border-color: var(--danger); color: var(--danger); }
-@media (max-width: 560px) {
-  .drive-item { grid-template-columns: minmax(0, 1fr); }
-  .drive-actions { justify-content: flex-end; padding-top: 10px; border-top: 1px solid var(--faint); }
-}
-.icon-btn svg, .drive-file svg, .drive-facts svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-.icon-btn svg { width: 20px; height: 20px; }
-
 /* escolhas (Design do editor) */
 .choices { display: flex; flex-wrap: wrap; gap: 4px 18px; align-items: center; }
 .view label.choice { display: flex; align-items: center; gap: 10px; margin: 6px 0; font-weight: 400; min-height: 32px; cursor: pointer; }
@@ -485,11 +492,6 @@ body.library-open .lib-panel { transform: none; visibility: visible; transition:
 .lib-panel button.lib-close:hover:not(:disabled) { color: var(--fg); background: var(--faint); }
 .lib-body { flex: 1; overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; padding: 16px 20px max(32px, env(safe-area-inset-bottom)); }
 .lib-body h3 { font-size: 17px; margin: 26px 0 10px; }
-.lib-tabs { display: flex; gap: 4px; margin: 26px 0 14px; border-bottom: 1px solid var(--faint); }
-.lib-tabs .lib-tab { flex: 1; min-height: 44px; padding: 0 10px; border: 0; border-bottom: 3px solid transparent; border-radius: 8px 8px 0 0; background: transparent; color: var(--muted); font: inherit; font-weight: 600; cursor: pointer; }
-.lib-tabs .lib-tab:hover:not(:disabled) { color: var(--fg); background: var(--faint); }
-.lib-tabs .lib-tab[aria-selected="true"] { color: var(--fg); border-bottom-color: var(--accent, currentColor); }
-.lib-tabs .lib-tab[hidden] { display: none; }
 .ed-autosave { display: inline-flex; align-items: center; gap: 8px; margin: 0; min-height: 36px; padding: 0 12px; border-radius: 18px; }
 .ed-autosave::before { content: ""; width: 28px; height: 16px; border-radius: 8px; background: var(--faint); box-shadow: inset 0 0 0 1px var(--muted); }
 .ed-autosave[aria-checked="true"]::before { background: var(--accent, currentColor); box-shadow: none; }

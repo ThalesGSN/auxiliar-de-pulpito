@@ -1,19 +1,18 @@
 // Lighthouse app UI: features/drive.
 import { DRIVE, LIMITS } from "../core/constants.js";
 import { buildMultipartBody, buildOAuthUrl, driveAppProperties, driveErrorKind, driveFileSummary, driveFilesQuery, driveFolderQuery, parseOAuthRedirect } from "../core/drive.js";
-import { t } from "../core/locale.js";
-import { exportFilename, serializeSermon, sermonsEqual } from "../core/serialize.js";
-import { formatDateTimeBR, formatMinutes } from "../core/time.js";
-import { $, appendNodes, el } from "../dom.js";
+import { exportFilename, readSermonText, serializeSermon, sermonsEqual } from "../core/serialize.js";
+import { $, inPresenter } from "../dom.js";
 import { hooks } from "../lazy.js";
 import { MSG, desktop } from "../messages.js";
 import { DRIVE_ACTIONS, DRIVE_KEYS, LIBRARY_ROUTE, S, saveWorking, showStatus } from "../state.js";
 import { importFailure, importSermonText } from "./import.js";
-import { renderLibrary, setLibraryTab } from "./library.js";
+import { closeLibrary, renderLibrary } from "./library.js";
 
-const driveEnabled = () => (desktop ? desktop.drive.enabled === true : DRIVE.clientId !== "");
+export const driveEnabled = () => (desktop ? desktop.drive.enabled === true : DRIVE.clientId !== "");
 export const driveStatusEl = () => S.driveStatusOverride || $("driveStatus");
 let driveBusy = false;
+export let resumePending = false; // Google just sent the person back with an action to finish: the panel must not list on its own first
 
 function sessionRead(key) {
   try {
@@ -43,6 +42,9 @@ function driveToken() {
   const stored = sessionRead(DRIVE_KEYS.token);
   return stored && typeof stored.token === "string" && Number(stored.expiresAt) > Date.now() + 60000 ? stored.token : null;
 }
+
+/** True while there is a usable Google sign-in. */
+export const driveConnected = () => driveEnabled() && driveToken() !== null;
 
 function forgetDrive() {
   sessionWrite(DRIVE_KEYS.token, null);
@@ -77,7 +79,9 @@ function consumeOAuthReply() {
   if (!sessionWrite(DRIVE_KEYS.token, { token: reply.token, expiresAt: Date.now() + reply.expiresIn * 1000 })) {
     return { message: MSG.driveSessionUnavailable };
   }
-  return DRIVE_ACTIONS.includes(pending.action) ? { action: pending.action } : { message: "" };
+  if (!DRIVE_ACTIONS.includes(pending.action)) return { message: "" };
+  resumePending = true;
+  return { action: pending.action };
 }
 
 const driveFailure = (kind) => ({ driveFailure: kind });
@@ -163,43 +167,7 @@ async function saveToDrive() {
     written = saveWorking();
   }
   showStatus(status, MSG.driveSaved(name), written);
-  renderLibrary();
-  if (!$("driveList").hidden) await listDrive(false);
-}
-
-/** A copy of an icon from the #icons template (inline SVG, so no namespace URL in the script). */
-const icon = (name) => $("icons").content.querySelector(`svg[data-icon="${name}"]`).cloneNode(true);
-
-function driveIconButton(action, iconName, label, extraClass = "") {
-  return el("button", { type: "button", class: `icon-btn ${extraClass}`.trim(), "data-drive-action": action, "aria-label": label, title: label }, icon(iconName));
-}
-
-function driveItem(file) {
-  const summary = driveFileSummary(file);
-  const modified = new Date(file.modifiedTime);
-  const facts = [
-    ["book", summary.passage],
-    ["slides", summary.slides === null ? "" : summary.slides === 1 ? t("1 slide") : t("{n} slides", { n: summary.slides })],
-    ["clock", summary.minutes ? formatMinutes(summary.minutes) : ""],
-  ].filter(([, text]) => text);
-  return el(
-    "li", { class: "drive-item", "data-drive-id": file.id },
-    el(
-      "div", { class: "drive-info" },
-      el("span", { class: "drive-title" }, summary.title),
-      facts.length > 0 && el("span", { class: "drive-facts" }, facts.map(([name, text]) => el("span", null, icon(name), text))),
-      el(
-        "span", { class: "drive-tags" },
-        el("span", { class: "drive-file", title: t("Nome do arquivo no Google Drive") }, icon("file"), el("span", null, summary.fileName)),
-        !Number.isNaN(modified.getTime()) && el("span", { class: "drive-modified" }, t("alterado em {date}", { date: formatDateTimeBR(modified) }))
-      )
-    ),
-    el(
-      "div", { class: "drive-actions" },
-      driveIconButton("open", "open", t("Abrir {title}", { title: summary.title })),
-      driveIconButton("trash", "trash", t("Mover {title} para a lixeira do Google Drive", { title: summary.title }), "danger")
-    )
-  );
+  await listDrive(false);
 }
 
 async function listDrive(announce = true) {
@@ -213,14 +181,11 @@ async function listDrive(announce = true) {
     (f) => f && typeof f.id === "string" && f.id !== "" && typeof f.name === "string"
   );
   S.driveFiles = new Map(files.map((f) => [f.id, f]));
-  const list = $("driveList");
-  list.replaceChildren();
-  appendNodes(list, files.map(driveItem));
-  list.hidden = files.length === 0;
+  renderLibrary();
   if (announce) status.textContent = files.length ? MSG.driveListed(files.length) : MSG.driveEmpty;
 }
 
-async function openFromDrive(file) {
+export async function openFromDrive(file, { edit = false } = {}) {
   const container = $("libraryImportResult");
   const status = driveStatusEl();
   if (Number(file.size) > LIMITS.maxFileBytes) {
@@ -238,13 +203,29 @@ async function openFromDrive(file) {
   }
   status.textContent = "";
   if (new Blob([text]).size > LIMITS.maxFileBytes) return importFailure(container, "file-too-large", MSG.fileTooLarge);
-  importSermonText(text, container);
+  const outcome = importSermonText(text, container);
+  if (outcome && outcome.state === "success" && outcome.warnings.length === 0 && !outcome.saveFailed) {
+    closeLibrary();
+    if (edit) location.hash = "#/editar";
+    else if (!inPresenter()) location.hash = "#/";
+  }
 }
 
-/** Moves a Drive file to Drive's trash (recoverable there for 30 days), after confirming. */
-async function trashOnDrive(file) {
+/** The sermon inside a Drive file, or null (used for the cover previews; nothing is imported). */
+export async function fetchDriveSermon(file) {
+  if (driveToken() === null || Number(file.size) > LIMITS.maxFileBytes) return null;
+  try {
+    const response = await driveFetch(`drive/v3/files/${encodeURIComponent(file.id)}?alt=media`);
+    const read = readSermonText(await response.text());
+    return read.ok ? read.sermon : null;
+  } catch (e) {
+    return null;
+  }
+}
+
+/** Moves a Drive file to Drive's trash (recoverable there for 30 days). The panel has already asked for confirmation. */
+export async function trashOnDrive(file) {
   const { title } = driveFileSummary(file);
-  if (!window.confirm(MSG.driveTrashConfirm(title))) return;
   const status = driveStatusEl();
   status.textContent = MSG.driveTrashing(title);
   await driveFetch(`drive/v3/files/${encodeURIComponent(file.id)}?fields=id`, {
@@ -264,19 +245,16 @@ const DRIVE_FAILURE_MESSAGES = {
 
 export function setDriveBusy(busy) {
   driveBusy = busy;
-  for (const id of ["btnDriveSave", "btnDriveList", "btnDriveDisconnect", "btnEditorDrive"]) $(id).disabled = busy;
-  $("driveSection").setAttribute("aria-busy", busy ? "true" : "false");
+  for (const id of ["miDriveConnect", "miDriveSave", "miDriveDisconnect", "btnEditorDrive"]) $(id).disabled = busy;
+  $("libraryBody").setAttribute("aria-busy", busy ? "true" : "false");
 }
 
 export function refreshDrive() {
-  $("tabDrive").hidden = !driveEnabled();
-  if (!driveEnabled() && S.libraryTab === "drive") setLibraryTab(desktop ? "computer" : "local");
   $("btnEditorDrive").hidden = !driveEnabled();
-  $("btnDriveDisconnect").hidden = driveToken() === null;
 }
 
 /** Runs a Drive task: signs in first when there is no token, and turns failures into messages. */
-async function runDrive(action, task) {
+export async function runDrive(action, task) {
   if (driveBusy) return;
   if (driveToken() === null) return driveSignIn(action);
   setDriveBusy(true);
@@ -295,22 +273,23 @@ async function runDrive(action, task) {
 export const driveRunners = {
   save: () => runDrive("save", saveToDrive),
   list: () => runDrive("list", listDrive),
+  refresh: () => runDrive("list", () => listDrive(false)),
 };
 
 /** After Google's reply: shows its message or resumes the action that asked for sign-in. */
 function resumeDrive(reply) {
+  resumePending = false;
   if (!reply) return;
   refreshDrive();
-  if (driveEnabled()) setLibraryTab("drive");
+  renderLibrary();
   if (reply.message) driveStatusEl().textContent = reply.message;
   if (reply.action) driveRunners[reply.action]();
 }
 
-function disconnectDrive() {
+export function disconnectDrive() {
   forgetDrive();
   S.driveFiles = new Map();
-  $("driveList").replaceChildren();
-  $("driveList").hidden = true;
+  renderLibrary();
   driveStatusEl().textContent = MSG.driveDisconnected;
   refreshDrive();
 }

@@ -100,84 +100,66 @@
 <aside class="lib-panel" id="libraryPanel" role="dialog" aria-modal="true" aria-labelledby="libraryHeading" inert>
   <div class="lib-head">
     <h2 id="libraryHeading" tabindex="-1">Sermões salvos</h2>
+    <button type="button" id="btnLibMenu" class="lib-more" aria-haspopup="menu" aria-expanded="false" aria-controls="libMenu" aria-label="Mais opções" title="Mais opções"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="5" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="12" cy="19" r="1.5"/></svg></button>
+    <div id="libMenu" class="lib-menu" role="menu" aria-label="Mais opções" hidden>
+      <button type="button" role="menuitem" id="miSaveLibrary">Salvar na biblioteca</button>
+      <button type="button" role="menuitem" id="miSaveFile">Salvar arquivo no computador</button>
+      <button type="button" role="menuitem" id="miOpenComputer">Abrir sermão do computador…</button>
+      <button type="button" role="menuitem" id="miLoadExample">Carregar sermão de exemplo</button>
+      <button type="button" role="menuitem" id="miDriveConnect" hidden>Conectar ao Google Drive</button>
+      <button type="button" role="menuitem" id="miDriveSave" hidden>Salvar no Google Drive</button>
+      <button type="button" role="menuitem" id="miDriveDisconnect" hidden>Desconectar do Google Drive</button>
+    </div>
     <button type="button" id="btnLibraryClose" class="lib-close" aria-label="Fechar" title="Fechar (Esc)">✕</button>
   </div>
   <div class="lib-body" id="libraryBody">
-    <h3>Sermão atual</h3>
-    <p id="libCurrent"><span id="libCurrentTitle"></span><span id="libCurrentExample" class="lib-flag" hidden>Sermão de exemplo</span><span id="libCurrentDirty" class="lib-flag" hidden>Alterações não salvas</span></p>
-    <div class="toolbar">
-      <button id="btnLibSave" class="primary">Salvar na biblioteca</button>
-      <button id="btnLibExport">Salvar arquivo no computador</button>
-    </div>
     <div id="libraryStatus" role="status"></div>
     <div class="import-result" id="libraryImportResult" aria-live="polite" data-state=""></div>
 
-    <div class="lib-tabs" role="tablist" aria-label="Onde abrir sermões" id="libTabs">
-      <button type="button" role="tab" id="tabLocal" class="lib-tab" aria-controls="tabpanelLocal" aria-selected="true" data-tab="local">Biblioteca</button>
-      <button type="button" role="tab" id="tabComputer" class="lib-tab" aria-controls="tabpanelComputer" aria-selected="false" tabindex="-1" data-tab="computer">Computador</button>
-      <button type="button" role="tab" id="tabDrive" class="lib-tab" aria-controls="tabpanelDrive" aria-selected="false" tabindex="-1" data-tab="drive" hidden>Google Drive</button>
+    <div id="desktopFolderNotice" class="notice" role="note" hidden>
+      <p>Seus sermões ficam como arquivos .srm nesta pasta do computador:</p>
+      <p><code id="desktopFolderPath"></code></p>
+      <button type="button" id="btnOpenFolder">Abrir pasta</button>
     </div>
-
-    <div id="tabpanelLocal" role="tabpanel" aria-labelledby="tabLocal" data-panel="local">
-      <div id="storageNotice" class="notice" role="note">Atenção: os sermões salvos aqui ficam guardados apenas neste navegador, neste aparelho. Eles não são permanentes: limpar os dados de navegação, usar uma janela privada (anônima) ou trocar de navegador ou de aparelho pode apagá-los. Para não perder nada, use “Salvar arquivo no computador” e guarde os arquivos em uma pasta fácil de encontrar.</div>
-      <p id="storageUnavailable" class="notice" role="alert" hidden></p>
-      <div class="toolbar">
-        <button id="btnLoadExample">Carregar sermão de exemplo</button>
-      </div>
-      <p id="libraryEmpty">Nenhum sermão salvo ainda.</p>
-      <ul id="libraryList" class="lib-list"></ul>
+    <div id="desktopFolderError" class="notice" role="alert" hidden>
+      <p id="desktopFolderErrorText"></p>
+      <button type="button" id="btnFolderRetry">Tentar novamente</button>
     </div>
-
-    <div id="tabpanelComputer" role="tabpanel" aria-labelledby="tabComputer" data-panel="computer" hidden>
-      <div id="desktopFolderNotice" class="notice" role="note" hidden>
-        <p>Seus sermões ficam como arquivos .srm nesta pasta do computador:</p>
-        <p><code id="desktopFolderPath"></code></p>
-        <button type="button" id="btnOpenFolder">Abrir pasta</button>
-      </div>
-      <div id="desktopFolderError" class="notice" role="alert" hidden>
-        <p id="desktopFolderErrorText"></p>
-        <button type="button" id="btnFolderRetry">Tentar novamente</button>
-      </div>
-      <div id="desktopMigrate" class="notice" role="note" hidden>
-        <p>Há sermões guardados dentro do app. Quer copiá-los para a pasta de sermões?</p>
-        <button type="button" id="btnDesktopMigrate" class="primary"></button>
-      </div>
-      <div class="toolbar">
-        <button id="btnLibOpen">Abrir arquivo</button>
-      </div>
-      <input id="fileInput" type="file" accept=".srm,.json,application/json" hidden>
-      <div id="computerListSlot"></div>
+    <div id="desktopMigrate" class="notice" role="note" hidden>
+      <p>Há sermões guardados dentro do app. Quer copiá-los para a pasta de sermões?</p>
+      <button type="button" id="btnDesktopMigrate" class="primary"></button>
     </div>
-
-    <div id="tabpanelDrive" role="tabpanel" aria-labelledby="tabDrive" data-panel="drive" hidden>
-    <div id="driveSection" class="drive">
-      <h3 id="driveHeading">Google Drive</h3>
-      <p class="hint">Guarde o sermão atual na sua conta do Google Drive, na pasta “Lighthouse app”, e abra-o em qualquer aparelho. O app só enxerga os arquivos que ele mesmo criou no seu Drive.</p>
-      <div class="toolbar">
-        <button id="btnDriveSave" type="button">Salvar no Google Drive</button>
-        <button id="btnDriveList" type="button">Abrir do Google Drive</button>
-        <button id="btnDriveDisconnect" type="button" hidden>Desconectar do Google Drive</button>
-      </div>
-      <div id="driveStatus" role="status"></div>
-      <ul id="driveList" class="drive-list" aria-labelledby="driveHeading" hidden></ul>
-      <template id="icons">
-        <svg data-icon="open" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h15a2 2 0 0 0 1.9-1.4l1.6-6A1.5 1.5 0 0 0 21 11H9a2 2 0 0 0-1.9 1.4L4 20Z"/><path d="M4 20a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4l2 3h7a2 2 0 0 1 2 2v3"/></svg>
-        <svg data-icon="trash" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/></svg>
-        <svg data-icon="book" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19.5V5a2 2 0 0 1 2-2h14v15H6.5A2.5 2.5 0 0 0 4 20.5 2.5 2.5 0 0 0 6.5 23H20v-5"/></svg>
-        <svg data-icon="slides" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8"/><path d="M12 17v4"/></svg>
-        <svg data-icon="clock" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
-        <svg data-icon="file" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6"/></svg>
-      </template>
-    </div>
-    </div>
+    <p id="storageUnavailable" class="notice" role="alert" hidden></p>
+    <div id="driveStatus" role="status"></div>
+    <input id="fileInput" type="file" accept=".srm,.json,application/json" hidden>
+    <ul id="libraryList" class="lib-cards" aria-label="Sermões salvos"></ul>
+    <p id="libraryEmpty">Nenhum sermão salvo ainda.</p>
+    <template id="icons">
+      <svg data-icon="open" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h15a2 2 0 0 0 1.9-1.4l1.6-6A1.5 1.5 0 0 0 21 11H9a2 2 0 0 0-1.9 1.4L4 20Z"/><path d="M4 20a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4l2 3h7a2 2 0 0 1 2 2v3"/></svg>
+      <svg data-icon="edit" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+      <svg data-icon="trash" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/></svg>
+      <svg data-icon="browser" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18"/><path d="M7 6.5h.01"/></svg>
+      <svg data-icon="cloud" viewBox="0 0 24 24" aria-hidden="true"><path d="M17.5 19a4.5 4.5 0 0 0 .5-8.97A6 6 0 0 0 6.3 9.6 4 4 0 0 0 7 19Z"/></svg>
+      <svg data-icon="folder" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6a2 2 0 0 1 2-2h4l2 3h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/></svg>
+      <svg data-icon="more" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="5" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="12" cy="19" r="1.2"/></svg>
+    </template>
     <p id="desktopVersion" class="hint" hidden></p>
   </div>
-  <dialog id="desktopRenameDialog" class="ed-save desktop-rename" aria-labelledby="desktopRenameLabel" hidden>
-    <label id="desktopRenameLabel" for="desktopRenameInput"></label>
-    <input id="desktopRenameInput" type="text" maxlength="200" autocomplete="off">
+  <dialog id="libSaveDialog" class="ed-save lib-delete" aria-labelledby="libSaveTitle">
+    <h3 id="libSaveTitle">Salvar na biblioteca?</h3>
+    <p id="storageNotice" class="lib-delete-warn" role="note">Atenção: os sermões salvos aqui ficam guardados apenas neste navegador, neste aparelho. Eles não são permanentes: limpar os dados de navegação, usar uma janela privada (anônima) ou trocar de navegador ou de aparelho pode apagá-los. Para não perder nada, use “Salvar arquivo no computador” e guarde os arquivos em uma pasta fácil de encontrar.</p>
     <div class="toolbar">
-      <button type="button" id="btnDesktopRenameOk" class="primary">Renomear</button>
-      <button type="button" id="btnDesktopRenameCancel">Cancelar</button>
+      <button type="button" id="btnLibSaveConfirm" class="primary">Salvar na biblioteca</button>
+      <button type="button" id="btnLibSaveCancel">Cancelar</button>
+    </div>
+  </dialog>
+  <dialog id="libDeleteDialog" class="ed-save lib-delete" aria-labelledby="libDeleteTitle">
+    <h3 id="libDeleteTitle">Excluir sermão?</h3>
+    <p id="libDeleteName" class="lib-delete-name"></p>
+    <p class="lib-delete-warn">Esta ação não pode ser desfeita: o sermão será excluído de forma permanente.</p>
+    <div class="toolbar">
+      <button type="button" id="btnLibDeleteConfirm" class="danger">Excluir</button>
+      <button type="button" id="btnLibDeleteCancel">Cancelar</button>
     </div>
   </dialog>
 </aside>

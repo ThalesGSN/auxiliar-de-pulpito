@@ -18,7 +18,6 @@ const { createLibraryService } = require("./lib/library-service");
 const { createQuitFlusher } = require("./lib/quit");
 const { installCrashHandlers } = require("./lib/crash");
 const { extractFileArgs, readTextLimited } = require("./lib/open-requests");
-const { removeConfirmOptions } = require("./lib/dialogs");
 const { createPrefs } = require("./lib/prefs");
 const { migrateLibrary } = require("./lib/migrate");
 const { createUpdateManager } = require("./lib/updates");
@@ -320,10 +319,6 @@ async function start() {
   });
   handle("library:remove", async (file) => {
     const name = checkFile(file);
-    const confirmed = testMode
-      ? stubs.confirm === true
-      : (await (mainWindow ? dialog.showMessageBox(mainWindow, removeConfirmOptions(name, { pt })) : dialog.showMessageBox(removeConfirmOptions(name, { pt })))).response === 0;
-    if (!confirmed) return { ok: false, cancelled: true };
     await library.remove(name);
     return { ok: true };
   });

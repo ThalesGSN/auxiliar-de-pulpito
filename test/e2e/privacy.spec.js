@@ -1,5 +1,5 @@
 const { test, expect } = require("@playwright/test");
-const { openApp, go, importText } = require("./helpers/app");
+const { openApp, go, importText, libMenu, libSave } = require("./helpers/app");
 const { promptExampleText } = require("./helpers/fixtures");
 const { emptyReadingExample } = require("./helpers/sermons");
 
@@ -38,9 +38,9 @@ test(
     await expect(page.locator("#jsonResult")).toHaveAttribute("data-state", "success");
     await expect(page.locator("body")).toHaveAttribute("data-view", "presenter");
     await go(page, "#/biblioteca");
-    const [download] = await Promise.all([page.waitForEvent("download"), page.locator("#btnLibExport").click()]);
+    const [download] = await Promise.all([page.waitForEvent("download"), libMenu(page, "#miSaveFile")]);
     expect(download.suggestedFilename()).toBe("o-bom-pastor.srm");
-    await page.locator("#btnLibSave").click();
+    await libSave(page);
     await expect(page.locator("#libraryStatus")).toHaveText("Sermão salvo na biblioteca.");
 
     // PLAN-editor 5.5: the appearance controls live in the editor's Design popover.

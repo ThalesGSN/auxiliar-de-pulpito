@@ -6,19 +6,17 @@ export const desktop = window.lighthouseDesktop || null;
 export const APP_TITLE = "Lighthouse app";
 export const MSG = {
   unsaved: (title) =>
-    t("O sermão atual (“{title}”) tem alterações que não foram salvas na biblioteca nem exportadas. Se continuar, elas serão perdidas. Continuar?", { title }),
-  deleteEntry: (name) => t("Excluir “{name}” da biblioteca? Esta ação não pode ser desfeita.", { name }),
-  rename: (name) => t("Novo nome para “{name}”:", { name }),
+    desktop
+      ? t("O sermão atual (“{title}”) tem alterações que não foram salvas. Se continuar, elas serão perdidas. Continuar?", { title })
+      : t("O sermão atual (“{title}”) tem alterações que não foram salvas na biblioteca nem exportadas. Se continuar, elas serão perdidas. Continuar?", { title }),
   storageUnavailable:
     t("O armazenamento deste navegador está indisponível (por exemplo, em uma janela privada). Nada será guardado depois que a página for fechada: use “Salvar arquivo” para não perder o trabalho."),
   librarySaveFailed:
     t("Não foi possível salvar na biblioteca: o armazenamento do navegador está cheio ou indisponível. Use “Salvar arquivo” para guardar um arquivo."),
   workingSaveFailed: t("Atenção: não foi possível guardar as alterações neste navegador. Use “Salvar arquivo” para não perder o trabalho."),
-  saved: t("Sermão salvo na biblioteca."),
+  saved: desktop ? t("Sermão salvo.") : t("Sermão salvo na biblioteca."),
   exampleNotSaved: t("O sermão de exemplo está sempre disponível e não precisa ser salvo. Edite-o para criar a sua cópia."),
   exported: (filename) => t("Arquivo “{filename}” gerado para download.", { filename }),
-  renamed: t("Nome alterado."),
-  emptyName: t("O nome não pode ficar vazio."),
   deleted: (name) => t("“{name}” foi excluído da biblioteca.", { name }),
   fork: t("Uma cópia do exemplo foi criada para você editar. O exemplo original continua disponível em “Sermões salvos”."),
   noSlides: t("Este sermão ainda não tem slides. Use “Editar” para adicioná-los."),
@@ -51,8 +49,6 @@ export const MSG = {
   driveListing: t("Buscando seus sermões no Google Drive…"),
   driveListed: (count) => t(count === 1 ? "1 sermão encontrado no Google Drive." : "{count} sermões encontrados no Google Drive.", { count }),
   driveEmpty: t("Nenhum sermão salvo no Google Drive ainda. Use “Salvar no Google Drive” primeiro."),
-  driveTrashConfirm: (title) =>
-    t("Mover “{title}” para a lixeira do Google Drive? Ele fica na lixeira do Drive por 30 dias e pode ser restaurado de lá.", { title }),
   driveTrashing: (title) => t("Movendo “{title}” para a lixeira do Google Drive…", { title }),
   driveTrashed: (title) => t("“{title}” foi movido para a lixeira do Google Drive.", { title }),
   driveOpening: (name) => t("Abrindo “{name}” do Google Drive…", { name }),

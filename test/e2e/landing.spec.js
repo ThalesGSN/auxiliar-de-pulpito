@@ -54,8 +54,8 @@ test("[landing] 'Carregar um sermão' opens Sermões salvos, where a file can be
   await page.locator("#heroLoad").click();
   await expect(page.locator("body")).toHaveAttribute("data-view", "presenter");
   await expect(page.locator("#libraryPanel")).toBeVisible();
-  await page.locator("#tabComputer").click();
-  await expect(page.locator("#btnLibOpen")).toBeVisible();
+  await page.locator("#btnLibMenu").click();
+  await expect(page.locator("#miOpenComputer")).toBeVisible();
 });
 
 test("[landing] the page loads nothing from another origin", async ({ page }) => {

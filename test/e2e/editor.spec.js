@@ -1,8 +1,6 @@
 const { test, expect } = require("@playwright/test");
 const fs = require("node:fs");
-const {
-  openApp, go, workingCopy, countDialogs, readKey, trackErrors, failWrites, restoreWrites, KEYS, writeStorage,
-} = require("./helpers/app");
+const { openApp, go, workingCopy, countDialogs, readKey, trackErrors, failWrites, restoreWrites, KEYS, writeStorage, libMenu } = require("./helpers/app");
 const { EXPECTED } = require("./helpers/fixtures");
 const { sermon, cover, item, reading, richSermon, numberedSermon, emptySlidesSermon, sessionState, emptyReadingExample, EMPTY_READING_KEY } = require("./helpers/sermons");
 const { colorInfo, heights } = require("./helpers/snippets");
@@ -1567,7 +1565,7 @@ test("[E-9.1][N-10.1][A-1] Salvar arquivo round trip with the appearance: canoni
 
   page.on("dialog", (d) => d.accept());
   await go(page, "#/biblioteca");
-  await page.locator("#btnLoadExample").click();
+  await libMenu(page, "#miLoadExample");
   await expect.poll(async () => (await storedSermon(page).catch(() => ({ id: "sermao-exemplo" }))).id).toBe("sermao-exemplo");
   await expect(page.locator("html")).toHaveAttribute("data-font", "padrao");
   await page.locator("#fileInput").setInputFiles(await download.path());

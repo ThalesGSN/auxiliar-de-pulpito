@@ -1,6 +1,6 @@
 // Regression tests for the review of the home redesign (bar wrap, Safari fallback, opaque bar, tap targets, contrast, lang, inert).
 const { test, expect } = require("@playwright/test");
-const { openApp, go } = require("./helpers/app");
+const { openApp, go, libMenu } = require("./helpers/app");
 const { contrast, parseColor } = require("./helpers/style");
 const { sermon } = require("./helpers/sermons");
 
@@ -58,7 +58,7 @@ test("[review 2] without Element.checkVisibility the panel's focus trap and focu
   await expect(page.locator("#btnLibrary")).toBeFocused();
   // opening an entry closes the panel (closeLibrary must not throw)
   await page.locator("#btnLibrary").click();
-  await page.locator("#btnLoadExample").click();
+  await libMenu(page, "#miLoadExample");
   await expect(page.locator("#libraryPanel")).toBeHidden();
   expect(errors).toEqual([]);
 });

@@ -11,7 +11,6 @@ export const S = {
   driveStatusOverride: null, // the editor passes its own status line while it runs a Drive save
   driveFiles: new Map(), // id -> { id, name, modifiedTime, size } of the listed files
   desktopEntries: [], // the folder listing: { file, name, savedAt, size, invalid, id?, title?, passage? }
-  libraryTab: "local",
   customAccent: false, // "Personalizada" was chosen in this session: keep it checked even when the color equals a preset
   selected: 0, // index of the slide on the canvas (UI state, not stored)
   history: null, // undo/redo (core.createHistory), in memory only

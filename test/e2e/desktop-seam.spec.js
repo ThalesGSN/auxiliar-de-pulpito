@@ -1,5 +1,5 @@
 const { test, expect } = require("@playwright/test");
-const { openApp, go, trackErrors } = require("./helpers/app");
+const { openApp, go, trackErrors, libMenu } = require("./helpers/app");
 const { sermon } = require("./helpers/sermons");
 
 // The desktop build (test/desktop/CONTRACT.md) adds hidden markup to app/index.html and branches on
@@ -9,8 +9,8 @@ const NOTICE =
   "Atenção: os sermões salvos aqui ficam guardados apenas neste navegador, neste aparelho. Eles não são permanentes: limpar os dados de navegação, usar uma janela privada (anônima) ou trocar de navegador ou de aparelho pode apagá-los. Para não perder nada, use “Salvar arquivo no computador” e guarde os arquivos em uma pasta fácil de encontrar.";
 const EDITOR_NOTICE = "Os dados ficam apenas neste navegador. Use “Salvar arquivo” para guardar uma cópia segura no seu computador.";
 
-const DESKTOP_ONLY = ["#desktopFolderNotice", "#desktopFolderError", "#desktopMigrate", "#desktopUpdateBanner", "#desktopDndTip", "#desktopVersion", "#desktopRenameDialog"];
-const DESKTOP_CONTROLS = ["#desktopFolderPath", "#btnOpenFolder", "#btnFolderRetry", "#btnDesktopMigrate", "#desktopUpdateText", "#btnUpdateDownload", "#btnUpdateOpenPage", "#btnUpdateLater", "#btnUpdateInstall", "#btnDndTipDismiss", "#desktopRenameInput", "#btnDesktopRenameOk", "#btnDesktopRenameCancel"];
+const DESKTOP_ONLY = ["#desktopFolderNotice", "#desktopFolderError", "#desktopMigrate", "#desktopUpdateBanner", "#desktopDndTip", "#desktopVersion"];
+const DESKTOP_CONTROLS = ["#desktopFolderPath", "#btnOpenFolder", "#btnFolderRetry", "#btnDesktopMigrate", "#desktopUpdateText", "#btnUpdateDownload", "#btnUpdateOpenPage", "#btnUpdateLater", "#btnUpdateInstall", "#btnDndTipDismiss"];
 
 test("[desktop-seam] the desktop-only elements are in the web page, hidden by the hidden attribute", { tag: ["@mobile"] }, async ({ page }) => {
   const errors = trackErrors(page);
@@ -31,8 +31,10 @@ test("[desktop-seam] the desktop-only elements are in the web page, hidden by th
 test("[desktop-seam] window.lighthouseDesktop is undefined and the browser storage warnings show as before", async ({ page }) => {
   await openApp(page, { sermon: sermon(), hash: "#/biblioteca" });
   expect(await page.evaluate(() => typeof window.lighthouseDesktop)).toBe("undefined");
+  await libMenu(page, "#miSaveLibrary");
   await expect(page.locator("#storageNotice")).toBeVisible();
   await expect(page.locator("#storageNotice")).toHaveText(NOTICE);
+  await page.locator("#btnLibSaveCancel").click();
   await go(page, "#/editar");
   await expect(page.locator("#editorStorageNotice")).toBeVisible();
   await expect(page.locator("#editorStorageNotice")).toHaveText(EDITOR_NOTICE);
@@ -46,10 +48,10 @@ test("[desktop-seam] window.lighthouseDesktop is undefined and the browser stora
 
 test("[desktop-seam] the web still uses the file input and the download link for files", async ({ page }) => {
   await openApp(page, { sermon: sermon({ id: "web-file", title: "Arquivo web" }), hash: "#/biblioteca" });
-  await page.locator("#tabComputer").click();
-  const [chooser] = await Promise.all([page.waitForEvent("filechooser"), page.locator("#btnLibOpen").click()]);
+  await page.locator("#btnLibMenu").click();
+  const [chooser] = await Promise.all([page.waitForEvent("filechooser"), page.locator("#miOpenComputer").click()]);
   expect(chooser.isMultiple()).toBe(false);
-  const [download] = await Promise.all([page.waitForEvent("download"), page.locator("#btnLibExport").click()]);
+  const [download] = await Promise.all([page.waitForEvent("download"), libMenu(page, "#miSaveFile")]);
   expect(download.suggestedFilename()).toBe("arquivo-web.srm");
 });
 

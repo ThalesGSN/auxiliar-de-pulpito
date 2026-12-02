@@ -189,7 +189,24 @@ async function openLibraryPanel(page) {
   await expect(libraryPanel(page)).toBeVisible();
 }
 
+/** Clicks an item of the ⋯ menu in the saved-sermons panel's header (e.g. "#miSaveFile"). */
+async function libMenu(page, id) {
+  await page.locator("#btnLibMenu").click();
+  await page.locator(id).click();
+}
+
+/** "Salvar na biblioteca" from the ⋯ menu; on the web it first shows the non-permanence warning, which \`warn: false\` skips (the example). */
+async function libSave(page, { warn = true } = {}) {
+  await libMenu(page, "#miSaveLibrary");
+  if (warn) {
+    await expect(page.locator("#libSaveDialog")).toBeVisible();
+    await page.locator("#btnLibSaveConfirm").click();
+    await expect(page.locator("#libSaveDialog")).toBeHidden();
+  }
+}
+
 module.exports = {
+  libMenu, libSave,
   libraryPanel, openLibraryPanel,
   failWrites, restoreWrites,
   T0, KEYS, trackErrors, writeStorage, seedStorage, seedWorkingCopy, openApp, go, readKey, rawKey, storageKeys,

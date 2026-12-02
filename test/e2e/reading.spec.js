@@ -1,6 +1,6 @@
 const { test, expect } = require("@playwright/test");
 const fs = require("node:fs");
-const { openApp, toSlide, readKey, go, isInert, importText } = require("./helpers/app");
+const { openApp, toSlide, readKey, go, isInert, importText, libMenu } = require("./helpers/app");
 const { fixtureJson, fixtureText, exampleJson } = require("./helpers/fixtures");
 const { sermon, cover, reading, emptyReadingExample, EMPTY_READING_KEY: KEY } = require("./helpers/sermons");
 
@@ -352,7 +352,7 @@ test("[15.1][R-7.2] the panel of the example's reading slide shows the Texto bí
 test("[15.1][N-3.3] Carregar sermão de exemplo shows the BLT text again, and the text survives a reload", async ({ page }) => {
   await openApp(page, { sermon: fixtureJson("collision-a.json") });
   await go(page, "#/biblioteca");
-  await page.locator("#btnLoadExample").click();
+  await libMenu(page, "#miLoadExample");
   await expect(page.locator("body")).toHaveAttribute("data-view", "presenter");
   await toSlide(page, 3);
   await expect(page.locator("#texto sup")).toHaveCount(13);

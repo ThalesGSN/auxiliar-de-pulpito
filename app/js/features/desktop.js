@@ -2,13 +2,12 @@
 import { t } from "../core/locale.js";
 import { exportFilename, isExampleSermon, readSermonText, serializeSermon, sermonsEqual } from "../core/serialize.js";
 import { readLibrary, writeWorkingCopy } from "../core/storage.js";
-import { formatDateTimeBR } from "../core/time.js";
-import { $, appendNodes, el, inPresenter, on } from "../dom.js";
+import { $, el, inPresenter, on } from "../dom.js";
 import { hooks } from "../lazy.js";
 import { MSG, desktop } from "../messages.js";
 import { render } from "../presenter/render.js";
 import { DRIVE_ACTIONS, DRIVE_KEYS, S, saveWorking, showStatus } from "../state.js";
-import { openLibrary, openSermon, setLibraryTab } from "./library.js";
+import { openLibrary, openSermon, renderLibrary } from "./library.js";
 import { importFailure, importSermonText, showImportResult } from "./import.js";
 import { driveRunners, driveStatusEl, sessionWrite, setDriveBusy } from "./drive.js";
 
@@ -24,7 +23,6 @@ let updateDismissed = false;
 let updateFailed = false;
 let dndTipWanted = false;
 let dndTipNode = null; // kept here: while the tip sits in a cover that is replaced, it is out of the page
-let renameDone = null;
 
 /** The markup parts that are part of the desktop app are shown, the browser-only warnings are not. Runs before the first view. */
 function prepareDesktop() {
@@ -33,13 +31,13 @@ function prepareDesktop() {
     document.documentElement.classList.add("mac-titlebar");
     if (desktop.window) desktop.window.onFullScreen((full) => document.documentElement.classList.toggle("mac-fullscreen", full === true));
   }
-  // no browser library on the desktop: the folder list takes its place in the Computador tab
-  $("tabLocal").hidden = true;
-  $("computerListSlot").append($("libraryEmpty"), $("libraryList"));
+  // no browser library on the desktop: the sermons folder is the only place, so the browser-only notes and wording go away
   $("editorStorageNotice").hidden = true;
+  $("miSaveLibrary").textContent = t("Salvar");
+  $("miLoadExample").hidden = true;
+  $("btnEditorSave").textContent = t("Salvar");
   $("autosaveToggle").hidden = false;
   $("desktopFolderNotice").hidden = false;
-  setLibraryTab("computer");
   $("desktopVersion").textContent = MSG.version(desktop.version);
   $("desktopVersion").hidden = false;
   $("desktopDndTipText").textContent = desktop.platform === "darwin" ? MSG.dndTipMac : desktop.platform === "win32" ? MSG.dndTipWindows : MSG.dndTipOther;
@@ -70,38 +68,14 @@ async function desktopRefreshList() {
   } catch (e) {
     // keep the last listing
   }
-  desktopRenderLibrary();
+  renderLibrary();
 }
 
-function desktopLibraryItem(entry) {
-  const saved = new Date(entry.savedAt);
-  const savedText = Number.isNaN(saved.getTime()) ? "" : t("salvo em {date}", { date: formatDateTimeBR(saved) });
-  const meta = entry.invalid ? MSG.invalidFile : [entry.passage, savedText].filter(Boolean).join(" · ");
-  const action = (name, text) => el("button", { type: "button", "data-action": name, "aria-label": `${text} ${entry.name}` }, text);
-  return el(
-    "li", { class: "lib-item", "data-file": entry.file, "data-id": entry.id, "data-invalid": entry.invalid ? "true" : null },
-    el("span", { class: "lib-name" }, entry.name),
-    el("span", { class: "lib-meta" }, meta),
-    entry.id && entry.id === S.working.sermon.id && el("span", { class: "lib-current" }, t("(atual)")),
-    el("span", { class: "lib-actions" }, action("open", t("Abrir")), action("rename", t("Renomear")), action("delete", t("Excluir")))
-  );
-}
-
-function desktopRenderLibrary() {
-  $("libCurrentTitle").textContent = S.working.sermon.title;
-  $("libCurrentExample").hidden = !isExampleSermon(S.working.sermon);
-  $("libCurrentDirty").hidden = !S.working.dirty;
-  $("libraryEmpty").hidden = S.desktopEntries.length > 0;
-  const list = $("libraryList");
-  list.replaceChildren();
-  appendNodes(list, S.desktopEntries.map(desktopLibraryItem));
-}
-
-/** Puts focus on the Renomear button of the entry for `file` (the list is rebuilt after every change); false when it is gone. */
-function focusDesktopAction(file) {
-  const button = [...$("libraryList").querySelectorAll("li")].find((li) => li.dataset.file === file)?.querySelector('button[data-action="rename"]');
-  if (button) button.focus({ preventScroll: true });
-  return Boolean(button);
+/** Reads one sermon from the folder: the sermon, or null when it cannot be read (used for the cover previews). */
+async function desktopReadSermon(file) {
+  const result = await desktop.library.read(file);
+  const read = result && result.ok ? readSermonText(result.text) : null;
+  return read && read.ok ? read.sermon : null;
 }
 
 /* -- saving the current sermon -- */
@@ -151,7 +125,6 @@ async function desktopManualSave() {
   if (sermonsEqual(S.working.sermon, sermon)) {
     S.working.dirty = false;
     writeWorkingCopy(S.storage, S.working);
-    $("libCurrentDirty").hidden = true;
   }
   refreshAutosaveHint();
   showToastText(MSG.saved);
@@ -192,7 +165,6 @@ function onAutosaved(saved) {
   if (!saved || saved.id !== S.working.sermon.id || saved.rev !== autosaveRevision || !S.working.dirty) return;
   S.working.dirty = false;
   writeWorkingCopy(S.storage, S.working);
-  $("libCurrentDirty").hidden = true;
 }
 
 async function onAutosaveError() {
@@ -301,89 +273,36 @@ async function onFlushRequest() {
   }
 }
 
-/* -- the list's buttons -- */
+/* -- the list's buttons (the cards themselves are drawn by library.js) -- */
 
-/** In-page rename box (Electron has no window.prompt). Resolves the typed name, or null when cancelled. */
-function askDesktopName(entry) {
-  const dialog = $("desktopRenameDialog");
-  const input = $("desktopRenameInput");
-  $("desktopRenameLabel").textContent = MSG.rename(entry.name);
-  input.value = entry.name;
-  dialog.hidden = false;
-  dialog.showModal();
-  input.focus();
-  input.select();
-  return new Promise((resolve) => {
-    renameDone = resolve;
-  });
+/** Opens a sermon of the folder (and the editor when `edit`). */
+async function desktopOpenEntry(file, { edit = false } = {}) {
+  const container = $("libraryImportResult");
+  let result = null;
+  try {
+    result = await desktop.library.read(file);
+  } catch (e) {
+    result = null;
+  }
+  if (!result || !result.ok) {
+    const tooLarge = result && result.error === "E_TOO_LARGE";
+    return importFailure(container, tooLarge ? "file-too-large" : "file-read", tooLarge ? MSG.fileTooLarge : MSG.folderFileUnreadable);
+  }
+  const read = readSermonText(result.text);
+  if (!read.ok) return showImportResult(container, { state: "error", errors: read.errors });
+  openSermon(read.sermon, { edit });
 }
 
-function finishRename(value) {
-  if (!renameDone) return;
-  const done = renameDone;
-  renameDone = null;
-  const dialog = $("desktopRenameDialog");
-  if (dialog.open) dialog.close();
-  dialog.hidden = true;
-  done(value);
-}
-
-const desktopActions = {
-  async open(entry) {
-    const container = $("libraryImportResult");
-    let result = null;
-    try {
-      result = await desktop.library.read(entry.file);
-    } catch (e) {
-      result = null;
-    }
-    if (!result || !result.ok) {
-      const tooLarge = result && result.error === "E_TOO_LARGE";
-      return importFailure(container, tooLarge ? "file-too-large" : "file-read", tooLarge ? MSG.fileTooLarge : MSG.folderFileUnreadable);
-    }
-    const read = readSermonText(result.text);
-    if (!read.ok) return showImportResult(container, { state: "error", errors: read.errors });
-    openSermon(read.sermon);
-  },
-  async rename(entry) {
-    const name = await askDesktopName(entry);
-    if (name === null) return focusDesktopAction(entry.file);
-    const status = $("libraryStatus");
-    if (name.trim() === "") status.textContent = MSG.emptyName;
-    else {
-      let result = null;
-      try {
-        result = await desktop.library.rename(entry.file, name);
-      } catch (e) {
-        result = null;
-      }
-      status.textContent = result && result.ok ? MSG.renamed : result && result.error === "E_EMPTY_NAME" ? MSG.emptyName : MSG.folderWriteFailed;
-      await desktopRefreshList();
-      return focusDesktopAction(result && result.ok ? result.file : entry.file);
-    }
-    focusDesktopAction(entry.file);
-  },
-  async delete(entry) {
-    let result = null;
-    try {
-      result = await desktop.library.remove(entry.file);
-    } catch (e) {
-      result = null;
-    }
-    if (result && result.cancelled) return;
-    if (!result || !result.ok) {
-      $("libraryStatus").textContent = MSG.folderWriteFailed;
-      return;
-    }
-    $("libraryStatus").textContent = MSG.trashed(entry.name);
-    await desktopRefreshList();
-    if (!focusDesktopAction(entry.file)) $("libraryHeading").focus({ preventScroll: true });
-  },
-};
-
-function desktopLibraryClick(button) {
-  const entry = button && S.desktopEntries.find((item) => item.file === button.closest("li").dataset.file);
-  if (entry) desktopActions[button.dataset.action](entry);
+/** Moves a sermon of the folder to the trash; the panel has already asked for confirmation. */
+async function desktopRemoveEntry(entry) {
+  let result = null;
+  try {
+    result = await desktop.library.remove(entry.key);
+  } catch (e) {
+    result = null;
+  }
+  $("libraryStatus").textContent = result && result.ok ? MSG.trashed(entry.title) : MSG.folderWriteFailed;
+  await desktopRefreshList();
 }
 
 /* -- presenting: the main process keeps the display awake and holds notices back -- */
@@ -535,25 +454,6 @@ function bindDesktop() {
     renderUpdateBanner();
   });
   on($("btnDndTipDismiss"), "click", dismissDndTip);
-  const dialog = $("desktopRenameDialog");
-  const input = $("desktopRenameInput");
-  on($("btnDesktopRenameOk"), "click", () => finishRename(input.value));
-  on($("btnDesktopRenameCancel"), "click", () => finishRename(null));
-  on(input, "keydown", (e) => {
-    if (e.key !== "Enter") return;
-    e.preventDefault();
-    finishRename(input.value);
-  });
-  on(dialog, "keydown", (e) => {
-    if (e.key !== "Escape") return;
-    e.preventDefault();
-    e.stopPropagation();
-    finishRename(null);
-  });
-  on(dialog, "cancel", (e) => {
-    e.preventDefault();
-    finishRename(null);
-  });
   on(window, "pagehide", sendAutosave);
   on(window, "keydown", onDesktopShortcut);
   on($("autosaveToggle"), "click", () => setAutosave(!autosaveOn));
@@ -595,5 +495,5 @@ async function startDesktop() {
 }
 
 // Other chunks reach these through the hooks registry (lazy.js).
-Object.assign(hooks, { attachDndTip, desktopDriveSignIn, desktopExport, desktopLibraryClick, desktopOpenFile, desktopRefreshList, desktopRenderLibrary, desktopSaveToLibrary, prepareDesktop, queueAutosave, startDesktop, syncPresenting });
+Object.assign(hooks, { attachDndTip, desktopDriveSignIn, desktopExport, desktopOpenEntry, desktopOpenFile, desktopReadSermon, desktopRefreshList, desktopRemoveEntry, desktopSaveToLibrary, prepareDesktop, queueAutosave, startDesktop, syncPresenting });
 

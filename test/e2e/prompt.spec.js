@@ -153,3 +153,23 @@ test("[N-4.1] the prompt page is reachable from the new sermon page and shows th
   await expect(text(page)).toHaveValue(await buildPrompt(page, {}));
   await go(page, "#/");
 });
+
+test("[N-4.5] the open-in-chatbot buttons copy the prompt and open the chatbot prefilled (never sending it)", async ({ page, context }) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await page.goto("/app/index.html#/prompt");
+  await page.evaluate(() => { window.__opened = []; window.open = (...args) => { window.__opened.push(args); return null; }; });
+  for (const [id, host, path] of [["#btnOpenClaude", "claude.ai", "/new"], ["#btnOpenChatgpt", "chatgpt.com", "/"], ["#btnOpenCopilot", "copilot.microsoft.com", "/"]]) {
+    await page.evaluate(() => { window.__opened.length = 0; });
+    await page.locator(id).click();
+    await expect.poll(() => page.evaluate(() => window.__opened.length)).toBe(1);
+    const [url, target, features] = await page.evaluate(() => window.__opened[0]);
+    const parsed = new URL(url);
+    expect(parsed.hostname).toBe(host);
+    expect(parsed.pathname).toBe(path);
+    expect(parsed.searchParams.get("q")).toBe(await text(page).inputValue());
+    expect(target).toBe("_blank");
+    expect(features).toContain("noopener");
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(await text(page).inputValue());
+    await expect(page.locator("#promptCopyStatus")).toHaveText("Prompt copiado e chatbot aberto com ele já preenchido. Confira e envie.");
+  }
+});

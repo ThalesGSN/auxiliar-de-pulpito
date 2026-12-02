@@ -49,6 +49,7 @@ function bindViews() {
   for (const id of ["btnTheme", "edTheme"]) on($(id), "click", toggleTheme);
   on($("promptMinutes"), "input", lazyFn("prompt", "refreshPrompt"));
   on($("btnCopyPrompt"), "click", lazyFn("prompt", "copyPrompt"));
+  for (const button of document.querySelectorAll("#promptOpenAi [data-ai]")) on(button, "click", () => callLazy("prompt", "openInAi", button.dataset.ai));
   on($("btnLoadJson"), "click", async () => {
     const outcome = await callLazy("library", "importSermonText", $("jsonInput").value, $("jsonResult"));
     // A clean import goes straight to the presentation; warnings or a failed save stay on screen to be read.

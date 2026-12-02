@@ -21,6 +21,8 @@ export const MSG = {
   fork: t("Uma cópia do exemplo foi criada para você editar. O exemplo original continua disponível em “Sermões salvos”."),
   noSlides: t("Este sermão ainda não tem slides. Use “Editar” para adicioná-los."),
   copied: t("Prompt copiado. Agora cole no seu chatbot preferido e anexe o PDF do sermão (ou cole o texto dele logo depois)."),
+  openedPrefilled: t("Prompt copiado e chatbot aberto com ele já preenchido. Confira e envie."),
+  openedCopied: t("Prompt copiado e chatbot aberto. Cole o prompt (é longo demais para ir no endereço) e envie."),
   copyFailed: t("Não foi possível copiar automaticamente. O prompt foi selecionado: copie-o manualmente."),
   durationEmpty: t("Deixe em branco para o chatbot estimar o tempo de cada slide."),
   durationInvalid: t("Use um número inteiro de 1 a 240, ou deixe em branco."),

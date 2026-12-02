@@ -315,6 +315,9 @@ test("isAllowedExternalUrl: GitHub releases of this repo and Google sign-in only
     "https://github.com/ThalesGSN/lighthouse-app/releases/tag/v2.1.0",
     "https://accounts.google.com/o/oauth2/v2/auth?client_id=x",
     "https://accounts.google.com/o/oauth2/auth",
+    "https://claude.ai/new?q=Ol%C3%A1",
+    "https://chatgpt.com/?q=hello",
+    "https://copilot.microsoft.com/",
   ]) {
     assert.equal(P.isAllowedExternalUrl(url), true, url);
   }
@@ -330,6 +333,11 @@ test("isAllowedExternalUrl: GitHub releases of this repo and Google sign-in only
     "https://accounts.google.com/ServiceLogin?continue=https://evil.io",
     "https://accounts.google.com/o/oauth",
     "https://example.com/",
+    "http://claude.ai/new",
+    "https://claude.ai.evil.io/new",
+    "https://evil.io/claude.ai",
+    "https://user@chatgpt.com/",
+    "https://chatgpt.com:8443/",
     "javascript:alert(1)",
     "file:///etc/passwd",
     "",

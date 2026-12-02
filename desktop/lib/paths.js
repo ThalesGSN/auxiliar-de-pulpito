@@ -174,10 +174,12 @@ function isTrustedSender(url) {
   return parsed.protocol === "app:" && parsed.hostname === "lighthouse" && parsed.username === "" && parsed.password === "" && parsed.port === "";
 }
 
+// Chatbots the "Gerar slides com IA" page opens with the prompt prefilled.
+const AI_CHATBOT_HOSTS = new Set(["claude.ai", "chatgpt.com", "copilot.microsoft.com"]);
 const RELEASES_PATH = "/ThalesGSN/lighthouse-app/releases";
 
 /**
- * The only addresses the app hands to the operating system: this repo's releases and Google's sign-in page.
+ * The only addresses the app hands to the operating system: this repo's releases, Google's sign-in page and the chatbots (Claude, ChatGPT, Copilot).
  * @param {unknown} url
  */
 function isAllowedExternalUrl(url) {
@@ -189,6 +191,7 @@ function isAllowedExternalUrl(url) {
     return false;
   }
   if (parsed.protocol !== "https:" || parsed.username !== "" || parsed.password !== "" || parsed.port !== "") return false;
+  if (AI_CHATBOT_HOSTS.has(parsed.hostname)) return true;
   if (parsed.hostname === "accounts.google.com") return parsed.pathname.startsWith("/o/oauth2/");
   return parsed.hostname === "github.com" && (parsed.pathname === RELEASES_PATH || parsed.pathname.startsWith(RELEASES_PATH + "/"));
 }

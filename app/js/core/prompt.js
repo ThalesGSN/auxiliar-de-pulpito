@@ -65,7 +65,7 @@ export const PROMPT_LINES = [
   "",
   "MATERIAL",
   "O texto do sermão acompanha esta mensagem: colado logo depois destas instruções ou enviado junto como anexo. Use somente esse material.",
-  "Se nenhum texto de sermão tiver sido fornecido, não invente um sermão e não gere JSON: responda apenas com uma frase curta pedindo o texto do sermão.",
+  "Se nenhum texto de sermão tiver sido fornecido (nem colado nesta mensagem, nem em arquivo anexo), não invente um sermão e não gere JSON: responda apenas com uma frase curta pedindo que o usuário cole o texto do sermão ou envie o arquivo dele.",
   "",
   "RESPOSTA",
   "Responda com um único objeto JSON válido e mais nada: sem comentários, sem explicações antes ou depois, sem blocos de código e sem crases. A resposta deve começar com { e terminar com }.",
@@ -139,7 +139,7 @@ export const PROMPT_LINES_EN = [
   "",
   "MATERIAL",
   "The text of the sermon comes with this message: pasted right after these instructions or sent along as an attachment. Use only that material.",
-  "If no sermon text has been provided, do not make up a sermon and do not produce JSON: reply only with a short sentence asking for the text of the sermon.",
+  "If no sermon text has been provided (neither pasted in this message nor in an attached file), do not make up a sermon and do not produce JSON: reply only with a short sentence asking the user to paste the text of the sermon or upload the file.",
   "",
   "REPLY",
   "Reply with a single valid JSON object and nothing else: no comments, no explanations before or after, no code blocks and no backticks. The reply must start with { and end with }.",
@@ -235,4 +235,23 @@ export function buildPrompt(options) {
     "{{EXEMPLO}}": JSON.stringify(english ? PROMPT_EXAMPLE_EN : PROMPT_EXAMPLE, null, 2),
   };
   return (english ? PROMPT_LINES_EN : PROMPT_LINES).join("\n").replace(/\{\{(TEMPO|CONFERIR_TEMPO|EXEMPLO)\}\}/g, (token) => replacements[token]) + "\n";
+}
+
+/**
+ * Where each chatbot can be opened: its home page, to which `?q=` + the text fills the message box (the
+ * user still presses send). Only links the visitor clicks; the app never requests them.
+ */
+export const AI_PROVIDERS = deepFreeze([
+  { id: "claude", base: "https://claude.ai/new" },
+  { id: "chatgpt", base: "https://chatgpt.com/" },
+  { id: "copilot", base: "https://copilot.microsoft.com/" },
+]);
+export const AI_URL_MAX = 16000;
+
+/** The address that opens `providerId` with `prompt` prefilled, or its home page when that would be too long (`prefilled` tells which). */
+export function aiLink(providerId, prompt) {
+  const provider = AI_PROVIDERS.find((p) => p.id === providerId);
+  if (!provider) return null;
+  const url = provider.base + "?q=" + encodeURIComponent(String(prompt));
+  return url.length <= AI_URL_MAX ? { url, prefilled: true } : { url: provider.base, prefilled: false };
 }

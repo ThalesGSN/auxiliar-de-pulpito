@@ -34,6 +34,8 @@ test("[N-13.2] none of the forbidden tokens appears anywhere in index.html, the 
   const own = ['<script type="module" src="js/boot.js"></script>', '<link rel="stylesheet" href="css/index.css">'];
   // The web banner that points to the desktop app's releases (a link the visitor clicks; the app never requests it).
   const release = 'href="https://github.com/ThalesGSN/lighthouse-app/releases/latest"';
+  // The chatbots the "Gerar slides com IA" buttons open in a new tab (links the visitor clicks; never requested by the app).
+  const chatbots = ['base: "https://claude.ai/new"', 'base: "https://chatgpt.com/"', 'base: "https://copilot.microsoft.com/"'];
   // Google Drive (opt-in): only the sign-in page, the API base and the drive.file scope, and one fetch( in driveFetch.
   const drive = [
     "https://accounts.google.com/o/oauth2/v2/auth\"", "https://www.googleapis.com/auth/drive.file\"",
@@ -44,7 +46,7 @@ test("[N-13.2] none of the forbidden tokens appears anywhere in index.html, the 
   assert.equal((css.match(fontData) || []).length, 2, "the two OpenDyslexic faces");
   let scanned = (html.replace(og, "") + "\n" + css.replace(fontData, "") + "\n" + sources);
   assert.ok(html.replace(og, "").length < html.length, "the Open Graph metas are present");
-  for (const allowed of [...own, release, ...drive]) {
+  for (const allowed of [...own, release, ...chatbots, ...drive]) {
     assert.equal(scanned.split(allowed).length - 1, 1, `exactly one ${allowed}`);
     scanned = scanned.replace(allowed, "");
   }

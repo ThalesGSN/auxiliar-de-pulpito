@@ -105,3 +105,18 @@ test("[N-4.1] buildPrompt is deterministic", () => {
   assert.equal(C.buildPrompt({ totalMinutes: 30 }), C.buildPrompt({ totalMinutes: 30 }));
   assert.equal(C.buildPrompt(), C.buildPrompt());
 });
+
+test("the prompt asks for the sermon (pasted or uploaded) when none is provided, in both languages", () => {
+  assert.match(C.buildPrompt({ lang: "pt" }), /nem colado nesta mensagem, nem em arquivo anexo.*cole o texto do sermão ou envie o arquivo/);
+  assert.match(C.buildPrompt({ lang: "en" }), /neither pasted in this message nor in an attached file.*paste the text of the sermon or upload the file/);
+});
+
+test("aiLink: prefilled address for each chatbot, home page when too long, null when unknown", () => {
+  const text = "Olá & \"mundo\"\n";
+  assert.equal(C.aiLink("claude", text).url, "https://claude.ai/new?q=" + encodeURIComponent(text));
+  assert.equal(C.aiLink("chatgpt", text).url, "https://chatgpt.com/?q=" + encodeURIComponent(text));
+  assert.equal(C.aiLink("copilot", text).url, "https://copilot.microsoft.com/?q=" + encodeURIComponent(text));
+  assert.equal(C.aiLink("claude", text).prefilled, true);
+  assert.deepEqual({ ...C.aiLink("chatgpt", "x".repeat(20000)) }, { url: "https://chatgpt.com/", prefilled: false });
+  assert.equal(C.aiLink("other", text), null);
+});

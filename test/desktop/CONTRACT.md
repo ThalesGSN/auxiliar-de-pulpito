@@ -95,7 +95,8 @@ password or port. Everything else (other hosts, `lighthouse.evil`, `file:`, `htt
 
 `true` only for `https:` URLs on `github.com` whose path starts with
 `/ThalesGSN/lighthouse-app/releases`, and `https:` URLs on `accounts.google.com` whose path starts
-with `/o/oauth2/` (the sign-in page only). Everything else
+with `/o/oauth2/` (the sign-in page only), and `https:` URLs on `claude.ai`, `chatgpt.com` and
+`copilot.microsoft.com` (any path; the "Gerar slides com IA" buttons). Everything else
 (`http:`, other hosts, look-alike hosts, `javascript:`, `file:`) is `false`.
 
 ### `libraryRoot({ isPackaged, env, documentsDir }) → string`

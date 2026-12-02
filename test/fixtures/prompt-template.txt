@@ -2,7 +2,7 @@ Você vai transformar um sermão em slides para o app "Lighthouse app". Durante 
 
 MATERIAL
 O texto do sermão acompanha esta mensagem: colado logo depois destas instruções ou enviado junto como anexo. Use somente esse material.
-Se nenhum texto de sermão tiver sido fornecido, não invente um sermão e não gere JSON: responda apenas com uma frase curta pedindo o texto do sermão.
+Se nenhum texto de sermão tiver sido fornecido (nem colado nesta mensagem, nem em arquivo anexo), não invente um sermão e não gere JSON: responda apenas com uma frase curta pedindo que o usuário cole o texto do sermão ou envie o arquivo dele.
 
 RESPOSTA
 Responda com um único objeto JSON válido e mais nada: sem comentários, sem explicações antes ou depois, sem blocos de código e sem crases. A resposta deve começar com { e terminar com }.

@@ -1,6 +1,6 @@
 // Regression tests for the review of the home redesign (bar wrap, Safari fallback, opaque bar, tap targets, contrast, lang, inert).
 const { test, expect } = require("@playwright/test");
-const { openApp, go, libMenu } = require("./helpers/app");
+const { openApp, openMore, go, libMenu, clickMore } = require("./helpers/app");
 const { contrast, parseColor } = require("./helpers/style");
 const { sermon } = require("./helpers/sermons");
 
@@ -20,13 +20,13 @@ for (const locale of ["pt-BR", "en-US"]) {
         const m = await page.evaluate(() => {
           const top = document.querySelector("header.ed-top");
           const rect = (id) => document.getElementById(id).getBoundingClientRect();
-          return { height: top.getBoundingClientRect().height, lang: rect("edLang").top, theme: rect("edTheme").top, save: rect("btnEditorSaveMenu").top };
+          return { height: top.getBoundingClientRect().height, more: rect("edMore").top, save: rect("btnEditorSaveMenu").top };
         });
         expect(m.height).toBeLessThanOrEqual(max);
-        expect(Math.abs(m.lang - m.theme), "language button and switch share a row").toBeLessThan(20);
-        if (w >= 1280) expect(Math.abs(m.save - m.lang), "Salvar arquivo stays on the first row").toBeLessThan(20);
+        if (w >= 1280) expect(Math.abs(m.save - m.more), "Salvar arquivo stays on the first row").toBeLessThan(20);
+        await openMore(page, "ed");
         if (w <= 393) {
-          for (const id of ["edLang", "edTheme"]) {
+          for (const id of ["edMore", "edLang", "edTheme"]) {
             const b = await page.locator(`#${id}`).boundingBox();
             expect(b.height, id).toBeGreaterThanOrEqual(43.9);
           }
@@ -65,7 +65,7 @@ test("[review 2] without Element.checkVisibility the panel's focus trap and focu
 
 test("[review 3] the cover's bar controls are opaque, so a scrolling cover never shows through them", async ({ page }) => {
   await openApp(page);
-  for (const sel of ["#btnLibrary", "#btnLang", "#homeNew"]) {
+  for (const sel of ["#btnLibrary", "#btnMore", "#homeNew"]) {
     const bg = await page.locator(sel).evaluate((e) => getComputedStyle(e).backgroundColor);
     expect(parseColor(bg).a, `${sel} background ${bg}`).toBe(1);
   }
@@ -81,6 +81,7 @@ for (const scheme of ["light", "dark"]) {
   test(`[review 5] ${scheme}: the switch outline has at least 3:1 against the page`, async ({ page }) => {
     await page.emulateMedia({ colorScheme: scheme });
     await openApp(page);
+    await openMore(page);
     const c = await page.locator("#btnTheme .ts-track").evaluate((e) => {
       const s = getComputedStyle(e);
       return { border: s.borderTopColor, bg: getComputedStyle(document.body).backgroundColor };
@@ -98,8 +99,9 @@ test("[review 7] the other language's name in the button's name carries its own 
       return { text: node && node.textContent, langs: node ? [...node.querySelectorAll("[lang]")].map((n) => [n.lang, n.textContent]) : null };
     });
   expect(await info()).toEqual({ text: "Idioma: Português (PT). Mudar para English", langs: [["en", "English"]] });
-  await page.locator("#btnLang").click();
+  await clickMore(page, "#btnLang");
   await expect(page.locator("html")).toHaveAttribute("lang", "en");
+  await openMore(page);
   expect(await info()).toEqual({ text: "Language: English (EN). Switch to Português", langs: [["pt-BR", "Português"]] });
   await expect(page.locator("#btnLang")).toHaveAccessibleName("Language: English (EN). Switch to Português");
 });

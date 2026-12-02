@@ -41,7 +41,7 @@ test("[N-14.1] every visible input, select, textarea and button in each view has
   const bar = await page.locator("#homeBar :is(button, a)").evaluateAll((els) =>
     els.map((el) => ({ id: el.id, name: (el.getAttribute("aria-label") || el.textContent || "").trim() }))
   );
-  expect(bar.length, "the home bar has controls").toBe(4);
+  expect(bar.length, "the home bar has controls").toBe(5);
   expect(bar.filter((i) => !i.name), "home bar: controls without a name").toEqual([]);
 });
 
@@ -143,7 +143,7 @@ test("[N-14.2][E-8.1][H-1.7] the editor's keyboard path: from the heading, Tab r
   }
   // #btnUndo and #btnRedo are disabled at first, so Tab skips them (PLAN-editor 5.5).
   // timer-spec-v2 3: the Timer button follows Design.
-  expect(seen.slice(0, 9)).toEqual(["edTitle", "btnDesign", "btnTimers", "edLang", "edTheme", "btnEditorPresent", "btnEditorSaveMenu", "thumb:0", "btnAddSlide"]);
+  expect(seen.slice(0, 8)).toEqual(["edTitle", "btnDesign", "btnTimers", "edMore", "btnEditorPresent", "btnEditorSaveMenu", "thumb:0", "btnAddSlide"]);
   for (const id of ["edPassage", "edCoverTitle"]) expect(seen, `${id} is reached`).toContain(id);
   expect(seen.indexOf("edPassage")).toBeGreaterThan(seen.indexOf("btnAddSlide"));
   expect(new Set(seen).size).toBeGreaterThanOrEqual(10);

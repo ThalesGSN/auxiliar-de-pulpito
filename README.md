@@ -417,21 +417,3 @@ The same credit appears in the notes panel of the example's reading slide. The B
 ## License
 
 The code is under the [MIT license](LICENSE). The Bible text in the example sermon ([`app/assets/examples/pt-BR.json`](app/assets/examples/pt-BR.json), and the test copy in `test/fixtures/blt-tiago-2.json`) belongs to Free Bible Ministry, Inc. and keeps its own license, [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
-
----
-
-## Resumo em português
-
-O **Lighthouse app** mostra o sermão na tela, uma parte por vez, em letras grandes. Ele tem um cronômetro para cada parte e as anotações completas num painel lateral. É uma página que funciona no navegador, até sem internet. Não usa servidor, conta nem rastreamento.
-
-**Como usar com qualquer chatbot de IA:**
-
-1. Abra o [app](https://thalesgsn.github.io/lighthouse-app/app/) (ou comece pelo [sermão de exemplo](https://thalesgsn.github.io/lighthouse-app/app/#/exemplo)), clique em **+ Novo sermão** (no alto, à direita), depois em **Gerar slides do sermão com IA** e em **Copiar prompt**.
-2. Cole o prompt no chatbot (ChatGPT, Claude, Gemini…) e, logo depois, o texto do seu sermão, ou anexe o arquivo.
-3. Copie a resposta do chatbot, cole em **Resposta do chatbot (JSON)** e clique em **Gerar slides**.
-
-Também é possível criar ou ajustar o sermão no **editor de slides**, que funciona como um programa de apresentações: miniaturas à esquerda, o slide editado no próprio lugar, arrastar para reordenar, desfazer e refazer. Cada sermão tem a sua cor de destaque e a sua fonte (em **Design**, no editor); o tema claro ou escuro vale para o aparelho. Em **Design** também dá para esconder o contador de slides. O botão **Cronômetro**, ao lado de **Design**, abre um painel próprio: uma chave liga ou desliga os cronômetros; caixas de seleção escolhem quais aparecem (o geral e o do item); cada um pode ser progressivo ou regressivo; e uma pequena grade escolhe, para cada cronômetro, se ele usa a cor de aviso (amarela) e a cor de atraso (vermelha). Os progressivos também usam as cores, medindo o tempo decorrido contra o planejado. Há ainda a porcentagem do planejado em que a cor de aviso começa (padrão 20%) e a transição gradual para a cor de aviso. Enquanto o painel está aberto, a capa no editor mostra uma prévia da barra da apresentação, que muda na hora. Essas opções ficam salvas no sermão e no arquivo `.srm`, nos campos `timers` e `appearance.hideCounter`.
-
-O sermão de exemplo traz Tiago 2.1-13 na **Bíblia Livre Para Todos (BLT)**, © 2022 Free Bible Ministry, Inc., licença [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). Nos seus sermões, cole o texto da sua versão preferida no slide de leitura.
-
-**Atenção:** os sermões salvos ficam só neste navegador. Limpar os dados de navegação ou usar uma janela anônima pode apagá-los. O menu **☰** abre **Sermões salvos**. Use **Salvar arquivo no computador** (arquivos `.srm`) e guarde os arquivos numa pasta fácil de encontrar, ou **Salvar no Google Drive**.

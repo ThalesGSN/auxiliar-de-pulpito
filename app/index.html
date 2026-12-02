@@ -3037,6 +3037,11 @@ const EN = deepFreeze({
   "Reiniciar para instalar": "Restart to install",
   "Depois": "Later",
   "Entendi": "Got it",
+  "Baixe o app para computador": "Get the desktop app",
+  "O Lighthouse Sermons também funciona como app para computador, mesmo sem internet. Baixe a versão mais recente.": "Lighthouse Sermons is also available as a desktop app that works offline. Download the latest version.",
+  "Ver a versão mais recente": "See the latest release",
+  "Fechar desta vez": "Close for now",
+  "Não mostrar mais": "Don't show again",
   "Importar 1 sermão": "Import 1 sermon",
   "Importar {n} sermões": "Import {n} sermons",
   "1 sermão importado para a pasta.": "1 sermon imported into the folder.",
@@ -3528,6 +3533,12 @@ globalThis.PulpitBoot = Object.freeze({ applyAppearance });
   .desktop-tip { max-width: 36em; margin: 2em auto 0; padding: 12px 16px; border: 1px solid var(--faint); border-radius: 12px; color: var(--fg-2); font-size: 15px; line-height: 1.5; text-align: center; }
   .desktop-tip p { margin: 0 0 10px; }
   .desktop-tip button { min-height: 36px; padding: .3em 1.2em; border: 1px solid var(--muted); border-radius: 999px; background: transparent; color: var(--fg); font: inherit; cursor: pointer; }
+  dialog.download-hint { position: fixed; inset: auto 16px 16px auto; margin: 0; width: min(360px, calc(100vw - 32px)); padding: 16px; border: 1px solid var(--accent); border-radius: 14px; background: var(--panel); color: var(--fg); box-shadow: 0 10px 30px rgba(0, 0, 0, .35); z-index: 90; }
+  .download-hint h2 { margin: 0 0 6px; font-size: 18px; }
+  .download-hint p { margin: 0 0 12px; font-size: 15px; line-height: 1.45; color: var(--fg-2); }
+  .download-hint .toolbar { display: flex; flex-wrap: wrap; gap: 8px; }
+  .download-hint a, .download-hint button { min-height: 36px; box-sizing: border-box; display: inline-flex; align-items: center; padding: .3em 1em; border: 1px solid var(--muted); border-radius: 999px; background: transparent; color: var(--fg); font: inherit; font-size: 14px; text-decoration: none; cursor: pointer; }
+  .download-hint a.primary { background: var(--fg); color: var(--bg); border-color: var(--fg); font-weight: 600; }
   dialog.desktop-rename { width: min(420px, calc(100vw - 32px)); }
   .desktop-rename label { display: block; margin: 0 0 8px; font-weight: 600; overflow-wrap: anywhere; }
   .desktop-rename input { display: block; width: 100%; box-sizing: border-box; min-height: 42px; padding: 10px 12px; border: 1px solid var(--kbd-border); border-radius: 10px; background: var(--panel); color: var(--fg); font: inherit; }
@@ -4145,6 +4156,15 @@ globalThis.PulpitBoot = Object.freeze({ applyAppearance });
   <button type="button" id="btnUpdateInstall" class="primary">Reiniciar para instalar</button>
   <button type="button" id="btnUpdateLater">Depois</button>
 </div>
+<dialog id="downloadHint" class="download-hint" aria-labelledby="downloadHintHeading">
+  <h2 id="downloadHintHeading">Baixe o app para computador</h2>
+  <p>O Lighthouse Sermons também funciona como app para computador, mesmo sem internet. Baixe a versão mais recente.</p>
+  <div class="toolbar">
+    <a id="downloadHintLink" class="primary" href="https://github.com/ThalesGSN/lighthouse-app/releases/latest" target="_blank" rel="noopener noreferrer">Ver a versão mais recente</a>
+    <button type="button" id="btnDownloadHintOnce">Fechar desta vez</button>
+    <button type="button" id="btnDownloadHintForever">Não mostrar mais</button>
+  </div>
+</dialog>
 <aside id="desktopDndTip" class="desktop-tip" role="note" hidden>
   <p id="desktopDndTipText"></p>
   <button type="button" id="btnDndTipDismiss">Entendi</button>
@@ -8309,6 +8329,31 @@ function main() {
   setInterval(tick, 250);
   registerServiceWorker();
   if (desktop) startDesktop();
+  else initDownloadHint();
+}
+
+const DOWNLOAD_HINT_KEY = "pulpito-app:download-hint";
+
+/** Web only: a small, non-modal note that the desktop app exists. "Close for now" lasts until the next visit; "Don't show again" is remembered. */
+function initDownloadHint() {
+  const dialog = $("downloadHint");
+  try {
+    if (storage.getItem(DOWNLOAD_HINT_KEY) === "hidden") return;
+  } catch (e) {
+    return;
+  }
+  on($("btnDownloadHintOnce"), "click", () => dialog.close());
+  on($("btnDownloadHintForever"), "click", () => {
+    try {
+      storage.setItem(DOWNLOAD_HINT_KEY, "hidden");
+    } catch (e) {
+      /* kept only for this visit */
+    }
+    dialog.close();
+  });
+  setTimeout(() => {
+    if (!dialog.open) dialog.show();
+  }, 1500);
 }
 
 /** Installable app (N-1.7): the service worker keeps the hosted copy working offline. A copy opened from disk skips it. */

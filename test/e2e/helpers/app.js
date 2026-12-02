@@ -48,8 +48,10 @@ async function seedWorkingCopy(page, sermon, { dirty = false, extra = {} } = {})
  * - sermon / seed: seed the working copy and/or extra storage keys, then reload.
  * - hash: set after loading, through a hash change.
  */
-async function openApp(page, { sermon, dirty = false, seed, hash, clock = false } = {}) {
+async function openApp(page, { sermon, dirty = false, seed, hash, clock = false, hintAllowed = false } = {}) {
   if (clock) await page.clock.install({ time: T0 });
+  // The desktop-app hint is covered by its own spec; keep it out of the way of every other flow.
+  if (!hintAllowed) await page.addInitScript(() => localStorage.getItem("pulpito-app:download-hint") === null && localStorage.setItem("pulpito-app:download-hint", "hidden"));
   await page.goto("/app/index.html");
   if (sermon || seed) {
     const map = { ...(seed || {}) };

@@ -35,7 +35,7 @@ export function resolveIdCollision(sermon, holders) {
   const sameId = holders.filter((holder) => holder.id === sermon.id);
   if (sameId.length === 0 || sameId.some((holder) => sermonsEqual(holder, sermon))) return { sermon: copy, warning: null };
   copy.id = uniqueId(sermon.id, holders.map((holder) => holder.id));
-  const description = t('já existe outro sermão com o id "{id}"; este foi carregado como "{newId}".', { id: sermon.id, newId: copy.id });
+  const description = t("validate.id.duplicate", { id: sermon.id, newId: copy.id });
   return { sermon: copy, warning: makeIssue("warning", "id-renamed", "id", description) };
 }
 

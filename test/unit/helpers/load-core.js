@@ -42,7 +42,8 @@ function readSources(sub = "") {
 /** The pure-logic core's source (app/js/core), without the test-only barrel. */
 const readCoreSource = () => readSources("core").replace(/^\/\/ The full former PulpitCore API[\s\S]*$/m, "");
 
-/** The language file (app/i18n/<file>.json): { messages, example }. */
+/** The language file (app/i18n/<file>.json): { messages }. */
+const readExample = (file) => JSON.parse(fs.readFileSync(path.join(APP, "assets", "examples", `${file}.json`), "utf8"));
 const readI18n = (file) => JSON.parse(fs.readFileSync(path.join(APP, "i18n", `${file}.json`), "utf8"));
 
 let cached;
@@ -52,8 +53,10 @@ function loadCore() {
   if (cached) return cached;
   try {
     cached = require(path.join(JS_DIR, "core", "index.js")).core;
-    // t() looks English texts up in the language file the app loads at start; the tests load it here, once.
-    require(path.join(JS_DIR, "core", "locale.js")).setMessages(readI18n("en").messages);
+    // t() looks texts up in the language files the app loads at start (one of them); the tests load both here, once.
+    const locale = require(path.join(JS_DIR, "core", "locale.js"));
+    locale.setMessages(readI18n("pt-BR").messages, "pt");
+    locale.setMessages(readI18n("en").messages, "en");
   } catch (e) {
     console.error("core failed to load:", e);
     cached = {};
@@ -61,4 +64,4 @@ function loadCore() {
   return cached;
 }
 
-module.exports = { loadCore, readIndexHtml, readSources, readCoreSource, readI18n, listFiles, jsFiles, ROOT, APP, JS_DIR, INDEX_PATH };
+module.exports = { loadCore, readIndexHtml, readSources, readCoreSource, readI18n, readExample, listFiles, jsFiles, ROOT, APP, JS_DIR, INDEX_PATH };

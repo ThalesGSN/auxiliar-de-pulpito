@@ -9,7 +9,7 @@ const C = loadCore();
 test("[N-8.1] exactly six fonts, in order, with the documented ids, labels and stacks", () => {
   assert.equal(C.FONTS.length, 6);
   assert.deepEqual(C.FONTS.map((f) => f.id), ["padrao", "charter", "georgia", "humanista", "verdana", "opendyslexic"]);
-  assert.deepEqual(C.FONTS, EXPECTED.FONTS);
+  assert.deepEqual(C.FONTS.map((f) => ({ ...f, label: C.t(f.label) })), EXPECTED.FONTS); // a label is an i18n key; the fixture has it in Portuguese
   for (const f of C.FONTS) assert.deepEqual(Object.keys(f).sort(), ["id", "label", "reading", "sermon"]);
 });
 

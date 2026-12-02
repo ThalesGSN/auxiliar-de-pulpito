@@ -26,7 +26,7 @@ function buildDesign() {
   };
   const accents = $("accentChoices");
   appendNodes(accents, ACCENT_PRESETS.map((preset) => radioChoice("accent", preset.id, t(preset.label), swatch(preset.hex))));
-  appendNodes(accents, [radioChoice("accent", "custom", t("Personalizada"))]);
+  appendNodes(accents, [radioChoice("accent", "custom", t("design.custom"))]);
   const fonts = $("fontGroup");
   for (const font of FONTS) {
     const label = radioChoice("font", font.id, t(font.label));
@@ -125,7 +125,7 @@ function refreshTimerControls() {
   $("timerWarnPercent").disabled = off || !warns || gradual;
   $("timerGradual").disabled = off || !warns;
   $("timersOffNote").hidden = !off;
-  $("timerWarnNote").textContent = gradual ? t("No modo gradual, o limite do aviso não se aplica.") : "";
+  $("timerWarnNote").textContent = gradual ? t("design.gradualNote") : "";
   $("timerWarnNote").hidden = !gradual || off;
   $("timerColorNote").hidden = off || warns;
   fillBarPreview();
@@ -161,7 +161,7 @@ function fillOnePreview(node) {
 
 export function barPreviewNode(copy = false) {
   const node = el(
-    "div", copy ? { class: "ed-bar-preview", "aria-hidden": "true" } : { id: "edBarPreview", class: "ed-bar-preview", role: "group", "aria-label": t("Prévia da barra da apresentação") },
+    "div", copy ? { class: "ed-bar-preview", "aria-hidden": "true" } : { id: "edBarPreview", class: "ed-bar-preview", role: "group", "aria-label": t("design.barPreview") },
     el("div", { class: "slide-timer", "data-preview": "item" }, el("span", null, "item"), el("strong")),
     el("div", { class: "count", "data-preview": "count" }),
     el("div", { class: "timer", "data-preview": "total" })

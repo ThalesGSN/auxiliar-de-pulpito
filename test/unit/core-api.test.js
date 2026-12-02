@@ -61,7 +61,7 @@ test("[N-1.2][N-7.1][N-8.1][N-12.2] constants equal PLAN 4.1", () => {
   assert.deepEqual(C.STORAGE_KEYS, EXPECTED.STORAGE_KEYS);
   assert.deepEqual(C.DEFAULT_SETTINGS, EXPECTED.DEFAULT_SETTINGS);
   assert.deepEqual(C.THEME_COLORS, EXPECTED.THEME_COLORS);
-  assert.deepEqual(C.ACCENT_PRESETS, EXPECTED.ACCENT_PRESETS);
+  assert.deepEqual(C.ACCENT_PRESETS.map((p) => ({ ...p, label: C.t(p.label) })), EXPECTED.ACCENT_PRESETS); // a label is an i18n key; the fixture has it in Portuguese
   assert.deepEqual(C.FONTS.map((f) => f.id), ["padrao", "charter", "georgia", "humanista", "verdana", "opendyslexic"]);
 });
 

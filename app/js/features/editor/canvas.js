@@ -19,7 +19,7 @@ export function staticSlide(slide) {
   if (slide.type === "cover") {
     return el(
       "section", { class: "slide capa" },
-      isExampleSermon(sermon) && el("p", { class: "exemplo" }, t("Sermão de exemplo")),
+      isExampleSermon(sermon) && el("p", { class: "exemplo" }, t("common.exampleSermon")),
       el("div", { class: "rotulo" }, coverLabelLine(sermon)),
       el("div", { class: "titulo" }, sermon.title)
     );
@@ -77,10 +77,10 @@ function labelLine(slide) {
 function canvasSlide(slide) {
   const sermon = S.working.sermon;
   if (slide.type === "cover") {
-    const estimate = (sermon.passage === "" ? "" : " · ") + t("Tempo estimado: ") + formatMinutes(estimatedMinutes(sermon));
+    const estimate = (sermon.passage === "" ? "" : " · ") + t("time.estimated") + formatMinutes(estimatedMinutes(sermon));
     return el(
       "section", { class: "slide capa" },
-      isExampleSermon(sermon) && el("p", { class: "exemplo" }, t("Sermão de exemplo")),
+      isExampleSermon(sermon) && el("p", { class: "exemplo" }, t("common.exampleSermon")),
       barPreviewNode(),
       el("div", { class: "rotulo" }, field("passage", { k: 0 }, { tag: "span", id: "edPassage" }), el("span", { class: "ed-cover-estimate" }, estimate)),
       field("title", { k: 0 }, { id: "edCoverTitle", className: "titulo" })
@@ -100,7 +100,7 @@ function canvasSlide(slide) {
       field("verses", { k: S.selected }, { id: "edVerses", className: "texto" })
     );
   }
-  const add = el("button", { type: "button", id: "edAddPoint", "aria-label": t("Adicionar lembrete") }, "+");
+  const add = el("button", { type: "button", id: "edAddPoint", "aria-label": t("edit.reminder.add") }, "+");
   const list = el("ul", { class: "topicos", id: "edPoints" });
   const section = el("section", { class: "slide" }, labelLine(slide), field("slideTitle", { k: S.selected }, { id: "edSlideTitle", className: "titulo" }), list, add);
   list.append(...(slide.points.length === 0 ? [pointNode(0)] : slide.points.map((point, j) => pointNode(j))));
@@ -131,7 +131,7 @@ export function fitCanvas() {
 export function refreshSlideBar() {
   const slide = edSlide();
   const cover = slide.type === "cover";
-  $("edSlideName").textContent = cover ? t("Capa") : t("Slide {k} de {n}", { k: S.selected, n: slides().length - 1 });
+  $("edSlideName").textContent = cover ? t("common.cover") : t("edit.slideCounter", { k: S.selected, n: slides().length - 1 });
   const layout = $("edLayout");
   layout.hidden = cover;
   if (!cover) layout.textContent = `Layout: ${LAYOUT_NAMES[slide.type]}`;

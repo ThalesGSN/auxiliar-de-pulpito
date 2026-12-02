@@ -16,7 +16,7 @@ function armToast() {
 
 export function showToast(text) {
   const root = $("edToast");
-  root.replaceChildren(el("div", { class: "ed-toast-box" }, el("span", { class: "ed-toast-text" }, text), el("button", { type: "button", class: "ed-toast-undo" }, t("Desfazer"))));
+  root.replaceChildren(el("div", { class: "ed-toast-box" }, el("span", { class: "ed-toast-text" }, text), el("button", { type: "button", class: "ed-toast-undo" }, t("common.undo"))));
   root.dataset.state = "shown";
   armToast();
 }

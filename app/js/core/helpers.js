@@ -43,11 +43,11 @@ export function shorten(text) {
 
 export function describeLocation(path, slideMatch, sermonInput) {
   if (path === "") return "";
-  if (!slideMatch) return t('Campo "{path}": ', { path });
+  if (!slideMatch) return t("validate.prefix.field", { path });
   const index = Number(slideMatch[1]);
   const input = isObject(sermonInput) && Array.isArray(sermonInput.slides) ? sermonInput.slides[index] : null;
   const title = isObject(input) && isString(input.title) && input.title !== "" ? ` (“${shorten(input.title)}”)` : "";
   const rest = path.replace(/^slides\[\d+\]\.?/, "");
   const n = index + 1;
-  return rest === "" ? t("Slide {n}{title}: ", { n, title }) : t('Slide {n}{title}, campo "{field}": ', { n, title, field: rest });
+  return rest === "" ? t("validate.prefix.slide", { n, title }) : t("validate.prefix.slideField", { n, title, field: rest });
 }

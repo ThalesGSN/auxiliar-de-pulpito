@@ -21,23 +21,23 @@ export const entriesOf = (sermon, c) => {
 
 export const FIELDS = {
   title: {
-    max: LIMITS.len.title, ph: () => t("Clique para adicionar o título do sermão"), label: () => t("Título do sermão na capa"), key: () => "title",
+    max: LIMITS.len.title, ph: () => t("edit.cover.title.placeholder"), label: () => t("edit.cover.title.label"), key: () => "title",
     get: () => S.working.sermon.title, set: (s, c, v) => { s.title = v; },
   },
   passage: {
-    max: LIMITS.len.passage, ph: () => t("Clique para adicionar a passagem"), label: () => t("Passagem bíblica"), key: () => "passage",
+    max: LIMITS.len.passage, ph: () => t("edit.cover.passage.placeholder"), label: () => t("edit.cover.passage.label"), key: () => "passage",
     get: () => S.working.sermon.passage, set: (s, c, v) => { s.passage = v; },
   },
   label: {
-    max: LIMITS.len.label, ph: () => t("Clique para adicionar rótulo"), label: () => t("Rótulo"), key: (c) => `slide:${c.k}:label`,
+    max: LIMITS.len.label, ph: () => t("edit.slide.label.placeholder"), label: () => t("edit.slide.label.label"), key: (c) => `slide:${c.k}:label`,
     get: (c) => slideOf(c).label, set: (s, c, v) => { s.slides[c.k].label = v; },
   },
   slideTitle: {
-    max: LIMITS.len.slideTitle, inline: true, ph: () => t("Clique para adicionar título"), label: () => t("Título do slide"), key: (c) => `slide:${c.k}:title`,
+    max: LIMITS.len.slideTitle, inline: true, ph: () => t("edit.slide.title.placeholder"), label: () => t("edit.slide.title.label"), key: (c) => `slide:${c.k}:title`,
     get: (c) => slideOf(c).title, set: (s, c, v) => { s.slides[c.k].title = v; },
   },
   point: {
-    max: LIMITS.len.point, inline: true, list: true, ph: () => t("Clique para adicionar lembrete"), label: (c) => t("Lembrete {n}", { n: Math.max(c.j, 0) + 1 }),
+    max: LIMITS.len.point, inline: true, list: true, ph: () => t("edit.reminder.placeholder"), label: (c) => t("edit.reminder.label", { n: Math.max(c.j, 0) + 1 }),
     key: (c) => `slide:${c.k}:point:${c.j}`, get: (c) => (slideOf(c).points || [])[c.j] ?? "",
     set: (s, c, v) => {
       const slide = s.slides[c.k];
@@ -46,30 +46,30 @@ export const FIELDS = {
     },
   },
   reference: {
-    max: LIMITS.len.reference, ph: () => t("Clique para adicionar a referência"), label: () => t("Referência da leitura"), key: () => "reading:reference", reading: true,
+    max: LIMITS.len.reference, ph: () => t("edit.reading.reference.placeholder"), label: () => t("edit.reading.reference.label"), key: () => "reading:reference", reading: true,
     get: () => S.working.sermon.reading.reference, set: (s, c, v) => { s.reading.reference = v; },
   },
   version: {
-    max: LIMITS.len.version, ph: () => t("versão"), label: () => t("Versão da Bíblia"), key: () => "reading:version", reading: true,
+    max: LIMITS.len.version, ph: () => t("edit.reading.version.placeholder"), label: () => t("edit.reading.version.label"), key: () => "reading:version", reading: true,
     get: () => S.working.sermon.reading.version, set: (s, c, v) => { s.reading.version = v; },
   },
   verses: {
-    multi: true, verses: true, reading: true, ph: () => t("Clique para digitar ou colar o texto, um versículo por linha, começando pelo número"),
-    label: () => t("Texto da leitura"), key: () => "reading:verses", get: () => formatVerseLines(S.working.sermon.reading.verses),
+    multi: true, verses: true, reading: true, ph: () => t("edit.reading.text.placeholder"),
+    label: () => t("edit.reading.text.label"), key: () => "reading:verses", get: () => formatVerseLines(S.working.sermon.reading.verses),
     set: (s, c, v) => { s.reading.verses = parseVerseLines(v); },
   },
   panelTitle: {
-    max: LIMITS.len.slideTitle, ph: () => t("Clique para adicionar título"), label: () => t("Título do slide no painel"), key: (c) => `slide:${c.k}:title`,
+    max: LIMITS.len.slideTitle, ph: () => t("edit.slide.title.placeholder"), label: () => t("edit.panel.slideTitle"), key: (c) => `slide:${c.k}:title`,
     get: (c) => slideOf(c).title, set: (s, c, v) => { s.slides[c.k].title = v; },
   },
   noteLabel: {
-    max: LIMITS.len.blockLabel, ph: () => t("Clique para adicionar título da nota"), label: (c) => t("Título da nota {b}", { b: c.b + 1 }), key: (c) => `slide:${c.k}:note:${c.b}:label`,
+    max: LIMITS.len.blockLabel, ph: () => t("edit.note.title.placeholder"), label: (c) => t("edit.note.title.label", { b: c.b + 1 }), key: (c) => `slide:${c.k}:note:${c.b}:label`,
     get: (c) => blockOf(S.working.sermon, c).label, set: (s, c, v) => { blockOf(s, c).label = v; },
   },
   noteEntry: {
     max: LIMITS.len.blockText, inline: true, list: true,
-    ph: (c) => t(c.kind === "items" ? "Clique para adicionar item" : "Clique para adicionar parágrafo"),
-    label: (c) => t(c.kind === "items" ? "Item {e} da nota {b}" : "Parágrafo {e} da nota {b}", { e: Math.max(c.e, 0) + 1, b: c.b + 1 }),
+    ph: (c) => t(c.kind === "items" ? "edit.note.item.placeholder" : "edit.note.paragraph.placeholder"),
+    label: (c) => t(c.kind === "items" ? "edit.note.item.label" : "edit.note.paragraph.label", { e: Math.max(c.e, 0) + 1, b: c.b + 1 }),
     key: (c) => `slide:${c.k}:note:${c.b}:entry:${c.e}`, get: (c) => (entriesOf(S.working.sermon, c) || [])[c.e] ?? "",
     set: (s, c, v) => {
       const block = blockOf(s, c);
@@ -79,7 +79,7 @@ export const FIELDS = {
     },
   },
   noteText: {
-    max: LIMITS.len.blockText, inline: true, multi: true, ph: () => t("Clique para adicionar texto"), label: (c) => t("Texto da nota {b}", { b: c.b + 1 }),
+    max: LIMITS.len.blockText, inline: true, multi: true, ph: () => t("edit.note.text.placeholder"), label: (c) => t("edit.note.text.label", { b: c.b + 1 }),
     key: (c) => `slide:${c.k}:note:${c.b}:text`, get: (c) => blockOf(S.working.sermon, c).text ?? "", set: (s, c, v) => { blockOf(s, c).text = v; },
   },
 };

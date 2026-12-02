@@ -16,35 +16,35 @@ import { tick } from "./clock.js";
 /* ---------- 5. Presenter: rendering ---------- */
 
 const COVER_LINKS = [
-  ["linkEdit", t("Editar"), "#/editar"],
+  ["linkEdit", t("common.edit"), "#/editar"],
 ];
 
 function keyboardHint() {
   const key = (name) => el("kbd", null, name);
   return el(
     "div", { class: "dica" },
-    key("→"), " ", key(t("espaço")), t(" avançar · "), key("←"), t(" voltar · "), key("D"), t(" detalhes · "),
-    key("T"), t(" pausar cronômetro · "), key("F"), t(" fixar painel"), el("br"),
-    t(" No toque: deslize para os lados ou toque nas bordas da tela.")
+    key("→"), " ", key(t("present.key.space")), t("present.hint.next"), key("←"), t("present.hint.back"), key("D"), t("present.hint.details"),
+    key("T"), t("present.hint.timer"), key("F"), t("present.hint.pin"), el("br"),
+    t("present.hint.touch")
   );
 }
 
 function coverSlide() {
   const sermon = S.working.sermon;
   const hasSlides = slides().length > 1;
-  const start = el("button", { class: "start", id: "btnStart", disabled: !hasSlides }, S.session.started ? t("Continuar") : t("Start"));
+  const start = el("button", { class: "start", id: "btnStart", disabled: !hasSlides }, S.session.started ? t("common.continue") : t("present.start"));
   on(start, "click", startSession);
-  const reset = el("button", { id: "btnReset" }, t("Reiniciar do zero"));
+  const reset = el("button", { id: "btnReset" }, t("present.startOver"));
   on(reset, "click", resetSession);
   const cover = el(
     "section", { class: "slide capa" },
-    isExampleSermon(sermon) && el("p", { class: "exemplo", id: "exampleBadge" }, t("Sermão de exemplo")),
+    isExampleSermon(sermon) && el("p", { class: "exemplo", id: "exampleBadge" }, t("common.exampleSermon")),
     el("div", { class: "rotulo" }, coverLabelLine(sermon)),
     el("h1", { class: "titulo" }, sermon.title),
     start,
     !hasSlides && el("p", { class: "vazio", id: "noSlidesMsg" }, MSG.noSlides),
     S.session.started && el("div", { class: "aux" }, reset),
-    el("nav", { class: "aux nav", id: "coverNav", "aria-label": t("Mais opções") }, COVER_LINKS.map(([id, text, href]) => el("a", { id, href }, text))),
+    el("nav", { class: "aux nav", id: "coverNav", "aria-label": t("present.moreOptions") }, COVER_LINKS.map(([id, text, href]) => el("a", { id, href }, text))),
     keyboardHint()
   );
   if (desktop) hooks.attachDndTip?.(cover);
@@ -54,7 +54,7 @@ function coverSlide() {
 function readingSlide(slide) {
   const { reference, version, verses } = S.working.sermon.reading;
   const hasText = verses.length > 0;
-  const pasteLabel = version ? t("Colar texto {version}", { version }) : t("Colar texto");
+  const pasteLabel = version ? t("present.paste.titleVersion", { version }) : t("present.paste.title");
   if (hasText) {
     /* com o texto já colado, nada além dele: trocar o texto fica no editor */
     return el(
@@ -64,9 +64,9 @@ function readingSlide(slide) {
     );
   }
   const openPaste = el("button", { id: "btnEdit" }, pasteLabel);
-  const paste = el("textarea", { id: "txtIn", placeholder: t("Cole aqui o texto com os números dos versículos (ex.: 1 Meus irmãos... 2 Porque, se...)") });
-  const save = el("button", { class: "ok", id: "btnOk" }, t("Salvar"));
-  const cancel = el("button", { id: "btnCancel" }, t("Cancelar"));
+  const paste = el("textarea", { id: "txtIn", placeholder: t("present.pasteTextHere") });
+  const save = el("button", { class: "ok", id: "btnOk" }, t("common.save"));
+  const cancel = el("button", { id: "btnCancel" }, t("common.cancel"));
   const error = el("p", { class: "erro", id: "pasteError", role: "alert", hidden: true });
   const form = el("div", { class: "colar", id: "colar" }, paste, error, el("div", { class: "acoes" }, save, cancel));
   on(openPaste, "click", () => {
@@ -81,7 +81,7 @@ function readingSlide(slide) {
   on(save, "click", () => savePastedVerses(paste.value, error));
   const missing = el(
     "div", { class: "vazio" },
-    version ? t("O texto da {version} ainda não foi inserido.", { version }) : t("O texto ainda não foi inserido."), el("br"), openPaste
+    version ? t("present.paste.missingVersion", { version }) : t("present.paste.missing"), el("br"), openPaste
   );
   return el(
     "section", { class: "slide leitura" },
@@ -119,12 +119,12 @@ function blockNodes(block) {
 /** The last slide: only the total timer stays on top, and a link goes back to the cover. */
 function endSlide() {
   const title = S.working.sermon.title;
-  const back = el("a", { class: "voltar-capa", id: "linkCover", href: "#/", title: t("Voltar à capa") }, "← " + (title || t("Voltar à capa")));
+  const back = el("a", { class: "voltar-capa", id: "linkCover", href: "#/", title: t("present.backToCover") }, "← " + (title || t("present.backToCover")));
   on(back, "click", (e) => {
     e.preventDefault();
     go(0);
   });
-  return el("section", { class: "slide fim", id: "endSlide" }, el("h1", { class: "titulo" }, t("Fim")), back);
+  return el("section", { class: "slide fim", id: "endSlide" }, el("h1", { class: "titulo" }, t("present.end")), back);
 }
 
 function slideNode(slide) {
@@ -135,7 +135,7 @@ function slideNode(slide) {
 function renderPanel(slide) {
   $("panelTitle").textContent = slide.type === "cover" ? S.working.sermon.title : slide.title || "";
   const details = slide.details || [];
-  const placeholder = el("p", { class: "nada" }, t(slide.type === "reading" ? "Ler o texto em voz alta." : "Sem detalhes para este item."));
+  const placeholder = el("p", { class: "nada" }, t(slide.type === "reading" ? "present.details.reading" : "present.details.empty"));
   const panelBody = $("panelBody");
   panelBody.replaceChildren();
   appendNodes(panelBody, details.length > 0 ? details.map(blockNodes) : [placeholder]);

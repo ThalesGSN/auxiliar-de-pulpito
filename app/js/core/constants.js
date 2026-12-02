@@ -51,11 +51,11 @@ export const THEME_COLORS = deepFreeze({
 });
 
 export const ACCENT_PRESETS = deepFreeze([
-  { id: "dourado", label: "Dourado", hex: "#e3b35b" },
-  { id: "azul", label: "Azul", hex: "#6ea8fe" },
-  { id: "verde", label: "Verde", hex: "#5cc08a" },
-  { id: "coral", label: "Coral", hex: "#f08a6c" },
-  { id: "lilas", label: "Lilás", hex: "#b59cf0" },
+  { id: "dourado", label: "design.accent.gold", hex: "#e3b35b" },
+  { id: "azul", label: "design.accent.blue", hex: "#6ea8fe" },
+  { id: "verde", label: "design.accent.green", hex: "#5cc08a" },
+  { id: "coral", label: "design.accent.coral", hex: "#f08a6c" },
+  { id: "lilas", label: "design.accent.lilac", hex: "#b59cf0" },
 ]);
 
 export const CHARTER_STACK = 'Charter, "Bitstream Charter", "Sitka Text", Cambria, Georgia, serif';
@@ -67,15 +67,15 @@ export const DYSLEXIC_STACK = '"OpenDyslexic", Verdana, "DejaVu Sans", sans-seri
 // System-installed families, plus OpenDyslexic served from fonts/ next to the page (same origin only).
 export const FONTS = deepFreeze([
   {
-    id: "padrao", label: "Padrão (sistema + Iowan)",
+    id: "padrao", label: "design.font.default",
     sermon: '-apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Inter, Roboto, sans-serif',
     reading: '"Iowan Old Style", "Palatino", Georgia, serif',
   },
-  { id: "charter", label: "Charter (serifada)", sermon: CHARTER_STACK, reading: CHARTER_STACK },
-  { id: "georgia", label: "Georgia (serifada)", sermon: GEORGIA_STACK, reading: GEORGIA_STACK },
-  { id: "humanista", label: "Humanista (sem serifa)", sermon: HUMANIST_STACK, reading: HUMANIST_STACK },
-  { id: "verdana", label: "Verdana (sem serifa, larga)", sermon: VERDANA_STACK, reading: VERDANA_STACK },
-  { id: "opendyslexic", label: "OpenDyslexic (para dislexia)", sermon: DYSLEXIC_STACK, reading: DYSLEXIC_STACK },
+  { id: "charter", label: "design.font.charter", sermon: CHARTER_STACK, reading: CHARTER_STACK },
+  { id: "georgia", label: "design.font.georgia", sermon: GEORGIA_STACK, reading: GEORGIA_STACK },
+  { id: "humanista", label: "design.font.humanist", sermon: HUMANIST_STACK, reading: HUMANIST_STACK },
+  { id: "verdana", label: "design.font.verdana", sermon: VERDANA_STACK, reading: VERDANA_STACK },
+  { id: "opendyslexic", label: "design.font.dyslexic", sermon: DYSLEXIC_STACK, reading: DYSLEXIC_STACK },
 ]);
 
 /* ---------- 17. Google Drive (pure: URLs, queries and request bodies) ---------- */

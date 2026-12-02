@@ -1,6 +1,6 @@
 // @ts-check
 const { test, expect } = require("@playwright/test");
-const { libMenu } = require("./helpers/app");
+const { libMenu, clickMore } = require("./helpers/app");
 
 const LANG_KEY = "pulpito-app:lang";
 const stored = (page) => page.evaluate((k) => localStorage.getItem(k), LANG_KEY);
@@ -42,7 +42,7 @@ test("[H-1.2] a Portuguese browser gets Portuguese; the cover button switches to
   await expect(page.locator("#btnLang")).toHaveText("PT");
   await expect(page.locator("#btnLang")).toHaveAttribute("aria-label", "Idioma: Português (PT). Mudar para English");
 
-  await page.locator("#btnLang").click();
+  await clickMore(page, "#btnLang");
   await expect(page.locator("html")).toHaveAttribute("lang", "en");
   await expect(page.locator("#btnLang")).toHaveText("EN");
   await expect(page.locator("#linkEdit")).toHaveText("Edit");
@@ -51,7 +51,7 @@ test("[H-1.2] a Portuguese browser gets Portuguese; the cover button switches to
   await page.reload();
   await expect(page.locator("#linkEdit")).toHaveText("Edit");
 
-  await page.locator("#btnLang").click();
+  await clickMore(page, "#btnLang");
   await expect(page.locator("#linkEdit")).toHaveText("Editar");
   expect(await stored(page)).toBe("pt");
 });
@@ -62,7 +62,7 @@ test("switching keeps the presentation where it was", async ({ page }) => {
   await page.keyboard.press("ArrowRight");
   await page.keyboard.press("Home");
   await expect(page.locator("#btnStart")).toHaveText("Continuar");
-  await page.locator("#btnLang").click();
+  await clickMore(page, "#btnLang");
   await expect(page.locator("#btnStart")).toHaveText("Continue");
   await expect(page.locator("#btnReset")).toHaveText("Start over");
 });
@@ -101,7 +101,7 @@ test.describe("the English example", () => {
     await expect(page.locator("#editorStatus")).toHaveText(/^A copy of the example was created for you to edit/);
     await expect.poll(async () => (await current()).id).toBe("no-vip-section-in-the-king-s-house");
     await page.evaluate(() => (location.hash = "#/"));
-    await page.locator("#btnLang").click();
+    await clickMore(page, "#btnLang");
     await expect(page.locator("html")).toHaveAttribute("lang", "pt-BR");
     await expect(page.locator("h1.titulo")).toHaveText("My own title");
     expect((await current()).id).toBe("no-vip-section-in-the-king-s-house");
@@ -111,10 +111,10 @@ test.describe("the English example", () => {
 test("switching language swaps the unedited example for the other language's, and keeps a sermon of your own", async ({ page }) => {
   await page.goto("/app/index.html");
   await expect(page.locator("h1.titulo")).toHaveText("Sem área VIP na casa do Rei");
-  await page.locator("#btnLang").click();
+  await clickMore(page, "#btnLang");
   await expect(page.locator("html")).toHaveAttribute("lang", "en");
   await expect(page.locator("h1.titulo")).toHaveText("No VIP section in the King’s house");
   await expect(page.locator("#exampleBadge")).toBeVisible();
-  await page.locator("#btnLang").click();
+  await clickMore(page, "#btnLang");
   await expect(page.locator("h1.titulo")).toHaveText("Sem área VIP na casa do Rei");
 });

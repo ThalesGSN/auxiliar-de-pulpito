@@ -1,5 +1,5 @@
 const { test, expect } = require("@playwright/test");
-const { openApp, go, importText, libMenu, libSave } = require("./helpers/app");
+const { openApp, go, importText, libMenu, libSave, clickMore } = require("./helpers/app");
 const { promptExampleText } = require("./helpers/fixtures");
 const { emptyReadingExample } = require("./helpers/sermons");
 
@@ -45,7 +45,7 @@ test(
 
     // PLAN-editor 5.5: the appearance controls live in the editor's Design popover.
     await go(page, "#/editar");
-    await page.locator("#edTheme").click();
+    await clickMore(page, "#edTheme");
     await page.locator("#btnDesign").click();
     await page.locator("#accentGroup").getByText("Azul", { exact: true }).click();
     await page.locator("#fontGroup").getByText("Georgia (serifada)", { exact: true }).click();

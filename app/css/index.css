@@ -916,3 +916,17 @@ dialog.new-dialog[open] { animation: nd-in .28s var(--ease); }
   .nd-choices { grid-template-columns: 1fr; }
   .new-dialog button.nd-card { min-height: 0; }
 }
+
+/* menu "⋯": idioma e tema ficam dentro dele, no mesmo lugar dos botões soltos de antes */
+.more-menu { position: relative; display: inline-flex; }
+.more-pop {
+  position: absolute; top: calc(100% + 6px); right: 0; z-index: 30; display: flex; flex-direction: column; align-items: stretch; gap: 4px;
+  padding: 6px; border: 1px solid var(--faint); border-radius: 12px; background: var(--panel); box-shadow: 0 8px 24px rgba(0, 0, 0, .35);
+}
+.more-pop[hidden] { display: none; }
+.more-pop .lang-btn { justify-content: center; }
+.more-pop .theme-switch { align-self: center; }
+#view-editor .ed-top .more-btn { padding: 0; width: var(--ed-tap); min-width: 44px; }
+#view-editor .ed-top .more-pop .lang-btn { width: auto; padding: 0 12px; }
+#view-editor .ed-top .more-pop .lang-btn .lang-code { position: static !important; width: auto; height: auto; margin: 0 0 0 6px; clip: auto; overflow: visible; }
+.more-pop .lang-btn { gap: 6px; }

@@ -1,7 +1,7 @@
 const { test, expect } = require("@playwright/test");
 const fs = require("node:fs");
 const path = require("node:path");
-const { openApp, go, toSlide, readKey, rawKey, trackErrors, workingCopy, importText, KEYS } = require("./helpers/app");
+const { openApp, go, toSlide, readKey, rawKey, trackErrors, workingCopy, importText, KEYS, clickMore } = require("./helpers/app");
 const { fixtureJson, fixtureText, exampleJson, EXPECTED } = require("./helpers/fixtures");
 const { sermon, cover, item, richSermon, emptyReadingExample } = require("./helpers/sermons");
 const { openDesign, design, selectSlide, thumb, FORK_ID, MSG } = require("./helpers/editor");
@@ -145,7 +145,7 @@ test.describe("light theme", () => {
 
   test("[A-3][N-6.2] the editor's dark switch applies at once, persists, writes only the theme, and neither dirties nor forks the sermon", async ({ page }) => {
     await openApp(page, { seed: { [KEYS.settings]: { theme: "system", accent: "#6ea8fe", font: "charter" } }, hash: "#/editar" });
-    await page.locator("#edTheme").click();
+    await clickMore(page, "#edTheme");
     await expect(page.locator("#edTheme")).toHaveAttribute("aria-checked", "true");
     await expect(html(page)).toHaveAttribute("data-theme", "dark");
     await expect(html(page)).toHaveAttribute("data-theme-setting", "dark");
@@ -161,7 +161,7 @@ test.describe("light theme", () => {
     await expect(html(page)).toHaveAttribute("data-theme", "dark");
     await expect(html(page)).toHaveAttribute("data-theme-setting", "dark");
     await expect(page.locator("#edTheme")).toHaveAttribute("aria-checked", "true");
-    await page.locator("#edTheme").click();
+    await clickMore(page, "#edTheme");
     await expect(html(page)).toHaveAttribute("data-theme", "light");
     await expect(html(page)).toHaveAttribute("data-theme-setting", "light");
   });
@@ -177,8 +177,8 @@ test.describe("light theme", () => {
     await expect(html(page)).toHaveAttribute("data-theme", "light");
     await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute("content", "#f7f5f0");
 
-    await page.locator("#edTheme").click(); // light → explicit dark
-    await page.locator("#edTheme").click(); // explicit light
+    await clickMore(page, "#edTheme"); // light → explicit dark
+    await clickMore(page, "#edTheme"); // explicit light
     await expect(html(page)).toHaveAttribute("data-theme-setting", "light");
     await page.emulateMedia({ colorScheme: "dark" });
     await expect(html(page)).toHaveAttribute("data-theme", "light");
@@ -627,7 +627,7 @@ test.describe("localStorage getter throws, light system", () => {
     await page.emulateMedia({ colorScheme: "dark" });
     await expect(html(page)).toHaveAttribute("data-theme", "dark");
     await page.keyboard.press("Escape");
-    await page.locator("#edTheme").click(); // dark → explicit light
+    await clickMore(page, "#edTheme"); // dark → explicit light
     await expect(html(page)).toHaveAttribute("data-theme", "light");
     await expect(page.locator("#edTheme")).toHaveAttribute("aria-checked", "false");
     errors.assertNone();

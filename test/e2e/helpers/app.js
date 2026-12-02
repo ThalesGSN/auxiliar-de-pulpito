@@ -205,7 +205,19 @@ async function libSave(page, { warn = true } = {}) {
   }
 }
 
+/** Opens the "⋯" menu that holds the language and theme switches (prefix "btn" on the cover, "ed" in the editor). */
+async function openMore(page, prefix = "btn") {
+  if ((await page.locator(`#${prefix}More`).getAttribute("aria-expanded")) !== "true") await page.locator(`#${prefix}More`).click();
+}
+
+/** Clicks a control that lives in the "⋯" menu (#btnLang, #btnTheme, #edLang, #edTheme), opening the menu first. */
+async function clickMore(page, sel) {
+  await openMore(page, sel.startsWith("#ed") ? "ed" : "btn");
+  await page.locator(sel).click();
+}
+
 module.exports = {
+  openMore, clickMore,
   libMenu, libSave,
   libraryPanel, openLibraryPanel,
   failWrites, restoreWrites,

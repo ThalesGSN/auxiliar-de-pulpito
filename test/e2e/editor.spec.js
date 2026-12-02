@@ -1,6 +1,6 @@
 const { test, expect } = require("@playwright/test");
 const fs = require("node:fs");
-const { openApp, go, workingCopy, countDialogs, readKey, trackErrors, failWrites, restoreWrites, KEYS, writeStorage, libMenu } = require("./helpers/app");
+const { openApp, go, workingCopy, countDialogs, readKey, trackErrors, failWrites, restoreWrites, KEYS, writeStorage, libMenu, clickMore } = require("./helpers/app");
 const { EXPECTED } = require("./helpers/fixtures");
 const { sermon, cover, item, reading, richSermon, numberedSermon, emptySlidesSermon, sessionState, emptyReadingExample, EMPTY_READING_KEY } = require("./helpers/sermons");
 const { colorInfo, heights } = require("./helpers/snippets");
@@ -1466,7 +1466,7 @@ test("[E-9.1][N-3.2][N-3.4] navigating, selecting and changing the theme never f
   for (const k of [1, 3, 2, 0]) await selectSlide(page, k);
   await openDesign(page);
   await page.keyboard.press("Escape");
-  await page.locator("#edTheme").click();
+  await clickMore(page, "#edTheme");
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
   await present(page);
   await expect(page.locator("#exampleBadge")).toBeVisible();

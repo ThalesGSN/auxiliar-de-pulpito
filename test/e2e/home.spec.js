@@ -1,7 +1,7 @@
 // @ts-check
 // PLAN-home 6.2: the cover's action bar (#homeBar) and its copies in the editor's top bar.
 const { test, expect } = require("@playwright/test");
-const { openApp, go, readKey, rawKey, KEYS } = require("./helpers/app");
+const { openApp, openMore, go, readKey, rawKey, KEYS } = require("./helpers/app");
 const { colorInfo } = require("./helpers/snippets");
 const { contrast, toRgbString } = require("./helpers/style");
 const { fixtureJson } = require("./helpers/fixtures");
@@ -10,7 +10,7 @@ const { sermon } = require("./helpers/sermons");
 
 const MOBILE = { tag: ["@mobile"] };
 const MOBILE_ONLY = { tag: ["@mobile-only"] };
-const BAR = ["#btnLibrary", "#btnLang", "#btnTheme", "#homeNew"];
+const BAR = ["#btnLibrary", "#btnMore", "#homeNew"];
 const LANG_KEY = "pulpito-app:lang";
 const PT_LABEL = "Idioma: Português (PT). Mudar para English";
 const EN_LABEL = "Language: English (EN). Switch to Português";
@@ -55,8 +55,7 @@ test("[H-1.1] on the cover the bar shows the burger at the left and language, th
     expect(boxes[sel].y + boxes[sel].height, `${sel}: bottom`).toBeLessThanOrEqual(70);
   }
   for (const sel of BAR.slice(1)) expect(boxes["#btnLibrary"].x + boxes["#btnLibrary"].width, `burger left of ${sel}`).toBeLessThanOrEqual(boxes[sel].x);
-  expect(boxes["#btnLang"].x).toBeLessThan(boxes["#btnTheme"].x);
-  expect(boxes["#btnTheme"].x).toBeLessThan(boxes["#homeNew"].x);
+  expect(boxes["#btnMore"].x).toBeLessThan(boxes["#homeNew"].x);
   expect(boxes["#homeNew"].x + boxes["#homeNew"].width).toBeGreaterThanOrEqual(vw - 80);
 
   await page.locator("#btnStart").click();
@@ -100,6 +99,7 @@ test("[H-1.1] no bar control overlaps the cover content, also with a 120-charact
 test("[H-1.2][H-3.3] the language button: globe and code, a label naming both languages; it switches, persists and updates the bar", async ({ page }) => {
   await openApp(page);
   const lang = page.locator("#btnLang");
+  await openMore(page);
   await expect(lang).toHaveText("PT");
   await expect(lang).toHaveAttribute("aria-label", PT_LABEL);
   await expect(lang).toHaveAttribute("title", PT_LABEL);
@@ -108,6 +108,7 @@ test("[H-1.2][H-3.3] the language button: globe and code, a label naming both la
 
   await lang.click();
   await expect(html(page)).toHaveAttribute("lang", "en");
+  await openMore(page);
   await expect(lang).toHaveText("EN");
   await expect(lang).toHaveAttribute("aria-label", EN_LABEL);
   await expect(lang).toHaveAttribute("title", EN_LABEL);
@@ -120,6 +121,7 @@ test("[H-1.2][H-3.3] the language button: globe and code, a label naming both la
 
   await page.reload();
   await expect(html(page)).toHaveAttribute("lang", "en");
+  await openMore(page);
   await expect(lang).toHaveText("EN");
 
   await lang.click();
@@ -134,6 +136,7 @@ test.describe("theme switch, light system", () => {
   test("[H-1.3] the theme switch shows the effective theme and sets it explicitly; only settings.theme is written", async ({ page }) => {
     await openApp(page, { seed: { [KEYS.settings]: { theme: "system", accent: "#6ea8fe", font: "charter" } } });
     const sw = page.locator("#btnTheme");
+    await openMore(page);
     await expect(sw).toHaveAttribute("role", "switch");
     await expect(sw).toHaveAttribute("aria-checked", "false");
     await expect(html(page)).toHaveAttribute("data-theme", "light");
@@ -151,6 +154,7 @@ test.describe("theme switch, light system", () => {
     expect(await rawKey(page, KEYS.current), "the working copy is untouched (not dirty, not forked)").toBe(working);
 
     await page.reload();
+    await openMore(page);
     await expect(html(page)).toHaveAttribute("data-theme", "dark");
     await expect(sw).toHaveAttribute("aria-checked", "true");
 
@@ -162,11 +166,13 @@ test.describe("theme switch, light system", () => {
 
   test("[H-1.3] the home and editor switches stay in sync; with the system setting the switch follows the OS", async ({ page }) => {
     await openApp(page);
+    await openMore(page);
     await page.locator("#btnTheme").click();
     await expect(html(page)).toHaveAttribute("data-theme", "dark");
 
     await go(page, "#/editar");
     await expect(body(page)).toHaveAttribute("data-view", "editor");
+    await openMore(page, "ed");
     await expect(page.locator("#edTheme")).toHaveAttribute("aria-checked", "true");
 
     await page.locator("#edTheme").click();
@@ -178,6 +184,7 @@ test.describe("theme switch, light system", () => {
     await page.reload();
     await go(page, "#/");
     await expect(body(page)).toHaveAttribute("data-view", "presenter");
+    await openMore(page);
     await expect(page.locator("#btnTheme")).toHaveAttribute("aria-checked", "false");
     await expect(html(page)).toHaveAttribute("data-theme-setting", "system");
     await page.emulateMedia({ colorScheme: "dark" });
@@ -189,6 +196,7 @@ test.describe("theme switch, light system", () => {
 test("[H-1.3][H-2.10] Space and Enter on the theme switch and Enter on the language button never start the session", async ({ page }) => {
   await openApp(page);
   const before = await html(page).getAttribute("data-theme");
+  await openMore(page);
   await page.locator("#btnTheme").focus();
   await page.keyboard.press("Space");
   await expect(html(page)).not.toHaveAttribute("data-theme", before || "");
@@ -199,9 +207,11 @@ test("[H-1.3][H-2.10] Space and Enter on the theme switch and Enter on the langu
   await expect(page.locator("#btnStart")).toHaveText("Start");
   await notStarted(page);
 
+  await openMore(page);
   await page.locator("#btnLang").focus();
   await page.keyboard.press("Enter");
   await expect(html(page)).toHaveAttribute("lang", "en");
+  await openMore(page);
   await expect(page.locator("#btnLang")).toHaveText("EN");
   await expect(page.locator("#count")).toHaveText("");
   await expect(body(page)).toHaveClass(/on-capa/);
@@ -241,7 +251,7 @@ test("[H-1.5] #coverNav keeps only the Editar link; the other links and the lang
   await expect(nav.locator("button")).toHaveCount(0);
   await expect(page.locator("#linkNew")).toHaveCount(0);
   await expect(page.locator("#linkLibrary")).toHaveCount(0);
-  await expect(page.locator("#homeBar #btnLang")).toHaveCount(1);
+  await expect(page.locator("#homeBar #btnMore")).toHaveCount(1);
 });
 
 test("[H-1.6] on a phone every bar control is at least 44 × 44, the new-sermon text is visually hidden but named, nothing scrolls sideways", MOBILE_ONLY, async ({ page }) => {
@@ -261,6 +271,7 @@ test("[H-1.6] on a phone every bar control is at least 44 × 44, the new-sermon 
     const label = await page.locator("#homeNew .home-label").boundingBox();
     expect(label === null || label.width <= 1, `${theme}: the label is visually hidden`).toBe(true);
     await expect(page.locator("#homeNew")).toHaveAccessibleName("Novo sermão");
+    await openMore(page);
     await expect(page.locator("#btnLang .lang-code")).toBeVisible();
     const o = await page.evaluate(() => [document.documentElement.scrollWidth, document.documentElement.clientWidth]);
     expect(o[0], `${theme}: no horizontal scroll`).toBeLessThanOrEqual(o[1]);
@@ -289,6 +300,7 @@ test("[H-1.7] the editor's top bar has the same language button and theme switch
   expect([...order].sort((a, b) => a - b)).toEqual(order);
 
   const edLang = page.locator("#edLang");
+  await openMore(page, "ed");
   await expect(edLang).toHaveText("PT");
   await expect(edLang).toHaveAttribute("aria-label", PT_LABEL);
   await expect(edLang).toHaveAttribute("title", PT_LABEL);
@@ -302,13 +314,15 @@ test("[H-1.7] the editor's top bar has the same language button and theme switch
   await expect(html(page)).toHaveAttribute("lang", "en");
   expect(new URL(page.url()).hash).toBe("#/editar");
   await expect(page.locator("#editorHeading")).toHaveText("Edit sermon");
+  await openMore(page, "ed");
   await expect(page.locator("#edLang")).toHaveText("EN");
 });
 
 test("[H-1.7] on a phone the editor's language button and theme switch are at least 44 px tall and the view does not overflow", MOBILE_ONLY, async ({ page }) => {
   await openApp(page, { hash: "#/editar" });
   await expect(body(page)).toHaveAttribute("data-view", "editor");
-  for (const sel of ["#edLang", "#edTheme"]) {
+  await openMore(page, "ed");
+  for (const sel of ["#edMore", "#edLang", "#edTheme"]) {
     const b = await page.locator(sel).boundingBox();
     expect(b, `${sel} is rendered`).not.toBeNull();
     expect(b.height, `${sel}: height`).toBeGreaterThanOrEqual(43.9);
@@ -326,7 +340,6 @@ for (const theme of ["light", "dark"]) {
     await page.emulateMedia({ colorScheme: theme });
     await openApp(page);
     await expect(page.locator("#homeBar")).toBeVisible();
-    expect(await check(page, "#homeBar :is(.lang-code, .home-label), #homeNew", `${theme} bar`)).toBeGreaterThanOrEqual(3);
 
     await page.evaluate(() => document.activeElement && document.activeElement.blur());
     await page.keyboard.press("Tab");
@@ -337,6 +350,9 @@ for (const theme of ["light", "dark"]) {
     });
     expect(ring.style).toBe("solid");
     expect(ring.color).toBe(toRgbString(await cssVar(page, "--accent")));
+
+    await openMore(page);
+    expect(await check(page, "#homeBar :is(.lang-code, .home-label), #homeNew", `${theme} bar`)).toBeGreaterThanOrEqual(3);
   });
 }
 
@@ -345,6 +361,7 @@ test.describe("a sermon with its own accent, dark", () => {
 
   test("[H-1.8] the switch's thumb takes the sermon's accent", async ({ page }) => {
     await openApp(page, { sermon: fixtureJson("appearance.json") });
+    await openMore(page);
     await expect(page.locator("#btnTheme")).toHaveAttribute("aria-checked", "true");
     await expect(page.locator("#btnTheme .ts-thumb")).toHaveCSS("background-color", "rgb(92, 192, 138)");
   });
@@ -371,6 +388,7 @@ test.describe("a Spanish browser", () => {
   test("[H-3.3] a browser in neither Portuguese nor English gets English, and nothing is stored", async ({ page }) => {
     await page.goto("/app/index.html");
     await expect(html(page)).toHaveAttribute("lang", "en");
+    await openMore(page);
     await expect(page.locator("#btnLang")).toHaveText("EN");
     await expect(page.locator("#btnLang")).toHaveAttribute("aria-label", EN_LABEL);
     expect(await rawKey(page, LANG_KEY)).toBeNull();

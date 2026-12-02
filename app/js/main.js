@@ -41,12 +41,39 @@ function bindPresenter() {
   });
 }
 
+/** The "⋯" menus (home bar, editor) hold the language and theme switches: click to open, Esc / outside click to close. */
+function bindMoreMenus() {
+  const menus = [...document.querySelectorAll("[data-more-menu]")];
+  const setOpen = (menu, open) => {
+    menu.querySelector(".more-pop").hidden = !open;
+    menu.querySelector(".more-btn").setAttribute("aria-expanded", String(open));
+  };
+  for (const menu of menus) {
+    const button = menu.querySelector(".more-btn");
+    on(button, "click", () => {
+      const open = button.getAttribute("aria-expanded") !== "true";
+      for (const other of menus) setOpen(other, false);
+      setOpen(menu, open);
+    });
+    on(menu, "keydown", (e) => {
+      if (e.key !== "Escape" || button.getAttribute("aria-expanded") !== "true") return;
+      e.stopPropagation();
+      setOpen(menu, false);
+      button.focus();
+    });
+  }
+  on(document, "click", (e) => {
+    for (const menu of menus) if (!menu.contains(e.target)) setOpen(menu, false);
+  });
+}
+
 function bindViews() {
   on($("btnLibrary"), "click", () => callLazy("library", "openLibrary", { opener: $("btnLibrary") }));
   on($("btnLibraryClose"), "click", () => hooks.closeLibrary?.());
   on($("libraryScrim"), "click", () => hooks.closeLibrary?.());
   for (const button of document.querySelectorAll("[data-lang-switch]")) on(button, "click", switchLanguage);
   for (const id of ["btnTheme", "edTheme"]) on($(id), "click", toggleTheme);
+  bindMoreMenus();
   on($("promptMinutes"), "input", lazyFn("prompt", "refreshPrompt"));
   on($("btnCopyPrompt"), "click", lazyFn("prompt", "copyPrompt"));
   for (const button of document.querySelectorAll("#promptOpenAi [data-ai]")) on(button, "click", () => callLazy("prompt", "openInAi", button.dataset.ai));

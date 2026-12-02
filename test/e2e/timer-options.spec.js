@@ -4,7 +4,7 @@
 // on the cover and in the dialogs, and the slide counter option in Design.
 const { test, expect } = require("@playwright/test");
 const fs = require("node:fs");
-const { openApp, go, workingCopy, readKey, trackErrors, KEYS } = require("./helpers/app");
+const { openApp, go, workingCopy, readKey, trackErrors, KEYS, clickMore } = require("./helpers/app");
 const { fixtureText, fixtureJson } = require("./helpers/fixtures");
 const { sermon, cover, item } = require("./helpers/sermons");
 const { openEditor, openDesign, design, selectSlide, canvas, thumb , saveVia } = require("./helpers/editor");
@@ -348,7 +348,8 @@ test("[v2-dialog] switching the language translates the dialog in place", async 
   await openTimerDialog(page, { sermon: timed() });
   await expectDialogLabels(page, LABELS.pt);
   await page.keyboard.press("Escape");
-  await page.locator("#edLang").click();
+  await page.locator("#edMore").click();
+  await clickMore(page, "#edLang");
   await expect(page.locator("html")).toHaveAttribute("lang", "en");
   await openTimers(page);
   await expectDialogLabels(page, LABELS.en);
@@ -1420,7 +1421,8 @@ test("[review2-titles] #btnDesign and #btnTimers have titles in Portuguese and E
   await openEditor(page, { sermon: timed() });
   await expect(page.locator("#btnDesign")).toHaveAttribute("title", "Design");
   await expect(btnTimers(page)).toHaveAttribute("title", "Cronômetro");
-  await page.locator("#edLang").click();
+  await page.locator("#edMore").click();
+  await clickMore(page, "#edLang");
   await expect(page.locator("html")).toHaveAttribute("lang", "en");
   await expect(page.locator("#btnDesign")).toHaveAttribute("title", "Design");
   await expect(btnTimers(page)).toHaveAttribute("title", "Timer");

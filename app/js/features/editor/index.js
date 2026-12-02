@@ -214,14 +214,17 @@ function bindEditor() {
   });
   on($("btnEditorSave"), "click", () => {
     saveDialog.close();
+    if (!requireTitle()) return;
     callLazy("library", "saveToLibrary", $("editorStatus"));
   });
   on($("btnEditorExport"), "click", () => {
     saveDialog.close();
+    if (!requireTitle()) return;
     callLazy("library", "exportWorking", $("editorStatus"));
   });
   on($("btnEditorDrive"), "click", async () => {
     saveDialog.close();
+    if (!requireTitle()) return;
     S.driveStatusOverride = $("editorStatus");
     try {
       await load("library");
@@ -283,6 +286,14 @@ function clearEditor() {
 }
 
 let bound = false;
+
+/** A sermon needs a title to be saved (file, library, Drive): without one the title field is shown with the reason. */
+function requireTitle() {
+  if (S.working.sermon.title.trim() !== "") return true;
+  $("editorStatus").textContent = MSG.titleRequired;
+  $("edTitle").focus();
+  return false;
+}
 
 function refreshEditor() {
   if (!bound) {

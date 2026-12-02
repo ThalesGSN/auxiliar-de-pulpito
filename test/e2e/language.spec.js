@@ -69,9 +69,9 @@ test("switching keeps the presentation where it was", async ({ page }) => {
 
 test("?lang=en in the address chooses English, is stored and leaves the address", async ({ page }) => {
   await page.goto("/app/index.html?lang=en#/novo");
-  await expect(page.locator("#newHeading")).toHaveText("New sermon");
+  await expect(page.locator("#newDialogTitle")).toHaveText("How do you want to start?");
   expect(new URL(page.url()).search).toBe("");
-  expect(new URL(page.url()).hash).toBe("#/novo");
+  expect(new URL(page.url()).hash).toBe("#/editar");
   expect(await stored(page)).toBe("en");
 });
 

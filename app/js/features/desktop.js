@@ -112,6 +112,7 @@ async function setAutosave(on) {
 async function desktopManualSave() {
   if (presentingNow === true) return;
   if (isExampleSermon(S.working.sermon)) return showToastText(MSG.exampleNotSaved);
+  if (S.working.sermon.title.trim() === "") return showToastText(MSG.titleRequired);
   const sermon = S.working.sermon;
   clearTimeout(autosaveTimer);
   autosaveTimer = null;
@@ -155,7 +156,7 @@ function showToastText(text) {
 function sendAutosave() {
   clearTimeout(autosaveTimer);
   autosaveTimer = null;
-  if (!autosaveOn || !S.working.dirty || isExampleSermon(S.working.sermon)) return;
+  if (!autosaveOn || !S.working.dirty || isExampleSermon(S.working.sermon) || S.working.sermon.title.trim() === "") return;
   const sermon = S.working.sermon;
   return desktop.library.autosave({ text: serializeSermon(sermon), title: sermon.title.trim() || sermon.id, rev: autosaveRevision }).catch(() => {});
 }

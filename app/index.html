@@ -185,6 +185,61 @@
   <button type="button" id="btnDndTipDismiss">Entendi</button>
 </aside>
 
+<!-- Novo sermão: janela que não pode ser dispensada; abre sobre o editor -->
+<dialog id="newDialog" class="new-dialog" aria-labelledby="newDialogTitle">
+  <div class="nd-step" id="ndChoose">
+    <p class="nd-eyebrow">Novo sermão</p>
+    <h2 id="newDialogTitle" tabindex="-1">Como você quer começar?</h2>
+    <div class="nd-choices">
+      <button type="button" class="nd-card" id="ndBlank">
+        <span class="nd-card-title">Começar do zero</span>
+        <span class="nd-card-text">Um sermão em branco para escrever direto no editor. O título é obrigatório para salvar.</span>
+      </button>
+      <button type="button" class="nd-card nd-card-ai" id="ndAi">
+        <span class="nd-card-title">Gerar com IA</span>
+        <span class="nd-card-text">Entregue o texto do sermão a um chatbot e receba os slides prontos para carregar aqui.</span>
+      </button>
+    </div>
+    <button type="button" class="nd-leave" id="ndLeave">← Voltar à apresentação</button>
+  </div>
+  <div class="nd-step" id="ndAiStep" hidden>
+    <button type="button" class="nd-back" id="ndBack">← Voltar</button>
+    <h2 id="ndAiTitle" tabindex="-1">Gerar slides com IA</h2>
+    <p class="nd-lead">Este app não envia o seu sermão para lugar nenhum. O texto só vai para o chatbot que você escolher.</p>
+    <ol class="nd-steps">
+      <li class="nd-item">
+        <h3><span class="nd-num">1</span>Copie o prompt</h3>
+        <label for="npMinutes">Duração do sermão, em minutos (opcional)</label>
+        <input id="npMinutes" type="number" min="1" max="240" step="1" inputmode="numeric">
+        <p id="npMinutesHint" class="hint" aria-live="polite"></p>
+        <label for="npText" class="sr-only">Texto do prompt</label>
+        <textarea id="npText" readonly rows="4"></textarea>
+        <div class="toolbar" id="npAi">
+          <button type="button" id="npCopy" class="primary">Copiar prompt</button>
+          <button type="button" data-ai="claude">Abrir no Claude</button>
+          <button type="button" data-ai="chatgpt">Abrir no ChatGPT</button>
+          <button type="button" data-ai="copilot">Abrir no Copilot</button>
+        </div>
+        <p id="npCopyStatus" role="status" class="hint"></p>
+      </li>
+      <li class="nd-item">
+        <h3><span class="nd-num">2</span>No chatbot</h3>
+        <p>Cole o prompt, anexe o PDF do sermão (ou cole o texto logo depois) e envie. Depois copie o JSON que ele gerar.</p>
+      </li>
+      <li class="nd-item">
+        <h3><span class="nd-num">3</span>Cole a resposta aqui</h3>
+        <label for="npJson" class="sr-only">JSON gerado pelo chatbot</label>
+        <textarea id="npJson" rows="5" spellcheck="false" autocapitalize="off" autocomplete="off"></textarea>
+        <div class="toolbar">
+          <button type="button" id="npLoad" class="primary">Gerar slides</button>
+          <button type="button" id="npContinue" hidden>Continuar no editor</button>
+        </div>
+        <div class="import-result" id="npResult" aria-live="polite" data-state=""></div>
+      </li>
+    </ol>
+  </div>
+</dialog>
+
 <!-- Gerar slides com IA -->
 <section class="view" id="view-prompt" aria-labelledby="promptHeading" hidden>
   <a class="voltar" href="#/">← Voltar à apresentação</a>
@@ -365,28 +420,6 @@
   <div id="editorLive" class="sr-only" aria-live="polite"></div>
   <div id="edMenu" class="ed-menu" role="menu" hidden></div>
   <div id="edToast" role="status" aria-live="polite"></div>
-</section>
-
-<!-- Novo sermão -->
-<section class="view" id="view-new" aria-labelledby="newHeading" hidden>
-  <a class="voltar" href="#/">← Voltar à apresentação</a>
-  <h1 id="newHeading" tabindex="-1">Novo sermão</h1>
-  <p>Comece pelo título e adicione os slides no editor, ou gere os slides a partir do texto do sermão com IA.</p>
-  <h2>Começar pelo título</h2>
-  <form id="newSermonForm" novalidate>
-    <label for="newTitle">Título do sermão</label>
-    <input id="newTitle" maxlength="300" autocomplete="off">
-    <p id="newTitleError" class="error" role="alert"></p>
-    <div class="toolbar">
-      <button id="btnCreateSermon" class="primary" type="submit">Criar sermão</button>
-      <a class="button" href="#/">Cancelar</a>
-    </div>
-  </form>
-  <h2>Ou gere com IA</h2>
-  <p>Já tem o texto do sermão? Use um chatbot de IA para transformá-lo em slides.</p>
-  <div class="toolbar">
-    <a class="button" id="newPrompt" href="#/prompt">Gerar slides do sermão com IA</a>
-  </div>
 </section>
 
 </body>

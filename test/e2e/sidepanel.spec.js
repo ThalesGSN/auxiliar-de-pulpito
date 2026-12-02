@@ -354,7 +354,7 @@ test("[H-2.8] #/biblioteca is a deep link: it becomes #/ and opens the panel ove
   await expect(libraryPanel(page)).toBeVisible();
 
   await go(page, "#/novo");
-  await expect(body(page)).toHaveAttribute("data-view", "new");
+  await expect(body(page)).toHaveAttribute("data-view", "editor");
   await expect(body(page)).not.toHaveClass(/library-open/);
 
   await go(page, "#/prompt");

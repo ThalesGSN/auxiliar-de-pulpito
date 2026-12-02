@@ -11,7 +11,7 @@ import { LIBRARY_ROUTE, activate, freshExample } from "./state.js";
 const ROUTES = {
   "#/prompt": { view: "prompt", title: t("Gerar slides com IA"), enter: lazyFn("prompt", "refreshPrompt") },
   "#/editar": { view: "editor", title: t("Editar sermão"), enter: lazyFn("editor", "refreshEditor") },
-  "#/novo": { view: "new", title: t("Novo sermão"), enter: lazyFn("newview", "resetNewForm") },
+  "#/novo": { view: "editor", title: t("Novo sermão"), enter: lazyFn("newview", "startNewSermon") },
 };
 const PRESENTER_ROUTE = { view: "presenter", title: "", enter: render };
 // A deep link (used by the landing page) that makes the example current, then shows the presentation.

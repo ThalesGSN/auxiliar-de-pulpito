@@ -56,7 +56,7 @@ app/
 | Google Drive (sign-in, save, list for the panel, trash) | chunk **library**: `features/drive.js`; pure helpers `core/drive.js`; client id in `core/constants.js` (`DRIVE`) |
 | Desktop shell integration (folder library, autosave, native dialogs, updates, DND tip, mac title bar) | chunk **desktop**: `features/desktop.js` (only when `window.lighthouseDesktop`); main side in `desktop/` |
 | "Gerar slides com IA" view and the chatbot prompt | chunk **prompt**: `features/prompt-view.js`; text in `core/prompt.js` |
-| "Novo sermão" view | chunk **newview**: `features/new-view.js` |
+| "Novo sermão": empty sermon in the editor + a non-dismissable window (blank or AI) | chunk **newview**: `features/new-view.js` (markup `#newDialog`) |
 | Web "download the desktop app" dialog | chunk **hint**: `features/download-hint.js` |
 | Editor ("Editar sermão") | chunk **editor**: `features/editor/*` (below) |
 | Editor operations on data (move/duplicate/delete slide, split/join entry, appearance change) | `core/editor-ops.js` (lazy); undo/redo history `core/history.js` (eager, `state.js` creates it) |

@@ -155,5 +155,6 @@ test("[14.8][N-15.4][H-1.4] Enter on a focused cover link still follows the link
   await openApp(page);
   await page.locator("#homeNew").focus();
   await page.keyboard.press("Enter");
-  await expect(page.locator("body")).toHaveAttribute("data-view", "new");
+  await expect(page.locator("body")).toHaveAttribute("data-view", "editor");
+  await expect(page.locator("#newDialog")).toBeVisible();
 });

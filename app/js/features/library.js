@@ -3,7 +3,7 @@ import { t } from "../core/locale.js";
 import { driveFileSummary } from "../core/drive.js";
 import { isExampleSermon } from "../core/serialize.js";
 import { libraryDelete, readLibrary, removeSermonData } from "../core/storage.js";
-import { coverLabelLine, formatDateTimeBR } from "../core/time.js";
+import { coverLabelLine, estimatedMinutes, formatDateTimeBR, formatMinutes } from "../core/time.js";
 import { $, appendNodes, body, el, inPresenter } from "../dom.js";
 import { hooks } from "../lazy.js";
 import { APP_TITLE, MSG, desktop } from "../messages.js";
@@ -33,7 +33,7 @@ function libraryItems() {
   if (driveConnected()) {
     for (const file of S.driveFiles.values()) {
       const summary = driveFileSummary(file);
-      items.push({ source: "drive", key: file.id, title: summary.title, savedAt: file.modifiedTime, passage: summary.passage, file });
+      items.push({ source: "drive", key: file.id, title: summary.title, savedAt: file.modifiedTime, passage: summary.passage, minutes: summary.minutes, file });
     }
   }
   const time = (item) => new Date(item.savedAt).getTime() || 0;
@@ -52,7 +52,15 @@ function libraryCard(item) {
   const source = SOURCES[item.source];
   const current = Boolean(item.id) && item.id === S.working.sermon.id;
   // the cover already shows the title and the passage, so the card only needs the picture
-  const thumb = el("span", { class: "lib-thumb ed-thumb-view" }, el("span", { class: "ed-frame lib-frame" }), item.invalid && el("span", { class: "lib-bad" }, MSG.invalidFile));
+  const minutes = item.sermon ? estimatedMinutes(item.sermon) : item.minutes;
+  // shown on hover or keyboard focus: the title, the biblical reference and the estimated time
+  const hoverInfo = el(
+    "span", { class: "lib-hover", "aria-hidden": "true" },
+    el("span", { class: "lib-hover-title" }, item.title),
+    item.passage && el("span", null, item.passage),
+    el("span", { class: "lib-hover-time" }, minutes ? t("Tempo estimado: ") + formatMinutes(minutes) : null)
+  );
+  const thumb = el("span", { class: "lib-thumb ed-thumb-view" }, el("span", { class: "ed-frame lib-frame" }), item.invalid && el("span", { class: "lib-bad" }, MSG.invalidFile), hoverInfo);
   return el(
     "li", { class: "lib-card", "data-source": item.source, "data-key": item.key, "data-id": item.id, "data-current": current ? "true" : null, "data-invalid": item.invalid ? "true" : null },
     el("button", { type: "button", class: "lib-open", "data-action": "open", "aria-label": t("Abrir {title}", { title: item.title }), title: hover }, thumb),
@@ -96,6 +104,8 @@ function coverPreview(sermon) {
 function paintCover(card, sermon) {
   const frame = card.querySelector(".lib-frame");
   if (frame && sermon) frame.replaceChildren(coverPreview(sermon));
+  const time = card.querySelector(".lib-hover-time");
+  if (time && sermon && !time.textContent) time.textContent = t("Tempo estimado: ") + formatMinutes(estimatedMinutes(sermon));
 }
 
 function loadCover(card) {

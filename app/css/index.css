@@ -355,6 +355,16 @@ body:not([data-view="presenter"]) :is(.top, .zone, .stage, .scrim, .panel, .prog
 .lib-panel .lib-card .lib-thumb { position: relative; display: block; width: 100%; aspect-ratio: 16 / 10; overflow: hidden; border-radius: 8px; background: var(--bg); box-shadow: 0 0 0 1px var(--faint); text-align: left; white-space: normal; }
 .lib-panel .lib-card button.lib-open:hover .lib-thumb { box-shadow: 0 0 0 2px var(--muted); }
 .lib-thumb .ed-frame { position: absolute; left: 0; top: 0; transform: scale(var(--ed-thumb-scale)); overflow: hidden; }
+.lib-hover {
+  position: absolute; inset: 0; z-index: 1; display: flex; flex-direction: column; justify-content: flex-end; gap: 2px; box-sizing: border-box; padding: 10px 12px;
+  background: rgba(0, 0, 0, .86); color: #fff; font-size: 13px; line-height: 1.35; text-align: left;
+  opacity: 0; transition: opacity .15s; pointer-events: none;
+}
+.lib-hover-title { font-size: 15px; font-weight: 700; overflow-wrap: anywhere; }
+.lib-hover-time:empty { display: none; }
+.lib-hover-time { opacity: .85; }
+.lib-panel .lib-card button.lib-open:hover .lib-hover, .lib-panel .lib-card button.lib-open:focus-visible .lib-hover { opacity: 1; }
+@media (prefers-reduced-motion: reduce) { .lib-hover { transition: none; } }
 .lib-frame:empty { animation: lib-pulse 1.4s ease-in-out infinite; background: var(--faint); }
 @keyframes lib-pulse { 50% { opacity: .5; } }
 .lib-foot { display: flex; align-items: center; justify-content: space-between; gap: 4px; padding: 8px 2px 0 6px; }

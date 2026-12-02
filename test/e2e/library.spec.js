@@ -357,3 +357,15 @@ test("[lib-rail] the delete box says it cannot be undone and Escape cancels it",
   await expect(page.locator("#libraryPanel")).toBeVisible();
   await expect(itemOf(page, "estudo-a")).toHaveCount(1);
 });
+
+test("[lib-rail] hovering a card shows its title, biblical reference and estimated time", async ({ page }) => {
+  await openLibrary(page, { seed: { "pulpito-app:library": LIB() } });
+  const hover = itemOf(page, "estudo-a").locator(".lib-hover");
+  await expect(hover).toHaveCSS("opacity", "0");
+  await itemOf(page, "estudo-a").locator(".lib-open").hover();
+  await expect(hover).toHaveCSS("opacity", "1");
+  await expect(hover.locator(".lib-hover-title")).toHaveText("Estudo A");
+  await expect(hover).toContainText("Sl 1");
+  await expect(hover.locator(".lib-hover-time")).toHaveText(/^Tempo estimado: \d/);
+  await expect(itemOf(page, "estudo-b").locator(".lib-hover")).toHaveCSS("opacity", "0");
+});

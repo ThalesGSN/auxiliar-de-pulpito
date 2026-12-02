@@ -1531,7 +1531,7 @@ test("[E-9.1][N-9.4][N-12.1] switching modes and reloading lose nothing: title, 
   expect(await textContent(page.locator("#stage .rotulo"))).toBe("Parte um · 30 s");
   await page.keyboard.press("d");
   await expect(page.locator("#panelBody h3").first()).toHaveText("Nota nova");
-  expect(await cssVar(page, "--accent")).toBe(await page.evaluate(() => PulpitCore.adjustAccent("#5cc08a", document.documentElement.dataset.theme)));
+  expect(await cssVar(page, "--accent")).toBe(await page.evaluate(async () => (await import(new URL("js/core/index.js", document.baseURI).href)).core.adjustAccent("#5cc08a", document.documentElement.dataset.theme)));
   await page.keyboard.press("Escape");
 
   await back(page);
@@ -1545,7 +1545,7 @@ test("[E-9.1][N-9.4][N-12.1] switching modes and reloading lose nothing: title, 
   const s = await storedSermon(page);
   expect(s.slides[1].details[0].label).toBe("Nota nova");
   expect(s.appearance).toEqual({ accent: "#5cc08a" });
-  expect(await cssVar(page, "--accent")).toBe(await page.evaluate(() => PulpitCore.adjustAccent("#5cc08a", document.documentElement.dataset.theme)));
+  expect(await cssVar(page, "--accent")).toBe(await page.evaluate(async () => (await import(new URL("js/core/index.js", document.baseURI).href)).core.adjustAccent("#5cc08a", document.documentElement.dataset.theme)));
 });
 
 test("[E-9.1][N-10.1][A-1] Salvar arquivo round trip with the appearance: canonical text, dirty cleared; reopening the file restores content, accent and font", async ({ page }) => {
@@ -1562,7 +1562,7 @@ test("[E-9.1][N-10.1][A-1] Salvar arquivo round trip with the appearance: canoni
   const parsed = JSON.parse(text);
   expect(Object.keys(parsed)).toEqual(["schemaVersion", "id", "title", "passage", "reading", "appearance", "slides"]);
   expect(parsed.appearance).toEqual({ accent: "#6ea8fe", font: "georgia" });
-  expect(text).toBe(await page.evaluate((s) => PulpitCore.serializeSermon(s), await storedSermon(page)));
+  expect(text).toBe(await page.evaluate(async (s) => (await import(new URL("js/core/index.js", document.baseURI).href)).core.serializeSermon(s), await storedSermon(page)));
   await expect.poll(async () => (await workingCopy(page)).dirty).toBe(false);
 
   page.on("dialog", (d) => d.accept());
@@ -1573,7 +1573,7 @@ test("[E-9.1][N-10.1][A-1] Salvar arquivo round trip with the appearance: canoni
   await page.locator("#fileInput").setInputFiles(await download.path());
   await expect.poll(async () => (await storedSermon(page)).title).toBe("Com aparência");
   await expect(page.locator("html")).toHaveAttribute("data-font", "georgia");
-  expect(await cssVar(page, "--accent")).toBe(await page.evaluate(() => PulpitCore.adjustAccent("#6ea8fe", document.documentElement.dataset.theme)));
+  expect(await cssVar(page, "--accent")).toBe(await page.evaluate(async () => (await import(new URL("js/core/index.js", document.baseURI).href)).core.adjustAccent("#6ea8fe", document.documentElement.dataset.theme)));
 });
 
 test("[N-9.4][N-3.5] Salvar na biblioteca from the editor saves and clears the unsaved mark; the example is refused", async ({ page }) => {

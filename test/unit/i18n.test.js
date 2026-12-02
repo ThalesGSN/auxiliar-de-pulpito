@@ -1,12 +1,13 @@
 "use strict";
 const { test, afterEach } = require("node:test");
 const assert = require("node:assert/strict");
-const { loadCore, readIndexHtml } = require("./helpers/load-core");
+const { loadCore, readIndexHtml, readSources, readI18n } = require("./helpers/load-core");
 const vm = require("node:vm");
 const { createFakeStorage } = require("./helpers/fake-storage");
 
 const C = loadCore();
 const html = readIndexHtml();
+const source = readSources(); // every module under app/js: where the t() calls are
 
 afterEach(() => C.setLocale("pt"));
 
@@ -53,11 +54,11 @@ test("readLocale and writeLocale use their own key and never throw", () => {
 test("[H-3.1] every literal passed to t() and every text written in the page markup has an English entry", () => {
   C.setLocale("en");
   const literals = [];
-  for (const m of html.matchAll(/\bt\(\s*("(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*')/g)) {
+  for (const m of source.matchAll(/\bt\(\s*("(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*')/g)) {
     literals.push(m[1][0] === '"' ? JSON.parse(m[1]) : m[1].slice(1, -1).replace(/\\'/g, "'"));
   }
-  for (const m of html.matchAll(/\bt\([^)]*?\?\s*"((?:[^"\\]|\\.)*)"\s*:\s*"((?:[^"\\]|\\.)*)"/g)) literals.push(JSON.parse(`"${m[1]}"`), JSON.parse(`"${m[2]}"`));
-  const markup = html.slice(html.indexOf("<body"), html.indexOf('<script id="pulpit-ui">')).replace(/<template[\s\S]*?<\/template>/g, "");
+  for (const m of source.matchAll(/\bt\([^)]*?\?\s*"((?:[^"\\]|\\.)*)"\s*:\s*"((?:[^"\\]|\\.)*)"/g)) literals.push(JSON.parse(`"${m[1]}"`), JSON.parse(`"${m[2]}"`));
+  const markup = html.slice(html.indexOf("<body")).replace(/<template[\s\S]*?<\/template>/g, "");
   const texts = [...markup.matchAll(/>([^<>]+)</g)].map((m) => m[1].trim());
   const attributes = [...markup.matchAll(/\s(?:title|aria-label|placeholder)="([^"]+)"/g)].map((m) => m[1]);
   assert.ok(literals.length > 150, `found ${literals.length} t() literals`);
@@ -112,7 +113,7 @@ test("[H-3.1] the home bar strings: Tema escuro, its tooltip and the language bu
 
 /** Markup texts and title/aria-label/placeholder values, exactly as the parity test collects them. */
 function markupStrings(source) {
-  const markup = source.slice(source.indexOf("<body"), source.indexOf('<script id="pulpit-ui">')).replace(/<template[\s\S]*?<\/template>/g, "");
+  const markup = source.slice(source.indexOf("<body")).replace(/<template[\s\S]*?<\/template>/g, "");
   const texts = [...markup.matchAll(/>([^<>]+)</g)].map((m) => m[1].trim());
   const attributes = [...markup.matchAll(/\s(?:title|aria-label|placeholder)="([^"]+)"/g)].map((m) => m[1]);
   return [...texts, ...attributes];
@@ -134,18 +135,11 @@ function stringLiterals(source) {
 }
 
 // PLAN-home 6.1 U2. Literal-anywhere is deliberate: labels such as ACCENT_PRESETS[].label reach t() through a variable.
-test("[H-3.2] the English dictionary has no orphan keys: every key is used in the markup or as a string literal", () => {
-  const OPEN = "const EN = deepFreeze({";
-  const start = html.indexOf(OPEN);
-  assert.ok(start > 0, "the EN dictionary was found");
-  const end = html.indexOf("\n});", start);
-  assert.ok(end > start, "the end of the EN dictionary was found");
-  const slice = html.slice(start, end + "\n});".length);
-  const dict = vm.runInNewContext(`({${html.slice(start + OPEN.length, end)}\n})`);
+test("[H-3.2] the English file has no orphan keys: every key is used in the markup or as a string literal", () => {
+  const dict = readI18n("en").messages;
   const keys = Object.keys(dict);
   assert.ok(keys.length > 250, `found ${keys.length} keys`);
-  const rest = html.slice(0, start) + html.slice(start + slice.length);
-  const used = new Set([...markupStrings(rest), ...stringLiterals(rest)]);
+  const used = new Set([...markupStrings(html), ...stringLiterals(source)]);
   const unused = keys.filter((k) => !used.has(k));
   assert.deepEqual(unused, []);
 });

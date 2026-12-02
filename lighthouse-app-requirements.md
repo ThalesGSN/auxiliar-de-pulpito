@@ -8,9 +8,9 @@ The Pulpit Assistant is a full-screen presenter view that a preacher uses while 
 
 ## 2. Scope and constraints
 
-- **R-2.1** The app is a single, self-contained HTML file with inline CSS and JavaScript. It has no external dependencies, no build step and no server.
-  - *Note (v2):* Still one file (`index.html`) with inline CSS and JavaScript. The repository's other files (the example JSON, tests, a local test server) are never loaded at runtime. "No server" means no backend: GitHub Pages only serves the static file (N-1.1).
-- **R-2.2** It works offline and when opened directly from disk (`file://`).
+- **R-2.1** The app is plain static files: one HTML page, one stylesheet, ES modules and two language JSON files. It has no external dependencies, no build step and no server.
+  - *Note (v3):* The former single file was split: `app/index.html` (markup), `app/css/index.css`, `app/i18n/{pt-BR,en}.json` and `app/js/**` (ES modules, loaded lazily where possible; see `app/CLAUDE.md`). The repository's other files (the example JSON, tests, a local test server) are never loaded at runtime. "No server" means no backend: GitHub Pages only serves static files (N-1.1).
+- **R-2.2** It works offline once loaded (service worker, N-1.7). *Note (v3):* it no longer opens from disk (`file://`): ES modules and `fetch()` of the language file need http(s) (GitHub Pages, `npm run serve`, or the desktop app's `app://`).
   - *Note (v2):* The hosted copy also works offline once it has been opened, through its service worker (N-1.7).
 - **R-2.3** All sermon content lives in one configuration object (`SERMON`) at the top of the file. Preparing a new sermon means editing only that object.
   - *Note (v2):* Sermon content is now data in the JSON format of N-2. It comes from the current sermon, the library, a pasted or opened file, or the editor. The embedded example has its own JSON block. Preparing a sermon no longer requires editing the file.
@@ -169,14 +169,8 @@ The sections below add the features of version 2. Each `N-x` id is stable and is
 ## 10. (N-1) Distribution, privacy and navigation
 
 - **N-1.1** The app is published as `app/index.html` in the repository `ThalesGSN/lighthouse-app` and served by GitHub Pages (https://thalesgsn.github.io/lighthouse-app/app/). The root `index.html` is a landing page that links to the app, to the example sermon (`app/#/exemplo`) and to **Sermões salvos** (`app/#/biblioteca`). It also works offline and when opened from disk (`file://`).
-- **N-1.2** `index.html` stays a single self-contained file. It has four inline script blocks:
-  - the example sermon (JSON);
-  - a pure-logic core (`PulpitCore`, no DOM access);
-  - a small boot script in `<head>` that applies the theme before the first paint;
-  - the user interface.
-
-  There is no build step, there are no ES modules and no other file is loaded at runtime.
-- **N-1.3** There is no backend, no account and no analytics. The page makes no network requests at all (no CDN, no web fonts), and it declares a Content Security Policy that blocks them.
+- **N-1.2** The page has one script element, `<script type="module" src="js/boot.js">`, and one stylesheet; no inline script or style. `boot.js` applies the stored theme, loads the language file and imports `main.js`. Code that is not needed at start is a lazy chunk (`js/lazy.js`): library/import/save/Drive, desktop, editor, prompt view, new-sermon view, the desktop-app note. There is no build step.
+- **N-1.3** There is no backend, no account and no analytics. The page requests only its own files (modules, stylesheet, one language file, fonts) and, when the user opts in, Google Drive; there is no CDN and there are no web fonts. It declares a Content Security Policy (`script-src 'self'; style-src 'self'`) that blocks everything else.
 - **N-1.4** All user data stays in the browser (localStorage) or in JSON files the user saves explicitly.
 - **N-1.5** Navigation uses hash routes:
   - `#/` (presentation);
@@ -316,7 +310,7 @@ The sections below add the features of version 2. Each `N-x` id is stable and is
 ## 22. (N-13) Security
 
 - **N-13.1** Imported JSON is untrusted. The app's own strict parser reads it, it is validated against the schema and the limits, and only known fields are copied, which makes it safe against prototype pollution.
-- **N-13.2** All content is rendered as text, through DOM nodes and `textContent`. HTML inside sermon content is shown literally and never executed. `index.html` contains none of `innerHTML`, `outerHTML`, `insertAdjacentHTML`, `document.write`, `eval` or `new Function`, and no inline event-handler attributes.
+- **N-13.2** All content is rendered as text, through DOM nodes and `textContent`. HTML inside sermon content is shown literally and never executed. `index.html`, the CSS and every module contain none of `innerHTML`, `outerHTML`, `insertAdjacentHTML`, `document.write`, `eval` or `new Function`, and no inline event-handler attributes.
 - **N-13.3** Colors and fonts read from storage are validated before they reach CSS: only hex colors, and only fonts from the built-in list.
 - **N-13.4** A Content Security Policy forbids external scripts, styles, fonts and images, and any network connection.
   - *Note (N-1.7):* The policy also allows the app's own manifest (`manifest-src 'self'`), service worker (`worker-src 'self'`) and same-origin images (`img-src data: 'self'`) for the manifest icons. Images from other origins stay blocked.

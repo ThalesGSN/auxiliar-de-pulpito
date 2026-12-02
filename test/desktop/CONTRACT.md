@@ -441,19 +441,16 @@ preload's `library.remove(file)` takes **just the file name** (no labels from th
 ## `desktop/lib/csp.js`
 
 ```js
-scriptHashes(html) → string[]       // "'sha256-<base64>'" per executable inline script, document order
+inlineScripts(html) → string[]      // the text of each executable inline script (none expected)
 buildDesktopCsp(html) → string
 ```
 
-- Executable scripts are the `<script>` elements without `type="application/json"`. The hash is
-  SHA-256 of the exact text between `<script …>` and `</script>`, base64 (standard, padded).
-- `buildDesktopCsp` returns the `content` of the page's CSP `<meta>` with
-  `script-src 'unsafe-inline'` replaced by `script-src <hash> <hash> <hash>` (one space between).
-  Every other directive is unchanged (`style-src 'unsafe-inline'` stays).
-- **Fails closed**: throws when the page has no CSP meta, or when its policy has no `script-src`
-  directive that is exactly `script-src 'unsafe-inline'` (no script-src, other sources such as
-  `'self'` or `'unsafe-eval'` next to it, only `script-src-elem`…). It never returns a policy whose
-  `script-src` contains `'unsafe-inline'`.
+- The page has no inline scripts: every script is a same-origin file (`<script type="module" src="js/boot.js">`).
+  `type="application/json"` blocks and `<script src>` are not inline scripts.
+- `buildDesktopCsp` returns the `content` of the page's CSP `<meta>` unchanged.
+- **Fails closed**: throws when the page has no CSP meta, when its `script-src` is not exactly
+  `script-src 'self'` (missing, `'unsafe-inline'`, extra sources, only `script-src-elem`…), or when the page has
+  an inline script.
 - Main sends it as the `Content-Security-Policy` header for `index.html` on `app://lighthouse`.
 
 ---

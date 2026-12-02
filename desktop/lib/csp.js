@@ -1,38 +1,30 @@
 // @ts-check
 "use strict";
-// The desktop Content-Security-Policy: the page's own policy, with 'unsafe-inline' for scripts replaced by the hashes of its
-// inline scripts (computed from the page itself, so they follow every edit).
-const crypto = require("node:crypto");
+// The desktop Content-Security-Policy: the page's own policy, sent as a header too. The page has no inline scripts (every
+// script is a same-origin file), so the policy needs no hashes: script-src is 'self' and nothing else.
 
 const SCRIPT = /<script\b([^>]*)>([\s\S]*?)<\/script>/g;
 const CSP_META = /<meta\s+http-equiv="Content-Security-Policy"\s+content="([^"]*)"\s*>/i;
 
-/** @param {string} html @returns {string[]} */
-function scriptHashes(html) {
-  const hashes = [];
-  for (const match of html.matchAll(SCRIPT)) {
-    if (/type="application\/json"/.test(match[1])) continue;
-    hashes.push(`'sha256-${crypto.createHash("sha256").update(match[2], "utf8").digest("base64")}'`);
-  }
-  return hashes;
+/** The executable inline scripts of the page (a <script> with no src that is not a JSON data block). @param {string} html @returns {string[]} */
+function inlineScripts(html) {
+  return [...html.matchAll(SCRIPT)].filter((m) => !/\bsrc=/.test(m[1]) && !/type="application\/json"/.test(m[1])).map((m) => m[2]);
 }
 
 /**
- * The page's policy with its script-src ('unsafe-inline') replaced by the inline scripts' hashes. Fails closed: when the
- * policy is not the expected one, it throws instead of returning something that still allows inline scripts.
+ * The page's policy. Fails closed: it throws when the page has an inline script or when script-src is not exactly 'self',
+ * instead of returning something that would allow either.
  * @param {string} html @returns {string}
  */
 function buildDesktopCsp(html) {
   const meta = CSP_META.exec(html);
   if (!meta) throw new Error("The page has no Content-Security-Policy meta.");
-  const directives = meta[1].split(";");
-  const scripts = directives.filter((directive) => /^\s*script-src(\s|$)/i.test(directive));
-  if (scripts.length !== 1 || scripts[0].trim().replace(/\s+/g, " ") !== "script-src 'unsafe-inline'") {
-    throw new Error("The page's policy must have exactly \"script-src 'unsafe-inline'\".");
+  const scripts = meta[1].split(";").filter((directive) => /^\s*script-src(-elem|-attr)?(\s|$)/i.test(directive));
+  if (scripts.length !== 1 || scripts[0].trim().replace(/\s+/g, " ") !== "script-src 'self'") {
+    throw new Error("The page's policy must have exactly \"script-src 'self'\".");
   }
-  const hashes = scriptHashes(html);
-  const replacement = `script-src ${hashes.length > 0 ? hashes.join(" ") : "'none'"}`;
-  return directives.map((directive) => (directive === scripts[0] ? directive.replace(/script-src[\s\S]*$/i, () => replacement) : directive)).join(";");
+  if (inlineScripts(html).length > 0) throw new Error("The page has an inline script, which its policy does not allow.");
+  return meta[1];
 }
 
-module.exports = { scriptHashes, buildDesktopCsp };
+module.exports = { inlineScripts, buildDesktopCsp };

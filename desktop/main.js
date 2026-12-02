@@ -106,7 +106,7 @@ async function start() {
   const opened = [];
   const stubs = { open: /** @type {string | null} */ (null), save: /** @type {string | null} */ (null), confirm: false };
 
-  // --- the page, served from app/ only, with a CSP that allows exactly its own inline scripts ------------------------
+  // --- the page, served from app/ only, with its own CSP as a header ------------------------
   const indexPath = fs.realpathSync(path.join(APP_DIR, "index.html"));
   const indexHtml = fs.readFileSync(indexPath);
   const csp = buildDesktopCsp(indexHtml.toString("utf8"));

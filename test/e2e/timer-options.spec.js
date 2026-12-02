@@ -1235,7 +1235,7 @@ for (const theme of ["light", "dark"]) {
 
 for (const theme of ["light", "dark"]) {
   test.describe(`${theme} theme, gradual`, () => {
-    test.use({ colorScheme: theme });
+    test.use({ colorScheme: theme, bypassCSP: true }); // the test injects a <style> to freeze transitions
 
     test(`[T-2][review] ${theme}: gradual timers stay readable (>= 4:1) at every step of the fade`, async ({ page }) => {
       await startPresentation(page, timed({ ...DEFAULTS, totalMode: "down", colorMode: "gradual" }));
@@ -1958,7 +1958,7 @@ test("[v3-presenter] a toggle changed in the Timer dialog applies to the present
 });
 
 test.describe("dark theme, gradual count-up", () => {
-  test.use({ colorScheme: "dark" });
+  test.use({ colorScheme: "dark", bypassCSP: true }); // the test injects a <style> to freeze transitions
 
   test("[v3-up] dark: gradual count-up timers stay readable (>= 4:1) at every step of the fade", async ({ page }) => {
     await startPresentation(page, timed({ ...DEFAULTS, itemMode: "up", colorMode: "gradual" }));

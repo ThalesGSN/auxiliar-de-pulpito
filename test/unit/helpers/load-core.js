@@ -1,13 +1,14 @@
 "use strict";
-// Loads the pure-logic core (PulpitCore) out of index.html (PLAN.md 3.3).
-// The core is evaluated ONCE in this realm (never in a new context), because
-// cross-realm objects break assert.deepStrictEqual.
+// Loads the pure-logic core (app/js/core, ES modules) and reads the app's source files for the static tests.
+// The core is required once in this realm (Node loads ES modules synchronously through require), so objects it returns
+// work with assert.deepStrictEqual.
 const fs = require("node:fs");
 const path = require("node:path");
-const vm = require("node:vm");
 
 const ROOT = path.resolve(__dirname, "..", "..", "..");
-const INDEX_PATH = path.join(ROOT, "app", "index.html");
+const APP = path.join(ROOT, "app");
+const INDEX_PATH = path.join(APP, "index.html");
+const JS_DIR = path.join(APP, "js");
 
 function readIndexHtml() {
   try {
@@ -17,29 +18,47 @@ function readIndexHtml() {
   }
 }
 
-function extractCoreSource(html = readIndexHtml()) {
-  const m = /<script id="pulpit-core">([\s\S]*?)<\/script>/.exec(html);
-  return m ? m[1] : "";
+/** Every file under `dir` (recursive), sorted, as paths relative to `dir` with "/" separators. */
+function listFiles(dir = JS_DIR) {
+  const out = [];
+  const walk = (d) => {
+    for (const entry of fs.readdirSync(d, { withFileTypes: true })) {
+      const full = path.join(d, entry.name);
+      if (entry.isDirectory()) walk(full);
+      else out.push(path.relative(dir, full).split(path.sep).join("/"));
+    }
+  };
+  walk(dir);
+  return out.sort();
 }
+
+const jsFiles = (sub = "") => listFiles(path.join(JS_DIR, sub)).filter((f) => f.endsWith(".js")).map((f) => path.posix.join(sub, f));
+
+/** The text of every module under app/js (or app/js/<sub>), concatenated: for tests that scan the source. */
+function readSources(sub = "") {
+  return jsFiles(sub).map((f) => fs.readFileSync(path.join(JS_DIR, f), "utf8")).join("\n");
+}
+
+/** The pure-logic core's source (app/js/core), without the test-only barrel. */
+const readCoreSource = () => readSources("core").replace(/^\/\/ The full former PulpitCore API[\s\S]*$/m, "");
+
+/** The language file (app/i18n/<file>.json): { messages, example }. */
+const readI18n = (file) => JSON.parse(fs.readFileSync(path.join(APP, "i18n", `${file}.json`), "utf8"));
 
 let cached;
 
-/** Returns globalThis.PulpitCore, or {} when it is missing (so tests fail one by one). */
+/** The former PulpitCore API in one frozen object, or {} when it cannot be loaded (so tests fail one by one). */
 function loadCore() {
   if (cached) return cached;
-  const code = extractCoreSource();
-  if (code.trim() !== "") {
-    vm.runInThisContext(code, { filename: "index.html#pulpit-core" });
+  try {
+    cached = require(path.join(JS_DIR, "core", "index.js")).core;
+    // t() looks English texts up in the language file the app loads at start; the tests load it here, once.
+    require(path.join(JS_DIR, "core", "locale.js")).setMessages(readI18n("en").messages);
+  } catch (e) {
+    console.error("core failed to load:", e);
+    cached = {};
   }
-  cached = globalThis.PulpitCore ?? {};
   return cached;
 }
 
-/** Raw text of the <script ... id="<id>"> element, or "" when absent. */
-function readBlock(id, html = readIndexHtml()) {
-  const re = new RegExp('<script\\b[^>]*\\bid="' + id + '"[^>]*>([\\s\\S]*?)</script>');
-  const m = re.exec(html);
-  return m ? m[1] : "";
-}
-
-module.exports = { loadCore, readBlock, readIndexHtml, extractCoreSource, ROOT, INDEX_PATH };
+module.exports = { loadCore, readIndexHtml, readSources, readCoreSource, readI18n, listFiles, jsFiles, ROOT, APP, JS_DIR, INDEX_PATH };

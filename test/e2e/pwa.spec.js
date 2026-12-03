@@ -1,4 +1,5 @@
 const { test, expect } = require("@playwright/test");
+const { visit } = require("./helpers/app");
 
 // The rest of the suite blocks service workers (playwright.config.js); this file turns them on.
 test.use({ serviceWorkers: "allow" });
@@ -13,7 +14,7 @@ test("[N-1.7] the service worker installs, and the app then opens with no networ
   await context.setOffline(true);
   await page.goto("/app/#/exemplo");
   await expect(page.locator("#stage .capa h1.titulo")).toBeVisible();
-  await page.goto("/app/index.html");
+  await visit(page, "/app/index.html");
   await expect(page.locator("#btnStart")).toBeVisible();
   await context.setOffline(false);
 });

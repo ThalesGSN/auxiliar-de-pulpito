@@ -25,7 +25,6 @@ const followed = (page) => page.locator("#panelBody .note-followed");
 
 async function present(page) {
   await openApp(page, { sermon: sermon() });
-  await expect(page.locator("#btnStart")).toBeVisible();
   await toSlide(page, 1);
 }
 
@@ -107,7 +106,6 @@ for (const key of ["Enter", "Space"]) {
 test("[context] the popover stays inside the viewport, and the side tap zones still navigate", async ({ page }) => {
   await page.setViewportSize({ width: 800, height: 420 });
   await openApp(page, { sermon: { ...sermon(), slides: [{ type: "cover" }, item("A", ["um", "dois", { text: "no fim", context: "longo ".repeat(99) }]), item("B", [])] } });
-  await expect(page.locator("#btnStart")).toBeVisible();
   await toSlide(page, 1);
   await items(page).nth(2).locator(".item-body").hover();
   await expect(popover(page)).toBeVisible();

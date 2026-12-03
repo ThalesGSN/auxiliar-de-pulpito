@@ -1,5 +1,5 @@
 const { test, expect } = require("@playwright/test");
-const { openApp, go, workingCopy } = require("./helpers/app");
+const { openApp, go, workingCopy, visit } = require("./helpers/app");
 const { fixtureText, exampleText } = require("./helpers/fixtures");
 
 const CLIENT_ID = "test-client.apps.googleusercontent.com";
@@ -223,7 +223,7 @@ test("[D-7][N-2.4] a Drive file over 1 MB is refused without downloading it; an 
 
 test("[D-8][H-2.8] a reply whose state does not match is ignored and its token is not kept", async ({ page }) => {
   await enableDrive(page);
-  await page.goto("/app/index.html#access_token=stolen&expires_in=3599&state=forged");
+  await visit(page, "/app/index.html#access_token=stolen&expires_in=3599&state=forged");
   await expect(status(page)).toHaveText("A resposta do Google não corresponde a um pedido deste app e foi ignorada. Tente de novo.");
   expect(page.url()).toBe("http://127.0.0.1:4173/app/index.html#/");
   await expect(page.locator("#libraryPanel")).toBeVisible();

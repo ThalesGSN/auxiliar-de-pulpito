@@ -1,5 +1,5 @@
 const { test, expect } = require("@playwright/test");
-const { openApp, readKey, trackErrors, go, T0 } = require("./helpers/app");
+const { openApp, readKey, trackErrors, go, T0, reload, visit } = require("./helpers/app");
 const { fixtureJson } = require("./helpers/fixtures");
 const { sessionState } = require("./helpers/sermons");
 
@@ -22,7 +22,7 @@ test("[R-8.3][R-8.4] pulpito:<id> holds i, started, acc, runSince, mark, sAcc an
   await page.keyboard.press("t");
   expect(await readKey(page, "pulpito:timer-teste")).toMatchObject({ runSince: null, acc: 3000, i: 2, started: true });
 
-  await page.reload();
+  await reload(page);
   await expect(count(page)).toHaveText("2 / 5");
   await expect(page.locator("#slideTimer")).toHaveText("00:30");
 });
@@ -123,7 +123,7 @@ test("[R-8.6][N-12.3] with a localStorage getter that throws, the app loads, the
       },
     });
   });
-  await page.goto("/app/index.html");
+  await visit(page, "/app/index.html");
   await expect(page.locator("#stage .capa h1.titulo")).toHaveText("Sem área VIP na casa do Rei");
   await page.locator("#btnStart").click();
   await expect(count(page)).toHaveText("1 / 10");

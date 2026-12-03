@@ -1,5 +1,5 @@
 const { test, expect } = require("@playwright/test");
-const { openApp, importText, go, workingCopy, answerNextDialog, readKey, trackErrors, failWrites, restoreWrites, KEYS, libSave } = require("./helpers/app");
+const { openApp, importText, go, workingCopy, answerNextDialog, readKey, trackErrors, failWrites, restoreWrites, KEYS, libSave, reload } = require("./helpers/app");
 const { fixtureText, fixtureJson, promptExampleText } = require("./helpers/fixtures");
 const { sermon } = require("./helpers/sermons");
 
@@ -236,7 +236,7 @@ test("[N-5.1][N-12.1] an imported sermon is the working copy and survives a relo
   await openApp(page);
   await importText(page, promptExampleText());
   await expect(result(page)).toHaveAttribute("data-state", "success");
-  await page.reload();
+  await reload(page);
   await go(page, "#/");
   await expect(page.locator("#stage .capa h1.titulo")).toHaveText("O Bom Pastor");
   await go(page, "#/biblioteca");

@@ -4,7 +4,7 @@
 // on the cover and in the dialogs, and the slide counter option in Design.
 const { test, expect } = require("@playwright/test");
 const fs = require("node:fs");
-const { openApp, go, workingCopy, readKey, trackErrors, KEYS, clickMore } = require("./helpers/app");
+const { openApp, go, workingCopy, readKey, trackErrors, KEYS, clickMore, reload } = require("./helpers/app");
 const { fixtureText, fixtureJson } = require("./helpers/fixtures");
 const { sermon, cover, item } = require("./helpers/sermons");
 const { openEditor, openDesign, design, selectSlide, canvas, thumb , saveVia } = require("./helpers/editor");
@@ -466,7 +466,7 @@ test("[v2-dialog][T-1] every control is stored in the working copy's sermon.time
   const rootKeys = Object.keys(raw.sermon);
   expect(rootKeys.indexOf("timers")).toBeLessThan(rootKeys.indexOf("slides"));
 
-  await page.reload();
+  await reload(page);
   await openTimers(page);
   await expectControls(page, all);
   await expect(totalMode(page)).toBeDisabled();
@@ -487,7 +487,7 @@ test("[v2-dialog] the reset icon shows only with non-default timers and resets t
   for (const c of dependents(page)) await expect(c).toBeEnabled();
   await expect(resetBtn(page)).toBeHidden();
 
-  await page.reload();
+  await reload(page);
   await openTimers(page);
   await expect(resetBtn(page), "still the defaults after the reload").toBeHidden();
   await itemMode(page).selectOption("up");
@@ -1748,7 +1748,7 @@ for (const t of TOGGLES) {
     expect(Object.keys((await readKey(page, KEYS.current)).sermon.timers)).toEqual(TIMER_KEYS);
     await expect(resetBtn(page)).toBeVisible();
 
-    await page.reload();
+    await reload(page);
     await openTimers(page);
     await expectControls(page, expected);
 

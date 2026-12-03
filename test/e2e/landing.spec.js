@@ -1,5 +1,5 @@
 const { test, expect } = require("@playwright/test");
-const { trackErrors, seedWorkingCopy } = require("./helpers/app");
+const { trackErrors, seedWorkingCopy, reload, visit } = require("./helpers/app");
 const { sermon, cover, item } = require("./helpers/sermons");
 
 const LANG_KEY = "pulpito-app:lang"; // the landing page shares the app's language key
@@ -25,7 +25,7 @@ test("[landing] Portuguese by default; the switch turns the page to English and 
   await expect(page.locator("#heroExample")).toHaveText("See the example sermon");
   await expect(page.locator("#langSwitch")).toHaveText("PT");
   expect(await page.evaluate((k) => localStorage.getItem(k), LANG_KEY)).toBe("en");
-  await page.reload();
+  await reload(page);
   await expect(page.locator("h1")).toHaveText("Sermon presenter for preachers");
   await page.locator("#langSwitch").click();
   await expect(page.locator("html")).toHaveAttribute("lang", "pt-BR");
@@ -109,7 +109,7 @@ test("[landing] the switch from English saves Portuguese, which the app then fol
   await page.locator("#langSwitch").click();
   await expect(page.locator("html")).toHaveAttribute("lang", "pt-BR");
   await expect(page.locator("#heroExample")).toHaveAttribute("href", "app/#/exemplo");
-  await page.goto("/app/index.html");
+  await visit(page, "/app/index.html");
   await expect(page.locator("html")).toHaveAttribute("lang", "pt-BR");
   await expect(page.locator("h1.titulo")).toHaveText("Sem área VIP na casa do Rei");
 });

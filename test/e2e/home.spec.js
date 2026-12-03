@@ -1,7 +1,7 @@
 // @ts-check
 // PLAN-home 6.2: the cover's action bar (#homeBar) and its copies in the editor's top bar.
 const { test, expect } = require("@playwright/test");
-const { openApp, openMore, go, readKey, rawKey, KEYS } = require("./helpers/app");
+const { openApp, openMore, go, readKey, rawKey, KEYS, reload, visit } = require("./helpers/app");
 const { colorInfo } = require("./helpers/snippets");
 const { contrast, toRgbString } = require("./helpers/style");
 const { fixtureJson } = require("./helpers/fixtures");
@@ -119,7 +119,7 @@ test("[H-1.2][H-3.3] the language button: globe and code, a label naming both la
   await expect(page.locator("#btnLibrary")).toHaveAttribute("aria-label", "Saved sermons");
   expect(await rawKey(page, LANG_KEY)).toBe("en");
 
-  await page.reload();
+  await reload(page);
   await expect(html(page)).toHaveAttribute("lang", "en");
   await openMore(page);
   await expect(lang).toHaveText("EN");
@@ -153,7 +153,7 @@ test.describe("theme switch, light system", () => {
     expect(await readKey(page, KEYS.settings)).toEqual({ theme: "dark", accent: "#6ea8fe", font: "charter" });
     expect(await rawKey(page, KEYS.current), "the working copy is untouched (not dirty, not forked)").toBe(working);
 
-    await page.reload();
+    await reload(page);
     await openMore(page);
     await expect(html(page)).toHaveAttribute("data-theme", "dark");
     await expect(sw).toHaveAttribute("aria-checked", "true");
@@ -181,7 +181,7 @@ test.describe("theme switch, light system", () => {
 
     // The theme setting has no "system" control any more: put it back as a fresh device would have it.
     await page.evaluate((key) => localStorage.removeItem(key), KEYS.settings);
-    await page.reload();
+    await reload(page);
     await go(page, "#/");
     await expect(body(page)).toHaveAttribute("data-view", "presenter");
     await openMore(page);
@@ -230,7 +230,7 @@ test("[H-1.4] #homeNew is a link to #/novo with an icon and the text Novo sermã
   await link.click();
   await expect(body(page)).toHaveAttribute("data-view", "editor");
   await expect(page.locator("#newDialog")).toBeVisible();
-  await page.reload();
+  await reload(page);
   await go(page, "#/");
   await expect(body(page)).toHaveAttribute("data-view", "presenter");
 
@@ -386,7 +386,7 @@ test.describe("a Spanish browser", () => {
   test.use({ locale: "es-ES" });
 
   test("[H-3.3] a browser in neither Portuguese nor English gets English, and nothing is stored", async ({ page }) => {
-    await page.goto("/app/index.html");
+    await visit(page, "/app/index.html");
     await expect(html(page)).toHaveAttribute("lang", "en");
     await openMore(page);
     await expect(page.locator("#btnLang")).toHaveText("EN");

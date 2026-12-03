@@ -1,7 +1,7 @@
 const { test, expect } = require("@playwright/test");
 const fs = require("node:fs");
 const path = require("node:path");
-const { openApp, go, toSlide, readKey, rawKey, trackErrors, workingCopy, importText, KEYS, clickMore } = require("./helpers/app");
+const { openApp, go, toSlide, readKey, rawKey, trackErrors, workingCopy, importText, KEYS, clickMore, reload, visit } = require("./helpers/app");
 const { fixtureJson, fixtureText, exampleJson, EXPECTED } = require("./helpers/fixtures");
 const { sermon, cover, item, richSermon, emptyReadingExample } = require("./helpers/sermons");
 const { openDesign, design, selectSlide, thumb, FORK_ID, MSG } = require("./helpers/editor");
@@ -157,7 +157,7 @@ test.describe("light theme", () => {
     await expect(page.locator("#editorExampleNotice")).toBeVisible();
     await expect(page.locator("#btnUndo")).toBeDisabled();
 
-    await page.reload();
+    await reload(page);
     await expect(html(page)).toHaveAttribute("data-theme", "dark");
     await expect(html(page)).toHaveAttribute("data-theme-setting", "dark");
     await expect(page.locator("#edTheme")).toHaveAttribute("aria-checked", "true");
@@ -284,7 +284,7 @@ test("[A-3][N-7.1] choosing a preset in #edDesign sets --accent and the sermon's
   expect(await rawKey(page, KEYS.settings)).toBe(settingsBefore);
   await expect(page.locator("#accentCustom")).toHaveValue("#6ea8fe");
 
-  await page.reload();
+  await reload(page);
   await openDesign(page);
   await expect(radio(page, "Azul")).toBeChecked();
   expect(await cssVar(page, "--accent")).toBe(await adjusted(page, "#6ea8fe"));
@@ -302,7 +302,7 @@ test.describe("custom accent in the dark theme", () => {
     await expect.poll(async () => (await workingCopy(page)).sermon.appearance).toEqual({ accent: "#000000" });
     expect(await readKey(page, KEYS.settings)).toBeNull();
 
-    await page.reload();
+    await reload(page);
     await openDesign(page);
     await expect(radio(page, "Personalizada")).toBeChecked();
     expect(await cssVar(page, "--accent")).toBe("#808080");
@@ -406,7 +406,7 @@ test("[A-3][N-8.1][N-8.2] the font group: six radios with exact labels, each in 
   await expect(page.locator(".texto")).toBeVisible();
   expect(fontList(await fontsOf(".texto"))).toEqual(fontList(georgia.reading));
 
-  await page.reload();
+  await reload(page);
   await expect(html(page)).toHaveAttribute("data-font", "georgia");
 });
 
@@ -429,7 +429,7 @@ test("[N-8.1] every font choice applies its own stack on the presenter", async (
     await page.evaluate((id) => {
       localStorage.setItem("pulpito-app:settings", JSON.stringify({ theme: "dark", accent: "#e3b35b", font: id }));
     }, f.id);
-    await page.reload();
+    await reload(page);
     await expect(html(page)).toHaveAttribute("data-font", f.id);
     const used = await page.locator("#stage .capa h1.titulo").evaluate((el) => getComputedStyle(el).fontFamily);
     expect(fontList(used), f.id).toEqual(await computedStack(page, f.sermon));
@@ -471,7 +471,7 @@ test.describe("per sermon", () => {
     await go(page, "#/biblioteca");
     await page.getByRole("button", { name: "Abrir Sermão B", exact: true }).click();
     await expect.poll(async () => (await workingCopy(page)).sermon.id).toBe("sermao-b");
-    await page.reload();
+    await reload(page);
     expect(await cssVar(page, "--accent")).toBe("#b59cf0");
     await expect(html(page)).toHaveAttribute("data-font", "verdana");
   });
@@ -602,7 +602,7 @@ test.describe("localStorage getter throws, light system", () => {
   test("[14.7][N-6.2][N-6.3][R-8.6] the defaults apply: theme follows the system (light), no errors", async ({ page }) => {
     const errors = trackErrors(page);
     await page.addInitScript(throwingStorage);
-    await page.goto("/app/index.html");
+    await visit(page, "/app/index.html");
     await expect(html(page)).toHaveAttribute("data-theme", "light");
     await expect(html(page)).toHaveAttribute("data-theme-setting", "system");
     await expect(html(page)).toHaveAttribute("data-font", "padrao");
@@ -621,7 +621,7 @@ test.describe("localStorage getter throws, light system", () => {
   test("[14.7][N-6.2] with storage unreadable, the system theme still follows prefers-color-scheme live, and a choice applies for the current page", async ({ page }) => {
     const errors = trackErrors(page);
     await page.addInitScript(throwingStorage);
-    await page.goto("/app/index.html#/editar");
+    await visit(page, "/app/index.html#/editar");
     await openDesign(page);
     await expect(html(page)).toHaveAttribute("data-theme", "light");
     await page.emulateMedia({ colorScheme: "dark" });
@@ -640,7 +640,7 @@ test.describe("localStorage getter throws, dark system", () => {
   test("[14.7][N-6.3] the dark system gives the dark theme and the default gold", async ({ page }) => {
     const errors = trackErrors(page);
     await page.addInitScript(throwingStorage);
-    await page.goto("/app/index.html");
+    await visit(page, "/app/index.html");
     await expect(html(page)).toHaveAttribute("data-theme", "dark");
     expect(await cssVar(page, "--accent")).toBe("#e3b35b");
     await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute("content", "#0e0f11");

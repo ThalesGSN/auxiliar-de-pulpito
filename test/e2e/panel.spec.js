@@ -1,5 +1,5 @@
 const { test, expect } = require("@playwright/test");
-const { openApp, toSlide, scrimActive, readKey } = require("./helpers/app");
+const { openApp, toSlide, scrimActive, readKey, reload } = require("./helpers/app");
 const { sessionState, emptyReadingExample } = require("./helpers/sermons");
 const { toRgbString } = require("./helpers/style");
 
@@ -132,7 +132,7 @@ test("[R-7.6] reloading a started session restores the pinned panel; an unstarte
   await toSlide(page, 2);
   await page.keyboard.press("f");
   await expect(body(page)).toHaveClass(/pinned/);
-  await page.reload();
+  await reload(page);
   await expect(body(page)).toHaveClass(/pinned/);
   await expect(body(page)).toHaveClass(/panel-open/);
   await expect(count(page)).toHaveText("2 / 10");

@@ -190,6 +190,7 @@ test.describe("light theme contrast", () => {
     // PLAN-home H-2.5: the library is a panel over the presenter.
     await go(page, "#/biblioteca");
     await expect(page.locator("#libraryPanel")).toBeVisible();
+    await expect(page.locator("#libraryList .lib-frame .titulo")).toHaveText("Estudo A"); // card covers are painted lazily
     expect(await check(page, "#libraryPanel :is(p, h2, h3, a, li, button, span.lib-meta, .hint)", "library panel")).toBeGreaterThan(3);
     await page.keyboard.press("Escape");
     // PLAN-editor 5.5: the editor's canvas and thumbnails are included above; then a pass with #edDesign open.

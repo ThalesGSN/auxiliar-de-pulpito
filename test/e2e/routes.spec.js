@@ -1,5 +1,5 @@
 const { test, expect } = require("@playwright/test");
-const { openApp, go, isInert } = require("./helpers/app");
+const { openApp, go, isInert, visit } = require("./helpers/app");
 
 const APP = "Lighthouse app";
 const ROUTES = [
@@ -69,7 +69,7 @@ test("[N-1.5] a link back to the presentation returns to it", async ({ page }) =
 
 test("[N-1.5] an unknown, empty or bare hash shows the presenter", async ({ page }) => {
   for (const hash of ["#/nao-existe", "#", "#/", "#/prompt/extra", "#/aparencia"]) {
-    await page.goto(`/app/index.html${hash}`);
+    await visit(page, `/app/index.html${hash}`);
     await expect(page.locator("body")).toHaveAttribute("data-view", "presenter");
     await expect(page).toHaveTitle(APP);
     await expect(page.locator("#stage")).toBeVisible();
@@ -78,7 +78,7 @@ test("[N-1.5] an unknown, empty or bare hash shows the presenter", async ({ page
 });
 
 test("[N-1.5][N-4.1] opening index.html#/prompt directly shows that view (README deep link)", async ({ page }) => {
-  await page.goto("/app/index.html#/prompt");
+  await visit(page, "/app/index.html#/prompt");
   await expect(page.locator("body")).toHaveAttribute("data-view", "prompt");
   await expect(page.locator("#promptHeading")).toHaveText("Gerar slides com IA");
   await expect(page).toHaveTitle(`Gerar slides com IA · ${APP}`);
@@ -87,7 +87,7 @@ test("[N-1.5][N-4.1] opening index.html#/prompt directly shows that view (README
 
 test("[N-1.5] opening each route directly works, and leaving a route by hash returns the presenter", async ({ page }) => {
   for (const r of ROUTES) {
-    await page.goto(`/app/index.html${r.hash}`);
+    await visit(page, `/app/index.html${r.hash}`);
     await expect(page.locator("body")).toHaveAttribute("data-view", r.view);
     await expect(page.locator(`#${r.section}`)).toBeVisible();
   }
@@ -97,7 +97,7 @@ test("[N-1.5] #/exemplo makes the example current and shows its cover (landing p
   const { sermon, cover, item } = require("./helpers/sermons");
   const { seedWorkingCopy } = require("./helpers/app");
   await seedWorkingCopy(page, sermon({ id: "estudo-a", title: "Estudo A", slides: [cover(), item("A1")] }));
-  await page.goto("/app/index.html#/exemplo");
+  await visit(page, "/app/index.html#/exemplo");
   await expect(page.locator("body")).toHaveAttribute("data-view", "presenter");
   await expect(page.locator("#exampleBadge")).toBeVisible();
   expect(new URL(page.url()).hash).toBe("#/");
@@ -108,7 +108,7 @@ test("[N-1.5] #/exemplo asks before replacing unsaved changes, and cancelling ke
   const { seedWorkingCopy, answerNextDialog } = require("./helpers/app");
   await seedWorkingCopy(page, sermon({ id: "estudo-a", title: "Estudo A", slides: [cover(), item("A1")] }), { dirty: true });
   const dialog = answerNextDialog(page, "dismiss");
-  await page.goto("/app/index.html#/exemplo");
+  await visit(page, "/app/index.html#/exemplo");
   await dialog;
   await expect(page.locator("body")).toHaveAttribute("data-view", "presenter");
   await expect(page.locator("#exampleBadge")).toHaveCount(0);

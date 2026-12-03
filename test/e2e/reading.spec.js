@@ -1,6 +1,6 @@
 const { test, expect } = require("@playwright/test");
 const fs = require("node:fs");
-const { openApp, toSlide, readKey, go, isInert, importText, libMenu } = require("./helpers/app");
+const { openApp, toSlide, readKey, go, isInert, importText, libMenu, reload } = require("./helpers/app");
 const { fixtureJson, fixtureText, exampleJson } = require("./helpers/fixtures");
 const { sermon, cover, reading, emptyReadingExample, EMPTY_READING_KEY: KEY } = require("./helpers/sermons");
 
@@ -79,7 +79,7 @@ test("[R-4.3.5][R-4.3.6][R-8.3][R-8.5] a saved paste is stored as [{n,text}], su
   await page.locator("#btnOk").click();
   expect(await readKey(page, KEY)).toEqual(PASTED);
 
-  await page.reload();
+  await reload(page);
   await expect(page.locator("#count")).toHaveText("3 / 10");
   await expect(page.locator("#texto")).toHaveText(PASTED_TEXT);
 
@@ -190,7 +190,7 @@ test("[14.3][R-4.3.5][R-4.3.6] pasting 6,000 characters with no verse numbers sh
   await expect(page.locator("#texto sup")).toHaveText(["1"]);
   expect((await page.locator("#texto").textContent()).length).toBe(1 + text.length);
   expect(await readKey(page, KEY)).toEqual([{ n: 1, text }]);
-  await page.reload();
+  await reload(page);
   await expect(page.locator("#count")).toHaveText("3 / 10");
   expect((await page.locator("#texto").textContent()).length).toBe(1 + text.length);
   expect(await readKey(page, KEY)).toEqual([{ n: 1, text }]);
@@ -353,10 +353,10 @@ test("[15.1][N-3.3] Carregar sermão de exemplo shows the BLT text again, and th
   await openApp(page, { sermon: fixtureJson("collision-a.json") });
   await go(page, "#/biblioteca");
   await libMenu(page, "#miLoadExample");
-  await expect(page.locator("body")).toHaveAttribute("data-view", "presenter");
+  await expect(page.locator("body")).not.toHaveClass(/library-open/); // an open panel keeps the keys
   await toSlide(page, 3);
   await expect(page.locator("#texto sup")).toHaveCount(13);
-  await page.reload();
+  await reload(page);
   await expect(page.locator("#count")).toHaveText("3 / 10");
   await expect(page.locator("#texto")).toHaveText(BLT_TEXT);
 });

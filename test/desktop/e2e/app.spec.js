@@ -185,3 +185,21 @@ test("no offer when the localStorage library is empty", async () => {
   await expect(win.locator("#desktopMigrate")).toBeHidden();
   expect(fs.existsSync(ctx.root)).toBe(true);
 });
+
+test("the room for the macOS traffic lights goes away in full screen, also after a reload; other systems never have it", async () => {
+  const { app, win } = await launch();
+  const classes = () => win.evaluate(() => [...document.documentElement.classList].filter((name) => name.startsWith("mac-")));
+  if (process.platform !== "darwin") {
+    expect(await classes()).toEqual([]);
+    await app.close();
+    return;
+  }
+  await expect.poll(classes).toEqual(["mac-titlebar"]);
+  await lh(app, ({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setFullScreen(true));
+  await expect.poll(classes).toEqual(["mac-titlebar", "mac-fullscreen"]);
+  await win.reload();
+  await expect.poll(classes).toEqual(["mac-titlebar", "mac-fullscreen"]);
+  await lh(app, ({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setFullScreen(false));
+  await expect.poll(classes).toEqual(["mac-titlebar"]);
+  await app.close();
+});

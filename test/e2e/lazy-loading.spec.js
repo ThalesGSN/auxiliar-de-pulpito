@@ -1,4 +1,5 @@
 const { test, expect } = require("@playwright/test");
+const { reload } = require("./helpers/app");
 
 // The app's code is split in chunks that load when first needed (app/js/lazy.js). The first screen must not pay for them.
 const requestsOf = (page) => {
@@ -24,7 +25,7 @@ test("a returning visit does not fetch the example sermon", async ({ page }) => 
   await page.goto("/app/");
   await expect(page.locator("#stage .capa h1.titulo")).toBeVisible();
   const urls = requestsOf(page);
-  await page.reload();
+  await reload(page);
   await expect(page.locator("#stage .capa h1.titulo")).toBeVisible();
   await page.waitForTimeout(300);
   expect(urls.filter((u) => u.startsWith("assets/"))).toEqual([]);

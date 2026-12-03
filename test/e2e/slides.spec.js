@@ -1,5 +1,5 @@
 const { test, expect } = require("@playwright/test");
-const { openApp, toSlide, go, readKey, trackErrors } = require("./helpers/app");
+const { openApp, toSlide, go, readKey, trackErrors, reload } = require("./helpers/app");
 const { fixtureJson } = require("./helpers/fixtures");
 const { sermon, cover, item, emptyReadingExample } = require("./helpers/sermons");
 
@@ -243,7 +243,7 @@ test("every sermon ends on a closing slide: Fim, only the total timer, and a lin
   await expect(page.locator("body")).not.toHaveClass(/panel-open/);
   expect(await readKey(page, "pulpito:sermao-exemplo")).toMatchObject({ i: 11, started: true });
 
-  await page.reload();
+  await reload(page);
   await expect(end, "the closing slide survives a reload").toBeVisible();
 
   const link = page.locator("#linkCover");

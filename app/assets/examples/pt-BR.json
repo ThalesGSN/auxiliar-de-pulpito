@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "id": "sermao-exemplo",
   "title": "Sem área VIP na casa do Rei",
   "passage": "Tiago 2.1-13",
@@ -79,8 +79,15 @@
       "minutes": 3.5,
       "points": [
         "Pedir para abrir em Tg 2.1-13",
-        "*The Man in the High Castle*",
-        "Elevador social e de serviço · área VIP"
+        {
+          "text": "*The Man in the High Castle*",
+          "note": "serie"
+        },
+        {
+          "text": "Elevador social e de serviço · área VIP",
+          "context": "Jeitos comuns de separar pessoas. O coração faz o mesmo com a sua própria **régua**.",
+          "note": "igreja"
+        }
       ],
       "details": [
         {
@@ -88,6 +95,7 @@
           "text": "Tiago 2.1-13"
         },
         {
+          "id": "serie",
           "label": "A série",
           "paragraphs": [
             "A série *The Man in the High Castle* (O Homem do Castelo Alto) se passa num mundo alternativo, onde a Alemanha e o Japão venceram a Segunda Guerra Mundial. Os Estados Unidos foram divididos entre os dois: o Japão na costa oeste e a Alemanha na costa leste.",
@@ -96,6 +104,7 @@
           ]
         },
         {
+          "id": "igreja",
           "label": "Na igreja",
           "paragraphs": [
             "Talvez, ao chegar à igreja, tratemos as pessoas de forma diferente com base na aparência, no status social ou na riqueza.",

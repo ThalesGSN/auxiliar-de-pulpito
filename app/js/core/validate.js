@@ -1,7 +1,7 @@
 // Lighthouse app core: validate. Pure logic (no DOM). Split from the former single-file core.
 import { normalizeHex } from "./appearance.js";
-import { DEFAULT_TIMERS, FONTS, LIMITS, SCHEMA_VERSION, TIMER_CHECKS, TIMER_LIMITS } from "./constants.js";
-import { isAbsent, isObject, isString, makeIssue, ownValue, round2, shorten } from "./helpers.js";
+import { DEFAULT_TIMERS, FONTS, ITEM_EXTRAS_SCHEMA_VERSION, LIMITS, SCHEMA_VERSION, TIMER_CHECKS, TIMER_LIMITS } from "./constants.js";
+import { isAbsent, isObject, isString, makeIssue, makePoint, ownValue, pointContext, pointNote, pointText, round2, shorten } from "./helpers.js";
 import { slugify } from "./ids.js";
 import { t } from "./locale.js";
 import { timersAreDefault } from "./timers.js";
@@ -15,7 +15,8 @@ export const KNOWN_KEYS = {
   timers: ["enabled", "showTotal", "showItem", "totalMode", "itemMode", "totalWarn", "totalLate", "itemWarn", "itemLate", "warnPercent", "colorMode"],
   verse: ["n", "text", "t"],
   slide: ["type", "label", "title", "minutes", "points", "details"],
-  block: ["label", "items", "text", "paragraphs"],
+  block: ["id", "label", "items", "text", "paragraphs"],
+  point: ["text", "context", "note"],
 };
 export const SLIDE_TYPES = ["cover", "item", "reading"];
 export const CONTENT_KINDS = ["items", "text", "paragraphs"];
@@ -89,8 +90,8 @@ export function readSchemaVersion(raw, v) {
     v.warn("missing-version", "schemaVersion", "validate.version.missing");
     return true;
   }
-  if (raw === 1 || raw === "1") return true;
-  if (typeof raw === "number" && Number.isInteger(raw) && raw >= 2) {
+  if ([SCHEMA_VERSION, ITEM_EXTRAS_SCHEMA_VERSION].some((n) => raw === n || raw === String(n))) return true;
+  if (typeof raw === "number" && Number.isInteger(raw) && raw > ITEM_EXTRAS_SCHEMA_VERSION) {
     v.error("unsupported-version", "schemaVersion", t("validate.version.unsupported", { version: raw }));
     return false;
   }
@@ -245,6 +246,14 @@ export function readMinutes(raw, path, v) {
   return rounded > 0 ? rounded : undefined;
 }
 
+/** The id a note carries so that items can link to it. Never an error: a bad one is dropped. */
+export function readNoteId(raw, path, v) {
+  if (isAbsent(raw)) return "";
+  if (isString(raw) && raw !== "" && raw.length <= LIMITS.len.noteId) return raw;
+  v.warn("invalid-note-id", path, "validate.note.id");
+  return "";
+}
+
 /** A block holds one kind of content; a block with several is split in the order items, text, paragraphs. */
 export function readBlock(raw, path, v) {
   if (!isObject(raw)) return void v.wrongType(path, "validate.expected.object", raw);
@@ -257,15 +266,25 @@ export function readBlock(raw, path, v) {
     if (value !== undefined) contents.push({ [kind]: value });
   }
   v.warnUnknownKeys(raw, KNOWN_KEYS.block, path);
-  if (contents.length === 0) return [{ label, text: "" }];
+  const id = readNoteId(ownValue(raw, "id"), join(path, "id"), v);
+  const idPart = id ? { id } : {};
+  if (contents.length === 0) return [{ ...idPart, label, text: "" }];
   if (contents.length > 1) v.warn("block-split", path, t("validate.block.split", { count: contents.length }));
-  return contents.map((content, k) => ({ label: k === 0 ? label : "", ...content }));
+  return contents.map((content, k) => ({ ...(k === 0 ? idPart : {}), label: k === 0 ? label : "", ...content }));
 }
 
 export function readDetails(raw, path, v) {
   if (isAbsent(raw)) return [];
   const list = v.readList(raw, path, LIMITS.maxBlocks) || [];
   const blocks = list.flatMap((block, k) => readBlock(block, at(path, k), v) || []);
+  const seen = new Set();
+  blocks.forEach((block, k) => {
+    if (block.id === undefined) return;
+    if (seen.has(block.id)) {
+      v.warn("duplicate-note-id", at(path, k), "validate.note.duplicate");
+      delete block.id;
+    } else seen.add(block.id);
+  });
   v.checkCanonicalCount(raw, blocks, path, LIMITS.maxBlocks);
   return blocks;
 }
@@ -312,13 +331,47 @@ export function readSlide(raw, index, referenceTitle, v) {
   else ignoreField(raw, "points", path, v);
   const details = readDetails(ownValue(raw, "details"), join(path, "details"), v);
   if (details.length > 0) slide.details = details;
+  linkNotes(slide, details, join(path, "points"), v);
   v.warnUnknownKeys(raw, KNOWN_KEYS.slide, path);
   return slide;
 }
 
+/** Drops links to notes the slide does not have, and ids no item links to. */
+function linkNotes(slide, details, path, v) {
+  const ids = new Set(details.map((block) => block.id).filter(Boolean));
+  if (slide.points) {
+    slide.points = slide.points.map((point, k) => {
+      const note = pointNote(point);
+      if (!note || ids.has(note)) return point;
+      v.warn("missing-note", join(at(path, k), "note"), "validate.point.link");
+      return makePoint(pointText(point), pointContext(point));
+    });
+  }
+  const linked = new Set((slide.points || []).map(pointNote).filter(Boolean));
+  for (const block of details) if (!linked.has(block.id)) delete block.id;
+}
+
+/** One point: a text, or { text, context?, note? }. Empty strings are kept. */
+function readPoint(raw, path, v) {
+  if (isString(raw)) return v.optionalString(raw, path, LIMITS.len.point) ?? "";
+  if (!isObject(raw)) return void v.wrongType(path, "validate.expected.text", raw) ?? "";
+  const rawText = ownValue(raw, "text");
+  if (rawText === undefined) v.error("required", join(path, "text"), "validate.required");
+  else if (!isString(rawText)) v.wrongType(join(path, "text"), "validate.expected.text", rawText);
+  const text = (isString(rawText) && v.optionalString(rawText, join(path, "text"), LIMITS.len.point)) || "";
+  const context = v.optionalString(ownValue(raw, "context"), join(path, "context"), LIMITS.len.pointContext) ?? "";
+  const rawNote = ownValue(raw, "note");
+  let note = "";
+  if (isString(rawNote)) note = rawNote;
+  else if (!isAbsent(rawNote)) v.warn("missing-note", join(path, "note"), "validate.point.link");
+  v.warnUnknownKeys(raw, KNOWN_KEYS.point, path);
+  return makePoint(text, context, note);
+}
+
 export function readPoints(raw, path, v) {
   if (isAbsent(raw)) return [];
-  const points = v.readStrings(raw, path, LIMITS.maxPoints, LIMITS.len.point) || [];
+  const list = v.readList(raw, path, LIMITS.maxPoints) || [];
+  const points = list.map((entry, k) => readPoint(entry, at(path, k), v));
   if (Array.isArray(raw) && raw.length > LIMITS.recommendedPoints) {
     v.warn("many-points", path, t("validate.slide.manyPoints", { count: raw.length, max: LIMITS.recommendedPoints }));
   }
@@ -347,6 +400,10 @@ export function readSlides(raw, referenceTitle, v) {
   return kept;
 }
 
+/** Version 1 unless an item has context or a link. */
+export const schemaVersionOf = (slides) =>
+  slides.some((slide) => (slide.points || []).some((point) => !isString(point))) ? ITEM_EXTRAS_SCHEMA_VERSION : SCHEMA_VERSION;
+
 export function validateSermon(input) {
   const v = createValidation(input);
   const fail = () => ({ ok: false, sermon: null, errors: v.issues.error, warnings: v.issues.warning });
@@ -369,6 +426,6 @@ export function validateSermon(input) {
   }
   v.warnUnknownKeys(input, KNOWN_KEYS.root, "");
   if (!v.isOk()) return fail();
-  const sermon = { schemaVersion: SCHEMA_VERSION, id, title, passage, reading, ...(appearance ? { appearance } : {}), ...(timers ? { timers } : {}), slides };
+  const sermon = { schemaVersion: schemaVersionOf(slides), id, title, passage, reading, ...(appearance ? { appearance } : {}), ...(timers ? { timers } : {}), slides };
   return { ok: true, sermon, errors: [], warnings: v.issues.warning };
 }

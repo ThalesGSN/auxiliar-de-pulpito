@@ -16,6 +16,7 @@ export const S = {
   history: null, // undo/redo (core.createHistory), in memory only
   notesOpen: null, // null until the first render decides by screen width
   quiet: 0, // > 0 while the app itself rebuilds elements (their focus events are ignored)
+  followed: null, // { slide, id }: the note an item link led to, highlighted in the panel
   menuState: null, // { anchor, returnTo, onPick }
   drag: null, // { phase: "pending" | "active", li, from, to, id, type, x0, y0, x, y, scroll0, timer, frame }
   lastPointer: "mouse",

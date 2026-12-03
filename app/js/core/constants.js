@@ -2,6 +2,8 @@
 import { deepFreeze } from "./helpers.js";
 
 export const SCHEMA_VERSION = 1;
+// Written only by sermons whose items have context or a link to a note (older apps cannot read those).
+export const ITEM_EXTRAS_SCHEMA_VERSION = 2;
 export const EXAMPLE_ID = "sermao-exemplo";
 // The English example (shown when the app is in English) is an example too: same rules, its own id.
 export const EXAMPLE_ID_EN = "sermon-example";
@@ -12,7 +14,7 @@ export const LIMITS = deepFreeze({
   recommendedPoints: 3, maxBlocks: 50, maxBlockEntries: 100, maxVerses: 1000, maxVerseNumber: 999,
   maxMinutes: 600, maxIdLength: 64, maxIssues: 100,
   len: {
-    title: 300, passage: 200, reference: 200, version: 50, label: 200, slideTitle: 300, point: 500,
+    title: 300, passage: 200, reference: 200, version: 50, label: 200, slideTitle: 300, point: 500, pointContext: 600, noteId: 32,
     blockLabel: 200, blockText: 10000, verseText: 100000, libraryName: 200,
   },
 });

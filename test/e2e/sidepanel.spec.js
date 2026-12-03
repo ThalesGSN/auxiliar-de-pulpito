@@ -1,7 +1,7 @@
 // @ts-check
 // PLAN-home 6.3: the Sermões salvos side panel (#libraryPanel), which replaces the #/biblioteca view.
 const { test, expect } = require("@playwright/test");
-const { openApp, go, workingCopy, readKey, answerNextDialog, toSlide, libraryPanel, openLibraryPanel, libMenu, libSave } = require("./helpers/app");
+const { openApp, go, workingCopy, readKey, answerNextDialog, toSlide, libraryPanel, openLibraryPanel, libMenu, libSave, reload, visit } = require("./helpers/app");
 const { colorInfo, heights } = require("./helpers/snippets");
 const { contrast, toRgbString } = require("./helpers/style");
 const { fixtureText } = require("./helpers/fixtures");
@@ -317,14 +317,14 @@ test("[H-2.5] every feature of the old page lives in the panel, Google Drive and
   await expect(page.locator("#libNew")).toHaveCount(0);
 
   await enableDrive(page);
-  await page.reload();
+  await reload(page);
   await openLibraryPanel(page);
   await page.locator("#btnLibMenu").click();
   await expect(page.locator("#libMenu [role=menuitem]:visible")).toContainText(["Salvar na biblioteca", "Salvar arquivo no computador", "Abrir sermão do computador…", "Carregar sermão de exemplo", "Conectar ao Google Drive"]);
 });
 
 test("[H-2.8] #/biblioteca is a deep link: it becomes #/ and opens the panel over the presenter, from anywhere", async ({ page }) => {
-  await page.goto("/app/index.html#/biblioteca");
+  await visit(page, "/app/index.html#/biblioteca");
   await expect(body(page)).toHaveAttribute("data-view", "presenter");
   await expect(libraryPanel(page)).toBeVisible();
   expect(await page.evaluate(() => location.hash)).toBe("#/");

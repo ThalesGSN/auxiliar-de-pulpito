@@ -1,5 +1,5 @@
 const { test, expect } = require("@playwright/test");
-const { trackErrors } = require("./helpers/app");
+const { trackErrors, visit } = require("./helpers/app");
 
 const cover = (page) => page.locator("#stage .capa");
 
@@ -8,7 +8,7 @@ test(
   { tag: ["@smoke", "@mobile"] },
   async ({ page }) => {
     const errors = trackErrors(page);
-    await page.goto("/app/index.html");
+    await visit(page, "/app/index.html");
     await expect(page.locator("#exampleBadge")).toHaveText("Sermão de exemplo");
     await expect(cover(page).locator("h1.titulo")).toHaveText("Sem área VIP na casa do Rei");
     await expect(cover(page).locator(".rotulo")).toHaveText("Tiago 2.1-13 · Tempo estimado: 20 min");

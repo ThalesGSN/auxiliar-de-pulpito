@@ -1,12 +1,14 @@
 // Lighthouse app UI: features/editor/notes.
 import { LIMITS } from "../../core/constants.js";
-import { blockHasContent, changeBlockKind, joinEntry, moveItem, splitEntry } from "../../core/editor-ops.js";
+import { blockHasContent, changeBlockKind, joinEntry, moveItem, removeNote, splitEntry } from "../../core/editor-ops.js";
+import { pointText, withPointText } from "../../core/helpers.js";
 import { t } from "../../core/locale.js";
 import { $, appendNodes, el } from "../../dom.js";
 import { S } from "../../state.js";
 import { pointNode, refreshPointsControls, renderPoints } from "./canvas.js";
 import { FIELDS, blockOf, ctxOf, entriesOf, field, focusField, selectionOffsets } from "./fields.js";
 import { NOTE_KINDS, edSlide, edit, noteKind, quietly, wide } from "./index.js";
+import { refreshItemButton } from "./item.js";
 import { openMenu } from "./menu.js";
 import { showToast } from "./toast.js";
 
@@ -72,7 +74,7 @@ const withIndex = (name, c, index) => (name === "point" ? { ...c, j: index } : {
 
 function entryNodes(name, c) {
   return name === "point"
-    ? [...document.querySelectorAll("#edPoints > li")]
+    ? [...document.querySelectorAll("#edPoints .ed-point")]
     : [...document.querySelectorAll(`#edNotesBody article[data-block="${c.b}"] .ed-note-entry`)];
 }
 
@@ -104,7 +106,7 @@ export function splitAtCaret(node) {
   const text = node.textContent;
   const sel = selectionOffsets(node) || { start: text.length, end: text.length };
   const list = listOf(S.working.sermon, name, c).slice();
-  list[j] = text.slice(0, sel.start) + text.slice(sel.end);
+  list[j] = withPointText(list[j], text.slice(0, sel.start) + text.slice(sel.end));
   const result = splitEntry(list, j, sel.start, listMax(name));
   if (result.index === j || result.index < 0) return;
   edit((s) => assignList(s, name, c, result.list));
@@ -156,16 +158,18 @@ export function dropEmptyEntry(node) {
   const name = node.dataset.field;
   const c = ctxOf(node);
   const j = indexOfEntry(name, c);
-  if (j < 0 || listOf(S.working.sermon, name, c)[j] !== "") return;
+  if (j < 0 || pointText(listOf(S.working.sermon, name, c)[j]) !== "") return;
   edit((s) => listOf(s, name, c).splice(j, 1), { merge: true, thumbs: "none" });
   quietly(() => {
-    const parent = node.parentElement;
-    node.remove();
-    const rest = name === "point" ? [...parent.querySelectorAll(":scope > li.ed-point")] : [...parent.querySelectorAll(":scope > .ed-note-entry")];
+    const row = name === "point" ? node.parentElement : node;
+    const parent = row.parentElement;
+    row.remove();
+    const rest = name === "point" ? [...parent.querySelectorAll(".ed-point")] : [...parent.querySelectorAll(":scope > .ed-note-entry")];
     rest.forEach((item, n) => {
       const next = withIndex(name, c, n);
       item.dataset[name === "point" ? "point" : "entry"] = String(n);
       item.setAttribute("aria-label", FIELDS[name].label(next));
+      if (name === "point") refreshItemButton(item.parentElement, n);
     });
     if (rest.length === 0) parent.appendChild(name === "point" ? pointNode(0) : emptyEntryGhost(c));
   });
@@ -185,10 +189,12 @@ export function addPoint() {
   focusEntry("point", { k }, edSlide().points.length - 1, 0);
 }
 
-export function addNote() {
+/** Adds an empty note; `also` may change the slide in the same step (linking an item to the new note). */
+export function addNote(also) {
   const k = S.selected;
   edit((s) => {
     s.slides[k].details = [...(s.slides[k].details || []), { label: "", text: "" }];
+    if (also) s.slides[k] = also(s.slides[k]);
   });
   renderNotes();
   focusField(noteLabelOf(edSlide().details.length - 1), 0);
@@ -211,9 +217,9 @@ export function deleteNote(b, { toast = true } = {}) {
   const block = edSlide().details[b];
   const content = blockHasContent(block);
   edit((s) => {
-    s.slides[k].details.splice(b, 1);
-    if (s.slides[k].details.length === 0) delete s.slides[k].details;
+    s.slides[k] = removeNote(s.slides[k], b);
   });
+  renderPoints(); // links to the note went with it
   renderNotes();
   const target = b > 0 ? lastEditableOf(b - 1) : null;
   if (target) focusField(target, "end");

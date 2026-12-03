@@ -2,6 +2,7 @@
 import { inPresenter } from "../dom.js";
 import { hooks } from "../lazy.js";
 import { S, slides } from "../state.js";
+import { hideContext } from "./context.js";
 import { go, setPanel, startSession, togglePanel, togglePause, togglePin } from "./actions.js";
 
 /* ---------- 7. Presenter: keyboard and touch ---------- */
@@ -30,14 +31,14 @@ export function handleKey(e) {
   else if (key === "d" || key === "D") togglePanel();
   else if (key === "t" || key === "T") togglePause();
   else if (key === "f" || key === "F") togglePin();
-  else if (key === "Escape") setPanel(false);
+  else if (key === "Escape" && !hideContext()) setPanel(false);
 }
 
 let touchStart = null;
 
 export function handleTouchStart(e) {
   touchStart = null;
-  if (!inPresenter() || hooks.libraryOpen?.() || e.target.closest(".panel, #homeBar, #libraryPanel, textarea, input, select")) return;
+  if (!inPresenter() || hooks.libraryOpen?.() || e.target.closest(".panel, .item-pop, #homeBar, #libraryPanel, textarea, input, select")) return;
   const touch = e.touches[0];
   touchStart = { x: touch.clientX, y: touch.clientY, at: Date.now() };
 }

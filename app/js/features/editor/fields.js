@@ -1,11 +1,13 @@
 // Lighthouse app UI: features/editor/fields.
 import { LIMITS } from "../../core/constants.js";
+import { pointText, withPointText } from "../../core/helpers.js";
 import { t } from "../../core/locale.js";
 import { formatVerseLines, parseVerseLines, tokenizeInline } from "../../core/markup.js";
 import { $, appendNodes, el, on, renderInline } from "../../dom.js";
 import { S } from "../../state.js";
 import { EDIT_MODE, edSlide, edit, quietly } from "./index.js";
 import { backspaceInEntry, deleteNote, dropEmptyEntry, focusEntry, indexOfEntry, listMax, listOf, moveEntry, moveNote, noteBodyEmpty, renderList, splitAtCaret } from "./notes.js";
+import { refreshItemButton } from "./item.js";
 import { applyHistory } from "./slide-ops.js";
 import { focusSelectedThumb } from "./thumbs.js";
 
@@ -38,11 +40,11 @@ export const FIELDS = {
   },
   point: {
     max: LIMITS.len.point, inline: true, list: true, ph: () => t("edit.reminder.placeholder"), label: (c) => t("edit.reminder.label", { n: Math.max(c.j, 0) + 1 }),
-    key: (c) => `slide:${c.k}:point:${c.j}`, get: (c) => (slideOf(c).points || [])[c.j] ?? "",
+    key: (c) => `slide:${c.k}:point:${c.j}`, get: (c) => pointText((slideOf(c).points || [])[c.j] ?? ""),
     set: (s, c, v) => {
       const slide = s.slides[c.k];
       if (c.j < 0) slide.points = [v];
-      else slide.points[c.j] = v;
+      else slide.points[c.j] = withPointText(slide.points[c.j] ?? "", v);
     },
   },
   reference: {
@@ -224,7 +226,7 @@ function insertPlain(node, text) {
 function enterTarget(node) {
   switch (node.dataset.field) {
     case "label": return [$("edSlideTitle") || $("edReadingRef"), "end"];
-    case "slideTitle": return [document.querySelector("#edPoints > li"), 0];
+    case "slideTitle": return [document.querySelector("#edPoints .ed-point"), 0];
     case "passage": return [$("edCoverTitle"), "end"];
     case "reference":
     case "version": return [$("edVerses"), 0];
@@ -261,6 +263,7 @@ function commitField(node, def, c, value) {
     node.dataset[node.dataset.field === "point" ? "point" : "entry"] = "0";
     node.setAttribute("aria-label", def.label(where));
   }
+  if (node.dataset.field === "point") refreshItemButton(node.parentElement, where.j);
 }
 
 function onFieldInput(node, e) {
@@ -375,7 +378,16 @@ function pasteIntoList(node, text) {
   const room = Math.max(1, listMax(name) - count + (ghost ? 0 : 1));
   const cap = FIELDS[name].max;
   const inserted = entries.slice(0, room).map((entry) => entry.slice(0, cap));
-  edit((s) => listOf(s, name, c).splice(j, ghost ? 0 : 1, ...inserted));
+  edit((s) => {
+    const list = listOf(s, name, c);
+    let next = inserted;
+    if (name === "point" && !ghost) {
+      // the item's context and link stay with its first half that has text, as when it is split
+      const keeper = sel.start === 0 && value.slice(sel.end) !== "" ? inserted.length - 1 : 0;
+      next = inserted.map((entry, n) => (n === keeper ? withPointText(list[j], entry) : entry));
+    }
+    list.splice(j, ghost ? 0 : 1, ...next);
+  });
   renderList(name, c);
   focusEntry(name, c, j + inserted.length - 1, Math.min(caretAt, inserted[inserted.length - 1].length));
 }

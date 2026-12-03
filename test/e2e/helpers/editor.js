@@ -19,9 +19,9 @@ const thumb = (page, k) => page.locator(`#edThumbs > li.ed-thumb[data-index="${k
 const selectedThumb = (page) => page.locator('#edThumbs > li.ed-thumb[aria-selected="true"]');
 const thumbTitles = (page) => page.locator("#edThumbs > li.ed-thumb .ed-thumb-title").evaluateAll((els) => els.map((e) => e.textContent));
 const canvas = (page) => page.locator("#edCanvas");
-const point = (page, j) => page.locator(`#edPoints li.ed-point[data-point="${j}"]`);
-const points = (page) => page.locator("#edPoints li.ed-point:not(.ed-ghost)");
-const ghostPoint = (page) => page.locator("#edPoints li.ed-point.ed-ghost");
+const point = (page, j) => page.locator(`#edPoints .ed-point[data-point="${j}"]`);
+const points = (page) => page.locator("#edPoints .ed-point:not(.ed-ghost)");
+const ghostPoint = (page) => page.locator("#edPoints .ed-point.ed-ghost");
 const note = (page, b) => page.locator(`#edNotesBody article.ed-note[data-block="${b}"]`);
 const notes = (page) => page.locator("#edNotesBody article.ed-note");
 const toast = (page) => page.locator("#edToast");

@@ -1,12 +1,12 @@
 // Lighthouse app core: serialize. Pure logic (no DOM). Split from the former single-file core.
 import { normalizeHex } from "./appearance.js";
-import { EXAMPLE_ID, EXAMPLE_ID_EN, FONTS, LIMITS, SCHEMA_VERSION } from "./constants.js";
-import { hasOwn, isObject, isString } from "./helpers.js";
+import { EXAMPLE_ID, EXAMPLE_ID_EN, FONTS, LIMITS } from "./constants.js";
+import { hasOwn, isObject, isString, makePoint, pointContext, pointNote, pointText } from "./helpers.js";
 import { slugify } from "./ids.js";
 import { extractJson, plainIssue } from "./json.js";
 import { t } from "./locale.js";
 import { resolveTimers, timersAreDefault } from "./timers.js";
-import { CONTENT_KINDS, validateSermon } from "./validate.js";
+import { CONTENT_KINDS, schemaVersionOf, validateSermon } from "./validate.js";
 
 /* ---------- 6. Reading, serializing and comparing sermons ---------- */
 
@@ -20,9 +20,9 @@ export function readSermonText(text) {
   return extracted.ok ? validateSermon(extracted.value) : failure(extracted.error);
 }
 
-/** One block in canonical key order (label, then the content kind it holds). */
-export function canonicalBlock(block) {
-  const out = { label: block.label ?? "" };
+/** One block in canonical key order (id when linked to, label, then the content kind it holds). */
+export function canonicalBlock(block, linked) {
+  const out = { ...(linked?.has(block.id) ? { id: block.id } : {}), label: block.label ?? "" };
   for (const kind of CONTENT_KINDS) {
     if (hasOwn(block, kind)) out[kind] = block[kind];
   }
@@ -37,8 +37,17 @@ export function canonicalSlide(slide) {
     out.title = slide.title ?? "";
     if (slide.minutes > 0) out.minutes = slide.minutes;
   }
-  if (slide.type === "item") out.points = slide.points ?? [];
-  if (Array.isArray(slide.details) && slide.details.length > 0) out.details = slide.details.map(canonicalBlock);
+  const details = Array.isArray(slide.details) ? slide.details : [];
+  const ids = new Set(details.map((block) => block.id).filter(Boolean));
+  const linked = new Set();
+  if (slide.type === "item") {
+    out.points = (slide.points ?? []).map((point) => {
+      const note = ids.has(pointNote(point)) ? pointNote(point) : "";
+      if (note) linked.add(note);
+      return makePoint(pointText(point), pointContext(point), note);
+    });
+  }
+  if (details.length > 0) out.details = details.map((block) => canonicalBlock(block, linked));
   return out;
 }
 
@@ -63,8 +72,9 @@ export function canonicalSermon(sermon) {
   const reading = sermon.reading;
   const appearance = canonicalAppearance(sermon.appearance);
   const timers = canonicalTimers(sermon);
+  const slides = sermon.slides.map(canonicalSlide);
   return {
-    schemaVersion: SCHEMA_VERSION,
+    schemaVersion: schemaVersionOf(slides),
     id: sermon.id,
     title: sermon.title,
     passage: sermon.passage,
@@ -75,7 +85,7 @@ export function canonicalSermon(sermon) {
     },
     ...(appearance ? { appearance } : {}),
     ...(timers ? { timers } : {}),
-    slides: sermon.slides.map(canonicalSlide),
+    slides,
   };
 }
 

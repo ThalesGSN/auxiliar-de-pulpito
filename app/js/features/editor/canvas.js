@@ -1,6 +1,7 @@
 // Lighthouse app UI: features/editor/canvas.
 import { LIMITS } from "../../core/constants.js";
 import { stepMinutes as coreStepMinutes } from "../../core/editor-ops.js";
+import { pointText } from "../../core/helpers.js";
 import { t } from "../../core/locale.js";
 import { isExampleSermon } from "../../core/serialize.js";
 import { coverLabelLine, estimatedMinutes, formatMinutes, parseMinutesInput, slideLabelLine } from "../../core/time.js";
@@ -9,6 +10,7 @@ import { S, slides } from "../../state.js";
 import { barPreviewNode } from "./design.js";
 import { appendVerses, field } from "./fields.js";
 import { LAYOUT_NAMES, edSlide, edit, formatTime, labelTimeText, quietly } from "./index.js";
+import { closeContextEditor, itemButton } from "./item.js";
 import { renderNotes } from "./notes.js";
 
 /* 14.6 What a slide looks like (static, for thumbnails) and the editable canvas */
@@ -39,21 +41,23 @@ export function staticSlide(slide) {
     "section", { class: "slide" },
     line && el("div", { class: "rotulo" }, line),
     inlineElement("div", { class: "titulo" }, slide.title),
-    slide.points.length > 0 && el("ul", { class: "topicos" }, slide.points.map((point) => inlineElement("li", null, point)))
+    slide.points.length > 0 && el("ul", { class: "topicos" }, slide.points.map((point) => inlineElement("li", null, pointText(point))))
   );
 }
 
+/** One row of the item list: the editable text and the button for its context and note. */
 export function pointNode(j) {
   const points = edSlide().points;
   const ghost = points.length === 0;
-  const node = field("point", { k: S.selected, j: ghost ? -1 : j }, { tag: "li", className: ghost ? "ed-point ed-ghost" : "ed-point", ghost });
-  return node;
+  const node = field("point", { k: S.selected, j: ghost ? -1 : j }, { className: ghost ? "ed-point ed-ghost" : "ed-point", ghost });
+  return el("li", { class: "ed-point-row" }, node, itemButton(ghost ? 0 : j));
 }
 
 export function renderPoints() {
   const list = $("edPoints");
   if (!list) return;
   const points = edSlide().points;
+  closeContextEditor();
   quietly(() => {
     list.replaceChildren(...(points.length === 0 ? [pointNode(0)] : points.map((point, j) => pointNode(j))));
   });
@@ -110,6 +114,7 @@ function canvasSlide(slide) {
 export function renderCanvas() {
   const slide = edSlide();
   const canvas = $("edCanvas");
+  closeContextEditor();
   quietly(() => {
     canvas.replaceChildren(el("div", { class: "ed-stage" }, el("div", { class: "ed-frame" }, canvasSlide(slide))));
   });

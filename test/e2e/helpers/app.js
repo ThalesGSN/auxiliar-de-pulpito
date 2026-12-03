@@ -30,11 +30,28 @@ async function writeStorage(page, map) {
   }, entries);
 }
 
+/**
+ * Waits until the app is listening. `goto` and `reload` return earlier: boot.js loads the language file and the app with
+ * top-level await, which the load event does not wait for. boot.js drops `data-booting` once main() has finished.
+ */
+const booted = (page) => expect(page.locator("html")).not.toHaveAttribute("data-booting");
+
+/** page.goto / page.reload that return once the app is ready for input. */
+async function visit(page, url) {
+  await page.goto(url);
+  await booted(page);
+}
+async function reload(page) {
+  await page.reload();
+  await booted(page);
+}
+
 /** PLAN 12.2 seedStorage: go to the app, set the keys, reload. */
 async function seedStorage(page, map) {
   if (page.url() === "about:blank") await page.goto("/app/index.html");
+  await booted(page); // a still-booting app could write over the seed
   await writeStorage(page, map);
-  await page.reload();
+  await reload(page);
 }
 
 /** PLAN 12.2 seedWorkingCopy: go to the app, set pulpito-app:current, reload. */
@@ -52,7 +69,7 @@ async function openApp(page, { sermon, dirty = false, seed, hash, clock = false,
   if (clock) await page.clock.install({ time: T0 });
   // The desktop-app hint is covered by its own spec; keep it out of the way of every other flow.
   if (!hintAllowed) await page.addInitScript(() => localStorage.getItem("pulpito-app:download-hint") === null && localStorage.setItem("pulpito-app:download-hint", "hidden"));
-  await page.goto("/app/index.html");
+  await visit(page, "/app/index.html");
   if (sermon || seed) {
     const map = { ...(seed || {}) };
     if (sermon) map[KEYS.current] = { version: 1, dirty, sermon };
@@ -217,6 +234,7 @@ async function clickMore(page, sel) {
 }
 
 module.exports = {
+  booted, visit, reload,
   openMore, clickMore,
   libMenu, libSave,
   libraryPanel, openLibraryPanel,

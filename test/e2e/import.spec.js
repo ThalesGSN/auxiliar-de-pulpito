@@ -1,5 +1,5 @@
 const { test, expect } = require("@playwright/test");
-const { openApp, importText, go, workingCopy, answerNextDialog, readKey, trackErrors, failWrites, restoreWrites, KEYS, libSave } = require("./helpers/app");
+const { openApp, importText, go, workingCopy, answerNextDialog, readKey, trackErrors, failWrites, restoreWrites, KEYS, libSave, reload } = require("./helpers/app");
 const { fixtureText, fixtureJson, promptExampleText } = require("./helpers/fixtures");
 const { sermon } = require("./helpers/sermons");
 
@@ -71,8 +71,8 @@ test("[N-5.2] blank input and text without an object give a single clear error",
   await expect(errorItems(page)).toHaveText(["Nada para carregar: cole o JSON gerado pelo chatbot."]);
   await importText(page, "sem json aqui");
   await expect(errorItems(page)).toHaveText(["Não encontrei um objeto JSON no texto: ele deve começar com { e terminar com }."]);
-  await importText(page, '{"schemaVersion": 2, "title": "T", "slides": []}');
-  await expect(errorItems(page)).toHaveText(['Campo "schemaVersion": a versão 2 não é suportada; este app lê a versão 1.']);
+  await importText(page, '{"schemaVersion": 3, "title": "T", "slides": []}');
+  await expect(errorItems(page)).toHaveText(['Campo "schemaVersion": a versão 3 não é suportada; este app lê as versões 1 e 2.']);
 });
 
 test("[N-5.2][N-2.4] more than 50 errors are capped, with a final line counting the rest", async ({ page }) => {
@@ -236,7 +236,7 @@ test("[N-5.1][N-12.1] an imported sermon is the working copy and survives a relo
   await openApp(page);
   await importText(page, promptExampleText());
   await expect(result(page)).toHaveAttribute("data-state", "success");
-  await page.reload();
+  await reload(page);
   await go(page, "#/");
   await expect(page.locator("#stage .capa h1.titulo")).toHaveText("O Bom Pastor");
   await go(page, "#/biblioteca");

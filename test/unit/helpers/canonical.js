@@ -11,7 +11,7 @@ const ORDER = {
   cover: ["type", "details"],
   item: ["type", "label", "title", "minutes", "points", "details"],
   readingSlide: ["type", "label", "title", "minutes", "details"],
-  block: ["label", "items", "text", "paragraphs"],
+  block: ["id", "label", "items", "text", "paragraphs"],
 };
 
 function assertKeyOrder(obj, order, where) {
@@ -23,7 +23,8 @@ function assertKeyOrder(obj, order, where) {
 function assertCanonicalSermon(s, where = "sermon") {
   assert.equal(Object.getPrototypeOf(s), Object.prototype, `${where} prototype`);
   assertKeyOrder(s, ORDER.root, where);
-  assert.equal(s.schemaVersion, 1);
+  const extras = s.slides.some((slide) => (slide.points ?? []).some((point) => typeof point !== "string"));
+  assert.equal(s.schemaVersion, extras ? 2 : 1, `${where}.schemaVersion`);
   assertKeyOrder(s.reading, ORDER.reading, `${where}.reading`);
   if ("appearance" in s) {
     assertKeyOrder(s.appearance, ORDER.appearance, `${where}.appearance`);
@@ -47,7 +48,7 @@ function assertCanonicalSermon(s, where = "sermon") {
       assert.ok(slide.details.length > 0, `${w}.details only when non-empty`);
       slide.details.forEach((b, k) => {
         assertKeyOrder(b, ORDER.block, `${w}.details[${k}]`);
-        assert.equal(Object.keys(b).length, 2, `${w}.details[${k}] has label plus exactly one content key`);
+        assert.equal(Object.keys(b).filter((key) => key !== "id").length, 2, `${w}.details[${k}] has label plus exactly one content key`);
       });
     }
     if (slide.type === "item") assert.ok(Array.isArray(slide.points), `${w}.points always present on items`);

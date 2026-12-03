@@ -29,6 +29,17 @@ export const clamp = (n, min, max) => Math.min(Math.max(n, min), max);
 export const round2 = (n) => Math.round(n * 100) / 100;
 export const cut = (text, max) => (text.length > max ? text.slice(0, max) : text);
 
+/* A point of an item slide is a plain string, or { text, context?, note? } when it has context or a link to a note. */
+export const pointText = (point) => (isString(point) ? point : (point?.text ?? ""));
+export const pointContext = (point) => (isString(point) ? "" : (point?.context ?? ""));
+export const pointNote = (point) => (isString(point) ? "" : (point?.note ?? ""));
+/** The shortest form of a point: a string unless there is context or a link. */
+export function makePoint(text, context = "", note = "") {
+  if (!context && !note) return text;
+  return { text, ...(context ? { context } : {}), ...(note ? { note } : {}) };
+}
+export const withPointText = (point, text) => makePoint(text, pointContext(point), pointNote(point));
+
 /** Builds an issue; `slide` is the 0-based input index when the path starts with slides[i]. */
 export function makeIssue(level, code, path, description, displayPath, sermonInput) {
   const slideMatch = /^slides\[(\d+)\](?:\.(.*))?$/.exec(path);

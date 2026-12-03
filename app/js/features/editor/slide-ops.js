@@ -2,6 +2,7 @@
 import { applyLook } from "../../appearance.js";
 import { LIMITS } from "../../core/constants.js";
 import { changeSlideType, createEmptySlide, deleteSlide, duplicateSlide, insertSlideAfter, moveSlide } from "../../core/editor-ops.js";
+import { pointText } from "../../core/helpers.js";
 import { canRedo, canUndo, historyRedo, historyUndo } from "../../core/history.js";
 import { syncReadingOverride } from "../../core/storage.js";
 import { $, on } from "../../dom.js";
@@ -10,6 +11,7 @@ import { S, saveWorking, slides } from "../../state.js";
 import { refreshSlideBar, renderCanvas, renderSlideArea } from "./canvas.js";
 import { focusField } from "./fields.js";
 import { LAYOUT_NAMES, announce, clampSelected, edit, reducedMotion, renderEditor, thumbEl, thumbList } from "./index.js";
+import { closeContextEditor } from "./item.js";
 import { closeMenu, openMenu } from "./menu.js";
 import { renderNotes } from "./notes.js";
 import { buildThumb, focusSelectedThumb, refreshThumb, renumberThumbs, selectSlide } from "./thumbs.js";
@@ -104,7 +106,7 @@ function flip(first) {
 function changeLayout(k, type) {
   const slide = slides()[k];
   if (!slide || slide.type === type || slide.type === "cover") return;
-  const dropsPoints = type === "reading" && (slide.points || []).some((point) => point.trim() !== "");
+  const dropsPoints = type === "reading" && (slide.points || []).some((point) => pointText(point).trim() !== "");
   edit((s) => {
     s.slides[k] = changeSlideType(s.slides[k], type);
   }, { thumbs: "none", select: k });
@@ -161,7 +163,7 @@ function fieldKeyOf(node) {
   if (node.id) return `#${node.id}`;
   const block = node.closest("[data-block]");
   const article = block ? `#edNotesBody article[data-block="${block.dataset.block}"] ` : "";
-  if (node.dataset.point !== undefined) return `#edPoints > [data-point="${node.dataset.point}"]`;
+  if (node.dataset.point !== undefined) return `#edPoints [data-point="${node.dataset.point}"]`;
   if (node.dataset.entry !== undefined) return `${article}[data-entry="${node.dataset.entry}"]`;
   return block ? `${article}[data-field="${node.dataset.field}"]` : null;
 }
@@ -169,6 +171,7 @@ function fieldKeyOf(node) {
 export function applyHistory(direction) {
   hideToast();
   closeMenu();
+  closeContextEditor();
   if (direction < 0 ? !canUndo(S.history) : !canRedo(S.history)) return;
   const active = document.activeElement;
   const inside = (id) => $(id).contains(active);

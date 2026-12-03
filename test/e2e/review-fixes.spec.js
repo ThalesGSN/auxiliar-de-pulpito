@@ -25,11 +25,11 @@ test("[E-2.4] losing the window's focus neither drops an empty point nor repaint
   // What the page sees when the user switches to another app: a focusout with no related target, in an unfocused document.
   await page.evaluate(() => {
     document.hasFocus = () => false;
-    document.querySelector('#edPoints li[data-point="1"]').dispatchEvent(new FocusEvent("focusout", { bubbles: true, relatedTarget: null }));
+    document.querySelector('#edPoints .ed-point[data-point="1"]').dispatchEvent(new FocusEvent("focusout", { bubbles: true, relatedTarget: null }));
   });
   await page.waitForTimeout(100);
   expect((await storedSlide(page, 1)).points).toEqual(["a", ""]);
-  await expect(page.locator("#edPoints li.ed-point")).toHaveCount(2);
+  await expect(page.locator("#edPoints .ed-point")).toHaveCount(2);
 });
 
 test("[E-2.6] dragging text out of an editable is not allowed (it would duplicate it); the field keeps its text", async ({ page }) => {

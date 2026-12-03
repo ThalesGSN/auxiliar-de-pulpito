@@ -466,7 +466,7 @@ function libraryWithUnreadable() {
     id: "futuro",
     name: "De um app novo",
     savedAt: "2026-01-02T00:00:00.000Z",
-    sermon: { ...mk("futuro", "Futuro"), schemaVersion: 2, novo: { campo: [1, 2, 3] } },
+    sermon: { ...mk("futuro", "Futuro"), schemaVersion: 3, novo: { campo: [1, 2, 3] } },
     extra: { chave: "valor" },
   };
   const broken = { id: "quebrado", name: "Quebrado", savedAt: "2026-01-03T00:00:00.000Z", sermon: { title: 5 }, marca: true };
@@ -479,7 +479,7 @@ test("[14.2][N-11.1] readLibrary still skips the entries it cannot read", () => 
   assert.deepEqual(C.libraryIds(storage), ["legivel"]);
 });
 
-test("[14.2][N-11.1] save, rename and delete keep every other raw entry exactly as stored (schemaVersion 2, invalid, unknown keys)", () => {
+test("[14.2][N-11.1] save, rename and delete keep every other raw entry exactly as stored (schemaVersion 3, invalid, unknown keys)", () => {
   const { storage, future, broken } = libraryWithUnreadable();
 
   const saved = C.librarySave(storage, mk("novo", "Novo sermão"), 5000);

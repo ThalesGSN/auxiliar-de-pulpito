@@ -266,7 +266,7 @@ A complete example is in [`app/assets/examples/pt-BR.json`](app/assets/examples/
 
 | Field | Type | Required | Notes |
 |---|---|---|---|
-| `schemaVersion` | number | yes¹ | Always `1`. Files with version 2 or higher are refused. |
+| `schemaVersion` | number | yes¹ | `1`, or `2` when an item has `context` or a `note` link (the app writes the right one). Version 3 or higher is refused. App releases from before version 2 refuse version 2 files, so update every device before using these fields in a shared sermon. |
 | `id` | string | no | Short identifier: lowercase letters, digits and hyphens. Generated from the title when missing, and made unique when it clashes with another sermon. |
 | `title` | string | **yes** | Shown on the cover. |
 | `passage` | string | no | Main Bible reference, shown on the cover. |
@@ -324,10 +324,10 @@ Every slide has a `type`.
 | `label` | string | Small line above the title, e.g. `Introdução` or `I · vv. 1-7`. The planned time is appended automatically. |
 | `title` | string | Short, readable at a glance. |
 | `minutes` | number | Planned minutes, decimals allowed (`2.5`). Drives the countdown. `0` or missing means no countdown. Maximum 600. |
-| `points` | array of strings | Reminders under the title. |
+| `points` | array of strings or objects | Reminders under the title. A reminder with context or a note link is `{ "text", "context"?, "note"? }`. `context` is a short explanation shown over the slide (up to 600 characters, `*italic*` and `**bold**`); `note` is the `id` of a block in this slide's `details`. A link to a missing note is dropped with a warning. |
 | `details` | array of blocks | Notes for the side panel. |
 
-A **details block** has a `label` (its heading) and exactly one of:
+A **details block** has a `label` (its heading), an `id` (up to 32 characters, unique in the slide, written only while a reminder links to it) and exactly one of:
 
 - `items`: an array of strings, shown as a list lettered a), b), c);
 - `text`: one paragraph;

@@ -434,14 +434,15 @@ test("[N-2.3] the plan example for an unknown field message (slide 3)", () => {
   assert.equal(byCode(r.warnings, "unknown-field").message, 'Slide 3, campo "detials": desconhecido; foi ignorado.');
 });
 
-test("[N-2.3] schemaVersion 2 is refused with unsupported-version; 3 too", () => {
-  const r = C.validateSermon(make({ schemaVersion: 2 }));
+test("[N-2.3] schemaVersion 3 and later are refused with unsupported-version; 2 is read", () => {
+  assert.equal(C.validateSermon(make({ schemaVersion: 2 })).ok, true);
+  const r = C.validateSermon(make({ schemaVersion: 3 }));
   assert.equal(r.ok, false);
   assert.equal(r.sermon, null);
   assert.equal(r.errors[0].code, "unsupported-version");
   assert.equal(r.errors[0].path, "schemaVersion");
-  assert.equal(r.errors[0].message, 'Campo "schemaVersion": a versão 2 não é suportada; este app lê a versão 1.');
-  assert.equal(C.validateSermon(make({ schemaVersion: 3 })).errors[0].code, "unsupported-version");
+  assert.equal(r.errors[0].message, 'Campo "schemaVersion": a versão 3 não é suportada; este app lê as versões 1 e 2.');
+  assert.equal(C.validateSermon(make({ schemaVersion: 4 })).errors[0].code, "unsupported-version");
 });
 
 test('[N-2.3] schemaVersion "1" is accepted silently and stored as the number 1; 0, 1.5 and "x" are type errors', () => {

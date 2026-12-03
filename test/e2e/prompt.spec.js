@@ -1,5 +1,5 @@
 const { test, expect } = require("@playwright/test");
-const { openApp, go } = require("./helpers/app");
+const { openApp, go, visit } = require("./helpers/app");
 
 const buildPrompt = (page, opts) => page.evaluate(async (o) => (await import(new URL("js/core/index.js", document.baseURI).href)).core.buildPrompt(o), opts);
 const text = (page) => page.locator("#promptText");
@@ -21,7 +21,7 @@ const COPIED = "Prompt copiado. Agora cole no seu chatbot preferido e anexe o PD
 const COPY_FAILED = "Não foi possível copiar automaticamente. O prompt foi selecionado: copie-o manualmente.";
 
 test("[N-4.1][N-4.2][N-1.6] the prompt page: texts, fields and the live prompt", { tag: ["@mobile"] }, async ({ page }) => {
-  await page.goto("/app/index.html#/prompt");
+  await visit(page, "/app/index.html#/prompt");
   await expect(page.locator("#promptHeading")).toHaveText("Gerar slides com IA");
   await expect(page.locator("#promptIntro")).toHaveText(INTRO);
   await expect(page.locator("#promptPrivacy")).toHaveText(PRIVACY);
@@ -57,7 +57,7 @@ test("[N-4.1][N-4.2][N-1.6] the prompt page: texts, fields and the live prompt",
 });
 
 test("[N-4.3] a valid total updates the prompt and the hint; an invalid one falls back to estimating", { tag: ["@mobile"] }, async ({ page }) => {
-  await page.goto("/app/index.html#/prompt");
+  await visit(page, "/app/index.html#/prompt");
   const minutes = page.locator("#promptMinutes");
 
   await minutes.fill("30");
@@ -84,7 +84,7 @@ test("[N-4.3] a valid total updates the prompt and the hint; an invalid one fall
 
 test("[N-4.4] with clipboard permission the prompt is copied and the status says so", async ({ page, context }) => {
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
-  await page.goto("/app/index.html#/prompt");
+  await visit(page, "/app/index.html#/prompt");
   await page.locator("#promptMinutes").fill("20");
   await expect(hint(page)).toHaveText("O chatbot vai distribuir 20 minutos entre os slides.");
   await page.locator("#btnCopyPrompt").click();
@@ -104,7 +104,7 @@ test("[N-4.4] when the Clipboard API rejects, the fallback selects the prompt an
       return true;
     };
   });
-  await page.goto("/app/index.html#/prompt");
+  await visit(page, "/app/index.html#/prompt");
   await page.locator("#btnCopyPrompt").click();
   await expect(page.locator("#promptCopyStatus")).toHaveText(COPIED);
   const calls = await page.evaluate(() => window.__copies);
@@ -124,7 +124,7 @@ test("[N-4.4] when the Clipboard API is absent the fallback is used as well", as
       return true;
     };
   });
-  await page.goto("/app/index.html#/prompt");
+  await visit(page, "/app/index.html#/prompt");
   await page.locator("#btnCopyPrompt").click();
   await expect(page.locator("#promptCopyStatus")).toHaveText(COPIED);
   expect(await page.evaluate(() => window.__copies)).toBe(1);
@@ -135,7 +135,7 @@ test("[N-4.4][N-14.3] when copying fails the status says so and the whole prompt
     Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText: () => Promise.reject(new Error("blocked")) } });
     document.execCommand = () => false;
   });
-  await page.goto("/app/index.html#/prompt");
+  await visit(page, "/app/index.html#/prompt");
   await page.locator("#btnCopyPrompt").click();
   await expect(page.locator("#promptCopyStatus")).toHaveText(COPY_FAILED);
   await expect(text(page)).toBeFocused();
@@ -146,7 +146,7 @@ test("[N-4.4][N-14.3] when copying fails the status says so and the whole prompt
 
 test("[N-4.5] the open-in-chatbot buttons copy the prompt and open the chatbot prefilled (never sending it)", async ({ page, context }) => {
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
-  await page.goto("/app/index.html#/prompt");
+  await visit(page, "/app/index.html#/prompt");
   await page.evaluate(() => { window.__opened = []; window.open = (...args) => { window.__opened.push(args); return null; }; });
   for (const [id, host, path] of [["#btnOpenClaude", "claude.ai", "/new"], ["#btnOpenChatgpt", "chatgpt.com", "/"], ["#btnOpenCopilot", "copilot.microsoft.com", "/"]]) {
     await page.evaluate(() => { window.__opened.length = 0; });

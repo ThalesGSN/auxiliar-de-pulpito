@@ -1,5 +1,5 @@
 const { test, expect } = require("@playwright/test");
-const { openApp, go, KEYS, T0 } = require("./helpers/app");
+const { openApp, go, KEYS, T0, reload, visit } = require("./helpers/app");
 const { exampleJson } = require("./helpers/fixtures");
 const { toRgbString } = require("./helpers/style");
 const { domTree, presenterStyles, readSnapshot, writeSnapshot } = require("./helpers/snapshot");
@@ -60,7 +60,7 @@ async function presenterStyleTable(page) {
 async function openPresenter(page, colorScheme) {
   await page.emulateMedia({ colorScheme, reducedMotion: "reduce" });
   await page.clock.install({ time: T0 });
-  await page.goto("/app/index.html");
+  await visit(page, "/app/index.html");
   await page.clock.pauseAt(T0 + 10_000);
   await expect(page.locator("#stage .capa")).toBeVisible();
 }
@@ -120,7 +120,7 @@ test.describe("a sermon with its own accent", () => {
 
     // Back to the example (no appearance): the 7.2 gold.
     await page.evaluate(() => localStorage.clear());
-    await page.reload();
+    await reload(page);
     expect(await cssVar(page, "--accent")).toBe("#e3b35b");
     await expect(page.locator("#stage .capa .rotulo")).toHaveCSS("color", "rgb(227, 179, 91)");
     await expect(page.locator("#bar")).toHaveCSS("background-color", "rgb(227, 179, 91)");
@@ -136,7 +136,7 @@ test("[N-15.1][A-4][H-1.5] the cover nav has exactly Editar; the Aparência link
 });
 
 test("[A-4][N-1.5] #/aparencia is an unknown route: opened directly or by a hash change it shows the presenter", async ({ page }) => {
-  await page.goto("/app/index.html#/aparencia");
+  await visit(page, "/app/index.html#/aparencia");
   await expect(page.locator("body")).toHaveAttribute("data-view", "presenter");
   await expect(page).toHaveTitle("Lighthouse app");
   await expect(page.locator("#stage .capa")).toBeVisible();

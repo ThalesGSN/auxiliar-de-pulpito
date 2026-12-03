@@ -23,7 +23,7 @@
       "version": 50,
       "label": 200,
       "slideTitle": 300,
-      "point": 500,
+      "point": 500, "pointContext": 600, "noteId": 32,
       "blockLabel": 200,
       "blockText": 10000,
       "verseText": 100000,

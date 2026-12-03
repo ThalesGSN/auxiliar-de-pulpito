@@ -41,6 +41,7 @@ app/
 | Feature | Files |
 |---|---|
 | Cover, slides, reading slide, end slide (what the audience-facing screen shows) | `presenter/render.js` (`render`, `coverSlide`, `itemSlide`, `readingSlide`, `endSlide`, `renderPanel` = the "Detalhes" side panel) |
+| Item context popover and item-to-note links (data: a point is a string or `{text, context, note}`; a note gets an `id` when linked, and then the file is `schemaVersion` 2) | `presenter/context.js` (`itemNode`, popover), `presenter/actions.js` (`followNote`), `features/editor/item.js`, `core/editor-ops.js` (`setPointContext`, `linkPoint`, `removeNote`), `core/helpers.js` (`pointText`, `makePoint`) |
 | Slide navigation, start/pause/reset, panel open/pin | `presenter/actions.js` (`go`, `togglePause`, `startSession`, `setPanel`, `togglePin`) |
 | Clock tick, wake lock, full screen, timer colours | `presenter/clock.js` (`tick`, `paintTimer`, `keepAwake`, `enterFullscreen`) |
 | Keyboard and touch in the presenter | `presenter/input.js` (`handleKey`, `handleTouchStart/End`) |
@@ -67,7 +68,7 @@ app/
 ### The editor chunk (`js/features/editor/`)
 `index.js` entry: `refreshEditor` (first call also `bindEditor`), `edit()` (every change goes through it: history, autosave, mirrors),
 `clearEditor`, keys · `fields.js` contenteditable fields: caret, paste, Enter/Backspace, `FIELDS` table · `canvas.js` the slide
-canvas, minutes control · `thumbs.js` thumbnail rail · `notes.js` side notes and the entry lists (points, note items) ·
+canvas, minutes control · `thumbs.js` thumbnail rail · `item.js` an item's context and note link · `notes.js` side notes and the entry lists (points, note items) ·
 `slide-ops.js` add/duplicate/delete/move slide, layout menu, undo/redo · `drag.js` drag-and-drop reorder · `menu.js` the one
 shared popup menu · `toast.js` the "Desfazer" toast · `design.js` the Design and Timers popovers.
 

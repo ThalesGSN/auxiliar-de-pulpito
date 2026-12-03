@@ -1,9 +1,9 @@
 // Lighthouse app UI: presenter/actions.
 import { resolveTimers, sessionGo, sessionReset, sessionStart, sessionTogglePause } from "../core/timers.js";
 import { $, body } from "../dom.js";
-import { S, deckLength, onEndSlide, saveSession, slides } from "../state.js";
+import { S, currentSlide, deckLength, onEndSlide, saveSession, slides } from "../state.js";
 import { enterFullscreen, keepAwake, tick } from "./clock.js";
-import { render } from "./render.js";
+import { highlightedNote, render } from "./render.js";
 
 /* ---------- 6. Presenter: actions ---------- */
 
@@ -23,6 +23,7 @@ function afterStart() {
 export function go(n) {
   const target = Math.max(0, Math.min(deckLength() - 1, n));
   if (target === S.session.i) return;
+  S.followed = null;
   const wasStarted = S.session.started;
   S.session = sessionGo(S.session, target, deckLength(), Date.now());
   if (wasStarted) {
@@ -48,6 +49,7 @@ export function resetSession() {
 
 /** The panel class and the inert attribute go together: a closed panel is out of the tab order. */
 export function setPanelOpen(open) {
+  if (!open) S.followed = null;
   body.classList.toggle("panel-open", open);
   $("panel").inert = !open;
 }
@@ -57,6 +59,13 @@ export function setPanel(open) {
   setPanelOpen(open);
   $("btnDet").classList.toggle("on", open);
   render();
+}
+
+/** From an item to its note: open the panel, scroll to the note, highlight and focus it. */
+export function followNote(id) {
+  S.followed = { slide: currentSlide(), id };
+  setPanel(true);
+  highlightedNote()?.focus({ preventScroll: true });
 }
 
 export const togglePanel = () => setPanel(!body.classList.contains("panel-open"));

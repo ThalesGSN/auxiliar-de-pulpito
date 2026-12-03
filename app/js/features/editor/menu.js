@@ -16,7 +16,7 @@ export function openMenu({ anchor, returnTo = anchor, items, onPick }) {
       el("button", {
         type: "button", role: item.radio ? "menuitemradio" : "menuitem", "data-action": item.action, tabindex: "-1",
         "aria-checked": item.radio ? String(item.checked === true) : null, disabled: item.disabled === true, "aria-disabled": item.disabled ? "true" : null,
-      }, t(item.text))
+      }, item.label ?? t(item.text))
     );
   }
   menu.hidden = false;

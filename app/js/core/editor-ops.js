@@ -1,7 +1,7 @@
 // Lighthouse app core: editor-ops. Pure logic (no DOM). Split from the former single-file core.
 import { normalizeHex } from "./appearance.js";
 import { FONTS, LIMITS } from "./constants.js";
-import { clamp, clone, cut, hasOwn, isObject } from "./helpers.js";
+import { clamp, clone, cut, hasOwn, isObject, makePoint, pointContext, pointNote, pointText, withPointText } from "./helpers.js";
 import { canonicalSlide } from "./serialize.js";
 
 /* ---------- 15. Editor helpers ---------- */
@@ -31,15 +31,16 @@ export function changeSlideType(slide, type) {
 }
 
 export function blockToEditor(block) {
-  if (Array.isArray(block.items)) return { label: block.label, kind: "items", value: block.items.join("\n") };
-  if (Array.isArray(block.paragraphs)) return { label: block.label, kind: "paragraphs", value: block.paragraphs.join("\n\n") };
-  return { label: block.label, kind: "text", value: block.text ?? "" };
+  const base = { ...(block.id ? { id: block.id } : {}), label: block.label };
+  if (Array.isArray(block.items)) return { ...base, kind: "items", value: block.items.join("\n") };
+  if (Array.isArray(block.paragraphs)) return { ...base, kind: "paragraphs", value: block.paragraphs.join("\n\n") };
+  return { ...base, kind: "text", value: block.text ?? "" };
 }
 
 /** The reverse of blockToEditor, clamped to the schema limits so the result always validates. */
-export function editorToBlock({ label, kind, value }) {
+export function editorToBlock({ id, label, kind, value }) {
   const text = String(value ?? "").replace(/\r\n?/g, "\n");
-  const block = { label: cut(String(label ?? ""), LIMITS.len.blockLabel) };
+  const block = { ...(id ? { id } : {}), label: cut(String(label ?? ""), LIMITS.len.blockLabel) };
   const entries = (parts) =>
     parts.map((part) => cut(part.trim(), LIMITS.len.blockText)).filter(Boolean).slice(0, LIMITS.maxBlockEntries);
   if (kind === "items") block.items = entries(text.split("\n"));
@@ -53,7 +54,7 @@ export const blockHasContent = (block) => block.label.trim() !== "" || blockToEd
 export function slideHasContent(slide) {
   const points = slide.points || [];
   const details = slide.details || [];
-  return slide.label.trim() !== "" || slide.title.trim() !== "" || slide.minutes > 0 || points.some((p) => p.trim() !== "") || details.length > 0;
+  return slide.label.trim() !== "" || slide.title.trim() !== "" || slide.minutes > 0 || points.some((p) => pointText(p).trim() !== "" || pointContext(p) !== "") || details.length > 0;
 }
 
 /** A copy of the sermon with `accent`/`font` from the patch applied (null deletes, invalid values are ignored). */
@@ -106,24 +107,76 @@ export function deleteSlide(slides, k) {
   return copy;
 }
 
-/** Splits entry `j` at `offset` into two entries (a new one at j+1), unless the list is full. */
+/**
+ * Splits entry `j` at `offset` into two entries (a new one at j+1), unless the list is full. Entries are strings or
+ * points; a point's context and link stay with the first half that has text.
+ */
 export function splitEntry(list, j, offset, max) {
   const copy = list.slice();
   if (!isIndex(j, 0, copy.length)) return { list: copy, index: -1, offset: 0 };
-  const at = clamp(Number.isFinite(offset) ? Math.trunc(offset) : 0, 0, copy[j].length);
+  const text = pointText(copy[j]);
+  const at = clamp(Number.isFinite(offset) ? Math.trunc(offset) : 0, 0, text.length);
   if (copy.length >= max) return { list: copy, index: j, offset: at };
-  copy.splice(j, 1, copy[j].slice(0, at), copy[j].slice(at));
+  const head = text.slice(0, at);
+  const tail = text.slice(at);
+  const toTail = head === "" && tail !== "";
+  copy.splice(j, 1, toTail ? head : withPointText(copy[j], head), toTail ? withPointText(copy[j], tail) : tail);
   return { list: copy, index: j + 1, offset: 0 };
 }
 
-/** Appends entry `j` to entry `j-1` when the result fits in `maxLength`. */
+/**
+ * Appends entry `j` to entry `j-1` when the result fits in `maxLength`. The contexts of two points are joined (and must
+ * fit too); the first point's link wins.
+ */
 export function joinEntry(list, j, maxLength) {
   const copy = list.slice();
   if (!isIndex(j, 0, copy.length)) return { list: copy, index: -1, offset: 0 };
-  if (j < 1 || copy[j - 1].length + copy[j].length > maxLength) return { list: copy, index: j, offset: 0 };
-  const offset = copy[j - 1].length;
-  copy.splice(j - 1, 2, copy[j - 1] + copy[j]);
+  const refused = { list: copy, index: j, offset: 0 };
+  if (j < 1) return refused;
+  const [first, second] = [copy[j - 1], copy[j]];
+  const context = [pointContext(first), pointContext(second)].filter(Boolean).join(" ");
+  const offset = pointText(first).length;
+  if (offset + pointText(second).length > maxLength || context.length > LIMITS.len.pointContext) return refused;
+  copy.splice(j - 1, 2, makePoint(pointText(first) + pointText(second), context, pointNote(first) || pointNote(second)));
   return { list: copy, index: j - 1, offset };
+}
+
+/* ---------- Item context and links to notes (all return a new slide) ---------- */
+
+export function setPointContext(slide, j, context) {
+  const copy = clone(slide);
+  if (isIndex(j, 0, copy.points?.length ?? 0)) {
+    copy.points[j] = makePoint(pointText(copy.points[j]), cut(String(context), LIMITS.len.pointContext), pointNote(copy.points[j]));
+  }
+  return copy;
+}
+
+/** Links point `j` to note `b` (giving the note an id when it has none); a null `b` removes the link. */
+export function linkPoint(slide, j, b) {
+  const copy = clone(slide);
+  if (!isIndex(j, 0, copy.points?.length ?? 0)) return copy;
+  let id = "";
+  if (b !== null) {
+    const note = copy.details?.[b];
+    if (!note) return copy;
+    const taken = new Set(copy.details.map((block) => block.id));
+    for (let n = 1; !note.id; n++) if (!taken.has(`n${n}`)) note.id = `n${n}`;
+    id = note.id;
+  }
+  copy.points[j] = makePoint(pointText(copy.points[j]), pointContext(copy.points[j]), id);
+  return copy;
+}
+
+/** Deletes note `b` together with the links to it. */
+export function removeNote(slide, b) {
+  const copy = clone(slide);
+  if (!isIndex(b, 0, copy.details?.length ?? 0)) return copy;
+  const [note] = copy.details.splice(b, 1);
+  if (note.id && copy.points) {
+    copy.points = copy.points.map((p) => (pointNote(p) === note.id ? makePoint(pointText(p), pointContext(p)) : p));
+  }
+  if (copy.details.length === 0) delete copy.details;
+  return copy;
 }
 
 /** One half-minute step up or down; null means "no minutes". */

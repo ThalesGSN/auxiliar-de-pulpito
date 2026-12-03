@@ -16,7 +16,7 @@ export const CHUNKS = {
   editor: [
     "./features/editor/index.js", "./features/editor/toast.js", "./features/editor/menu.js", "./features/editor/fields.js",
     "./features/editor/canvas.js", "./features/editor/thumbs.js", "./features/editor/notes.js", "./features/editor/slide-ops.js",
-    "./features/editor/drag.js", "./features/editor/design.js",
+    "./features/editor/drag.js", "./features/editor/design.js", "./features/editor/item.js",
   ],
   prompt: ["./features/prompt-view.js"],
   newview: ["./features/new-view.js"],

@@ -71,8 +71,8 @@ test("[N-5.2] blank input and text without an object give a single clear error",
   await expect(errorItems(page)).toHaveText(["Nada para carregar: cole o JSON gerado pelo chatbot."]);
   await importText(page, "sem json aqui");
   await expect(errorItems(page)).toHaveText(["Não encontrei um objeto JSON no texto: ele deve começar com { e terminar com }."]);
-  await importText(page, '{"schemaVersion": 2, "title": "T", "slides": []}');
-  await expect(errorItems(page)).toHaveText(['Campo "schemaVersion": a versão 2 não é suportada; este app lê a versão 1.']);
+  await importText(page, '{"schemaVersion": 3, "title": "T", "slides": []}');
+  await expect(errorItems(page)).toHaveText(['Campo "schemaVersion": a versão 3 não é suportada; este app lê as versões 1 e 2.']);
 });
 
 test("[N-5.2][N-2.4] more than 50 errors are capped, with a final line counting the rest", async ({ page }) => {

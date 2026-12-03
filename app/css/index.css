@@ -179,6 +179,30 @@ kbd { border: 1px solid var(--kbd-border); border-radius: 4px; padding: 0 5px; f
 .colar .erro { color: var(--danger); font-size: 15px; margin: 8px 0 0; }
 .colar .acoes { display: flex; gap: 12px; margin-top: 10px; }
 .colar .acoes button { padding: .5em 1.3em; border-radius: 999px; border: 1px solid var(--muted); }
+/* items with context or a link to a note (the stage goes over the side tap zones; only these take the pointer) */
+body.on-extra .stage { z-index: 6; pointer-events: none; }
+.item-body, .item-body * { pointer-events: auto; }
+.item-link {
+  display: inline; padding: 0; border: 0; background: none; font: inherit; color: inherit; text-align: inherit; cursor: pointer;
+  text-decoration: underline dotted var(--accent); text-decoration-thickness: 2px; text-underline-offset: .22em;
+}
+.item-mark {
+  position: relative; display: inline-block; width: 1.15em; height: 1.15em; padding: 0; vertical-align: .12em; border: 2px solid var(--accent); border-radius: 50%;
+  background: none; color: var(--accent); font: italic 700 .65em/1 Georgia, serif; cursor: help;
+}
+.item-mark::after { content: ""; position: absolute; inset: -.6em; } /* a finger-sized target */
+.item-link:focus-visible, .item-mark:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
+.item-pop {
+  position: fixed; z-index: 29; width: max-content; max-height: calc(100vh - 16px); overflow-y: auto; padding: .7em 1em;
+  background: var(--panel); color: var(--fg); border: 2px solid var(--accent); border-radius: 12px; box-shadow: 0 14px 40px rgba(0, 0, 0, .45);
+  font-family: var(--font-sermon); font-size: clamp(18px, 2vw, 30px); line-height: 1.4; white-space: pre-wrap; overflow-wrap: anywhere;
+}
+.item-pop[hidden] { display: none; }
+.note-followed { margin: 8px -12px; padding: 1px 12px 4px; border-radius: 10px; background: var(--faint); box-shadow: inset 3px 0 0 var(--accent); }
+.note-followed h3 { margin-top: 12px; }
+.note-block:focus { outline: none; }
+.note-followed:focus-visible { outline: 2px solid var(--accent); }
+
 .colar .acoes .ok { background: var(--fg); color: var(--bg); border-color: var(--fg); }
 
 /* ---------- painel lateral ---------- */
@@ -269,7 +293,7 @@ body.on-fim .zone.next { display: none; }
    Telas novas (prompt, editor, novo; e o painel Sermões salvos)
    Cobrem a tela inteira e rolam por dentro; o body continua com overflow hidden.
    ========================================================================== */
-body:not([data-view="presenter"]) :is(.top, .zone, .stage, .scrim, .panel, .progress) { display: none; }
+body:not([data-view="presenter"]) :is(.item-pop, .top, .zone, .stage, .scrim, .panel, .progress) { display: none; }
 
 .view {
   --view-w: 760px;
@@ -724,11 +748,28 @@ dialog.ed-save::backdrop { background: var(--scrim); }
 .ed-frame .capa .exemplo { margin: 0 0 1.2em; }
 #view-editor .ed-frame .rotulo [data-field], #view-editor .ed-frame .titulo [data-field] { display: inline; }
 #edVerses:focus, #edNotesBody p.ed-note-text:focus { white-space: pre-wrap; }
-#edCanvas .ed-point::before { top: .9em; }
-#edCanvas .ed-point:empty::before {
-  content: attr(data-placeholder); position: static; display: inline; width: auto; height: auto; background: none; color: var(--muted);
+#edCanvas .ed-point-row { display: flex; align-items: flex-start; gap: .3em; }
+#edCanvas .ed-point { flex: 1; min-width: 0; }
+#edCanvas .ed-point:empty::before { content: attr(data-placeholder); color: var(--muted); }
+#view-editor .ed-item-menu {
+  flex: none; display: inline-flex; align-items: center; justify-content: center; gap: .25em; min-width: 1.5em; min-height: 0; height: 1.3em; padding: 0 .3em;
+  border: 1px solid transparent; border-radius: 999px; background: none; color: var(--muted); font-size: .8em; line-height: 1; opacity: 0; transition: opacity .15s;
 }
-#edCanvas .ed-point:empty::after { content: ""; position: absolute; left: 0; top: .9em; width: .38em; height: 2px; background: var(--accent); }
+#view-editor .ed-point-row:is(:hover, :focus-within) .ed-item-menu, #view-editor .ed-item-menu:is(.ed-has-extra, [aria-expanded="true"]) { opacity: 1; }
+#view-editor .ed-point-row .ed-item-menu:disabled { visibility: hidden; }
+#view-editor .ed-item-menu.ed-has-extra { color: var(--accent); border-color: var(--accent); }
+.ed-mark-context { font-style: italic; font-family: Georgia, serif; font-weight: 700; }
+@media (hover: none) { #view-editor .ed-item-menu { opacity: 1; } }
+@media (max-width: 767px) { #view-editor .ed-point-row .ed-item-menu { min-width: 44px; min-height: 44px; } }
+
+/* context of an item */
+.ed-context {
+  position: fixed; z-index: 70; width: min(380px, calc(100vw - 16px)); padding: 10px; background: var(--panel); border: 1px solid var(--faint);
+  border-radius: 12px; box-shadow: 0 14px 40px rgba(0, 0, 0, .38);
+}
+#view-editor .ed-context textarea { resize: vertical; font: inherit; font-size: 15px; }
+.ed-context-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 8px; }
+.ed-context-count { color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; }
 #view-editor #edAddPoint {
   display: flex; margin: .5em 0 0 .2em; min-height: 0; width: 1.5em; height: 1.5em; padding: 0; border: 1px dashed var(--muted); border-radius: 50%;
   color: var(--muted); font-size: 30px; line-height: 1; opacity: .75; transition: opacity .15s, color .15s, border-color .15s;

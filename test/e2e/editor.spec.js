@@ -218,7 +218,7 @@ test("[E-1.1][E-2.7] the canvas per slide type: cover, item and reading, with no
   expect(await textContent(page.locator("#edLabel"))).toBe("Introdução");
   expect(await textContent(page.locator("#edCanvas .ed-label-time"))).toBe(" · 3,5 min");
   await expect(page.locator("#edCanvas div.titulo#edSlideTitle")).toHaveText("A régua do coração");
-  await expect(page.locator("#edCanvas ul.topicos#edPoints li.ed-point")).toHaveCount(3);
+  await expect(page.locator("#edCanvas ul.topicos#edPoints li .ed-point")).toHaveCount(3);
   await expect(page.locator("#edAddPoint")).toHaveText("+");
   await expect(page.locator("#edAddPoint")).toHaveAttribute("aria-label", "Adicionar lembrete");
   await expect(page.locator("#edMinutes")).toHaveValue("3,5");
@@ -477,7 +477,7 @@ test("[E-2.5][N-2.4] every editable carries its maximum length, and typing or pa
   await selectSlide(page, 1);
   expect(await max("#edLabel")).toBe("200");
   expect(await max("#edSlideTitle")).toBe("300");
-  expect(await max("li.ed-point")).toBe("500");
+  expect(await max(".ed-point")).toBe("500");
   expect(await max("h3.ed-note-label")).toBe("200");
   expect(await max("li.ed-note-entry")).toBe("10000");
   expect(await max("p.ed-note-text")).toBe("10000");

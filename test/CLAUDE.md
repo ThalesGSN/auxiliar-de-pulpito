@@ -10,7 +10,8 @@ Test names carry requirement ids (`[N-13.2]`, `[H-3.1]`, `[E-9.1]`, `[D-5]`…) 
 | `desktop/e2e/` | `npm run test:desktop:e2e` | the real Electron app (`desktop/e2e/helpers/electron.js` `launch()`) |
 
 ## Which spec for which feature (e2e)
-presenter/timers: `timers`, `timer-options`, `reading`, `slides`, `session`, `touch`, `layout`, `sidepanel`, `panel` · cover/home bar: `cover`, `home`, `routes`
+presenter/timers: `timers`, `timer-options`, `reading`, `slides`, `session`, `touch`, `layout`, `sidepanel`, `panel` · item context and note links: `item-context` (unit: `item-extras`)
+· cover/home bar: `cover`, `home`, `routes`
 · library/files/import: `library`, `files`, `import`, `new`, `prompt` · editor: `editor`, `review-fixes`, `review-home` · look: `appearance`, `a11y`
 · language: `language`, `landing`, `landing-download` · Drive: `drive` · desktop seam on the web: `desktop-seam`, `download-hint`
 · privacy/CSP/offline: `privacy`, `pwa` · lazy loading of chunks: `lazy-loading` · smoke: `smoke`, `regression`.

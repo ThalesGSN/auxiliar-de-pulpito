@@ -1,5 +1,6 @@
 // Lighthouse app UI: presenter/render.
 import { LIMITS } from "../core/constants.js";
+import { pointContext, pointNote } from "../core/helpers.js";
 import { t } from "../core/locale.js";
 import { parseVerses } from "../core/markup.js";
 import { isExampleSermon } from "../core/serialize.js";
@@ -10,8 +11,9 @@ import { $, appendNodes, body, el, inlineElement, on } from "../dom.js";
 import { hooks } from "../lazy.js";
 import { MSG, desktop } from "../messages.js";
 import { END_SLIDE, S, currentSlide, saveWorking, slides } from "../state.js";
-import { go, resetSession, setPanelOpen, startSession } from "./actions.js";
+import { followNote, go, resetSession, setPanelOpen, startSession } from "./actions.js";
 import { tick } from "./clock.js";
+import { hideContext, itemNode } from "./context.js";
 
 /* ---------- 5. Presenter: rendering ---------- */
 
@@ -104,7 +106,7 @@ function itemSlide(slide) {
     "section", { class: "slide" },
     line && el("div", { class: "rotulo" }, line),
     inlineElement("h1", { class: "titulo" }, slide.title),
-    slide.points.length > 0 && el("ul", { class: "topicos" }, slide.points.map((point) => inlineElement("li", null, point)))
+    slide.points.length > 0 && el("ul", { class: "topicos" }, slide.points.map((point) => itemNode(point, followNote)))
   );
 }
 
@@ -138,9 +140,20 @@ function renderPanel(slide) {
   const placeholder = el("p", { class: "nada" }, t(slide.type === "reading" ? "present.details.reading" : "present.details.empty"));
   const panelBody = $("panelBody");
   panelBody.replaceChildren();
-  appendNodes(panelBody, details.length > 0 ? details.map(blockNodes) : [placeholder]);
+  appendNodes(panelBody, details.length > 0 ? details.map(noteNodes) : [placeholder]);
   panelBody.scrollTop = 0;
+  const followed = highlightedNote();
+  if (followed) panelBody.scrollTop = followed.getBoundingClientRect().top - panelBody.getBoundingClientRect().top - 8;
 }
+
+/** A note that items can link to is wrapped, so it can be found, scrolled to and highlighted. */
+function noteNodes(block) {
+  if (!block.id) return blockNodes(block);
+  const followed = S.followed?.slide === currentSlide() && S.followed.id === block.id;
+  return el("div", { class: followed ? "note-block note-followed" : "note-block", "data-note": block.id, tabindex: "-1" }, blockNodes(block));
+}
+
+export const highlightedNote = () => $("panelBody").querySelector(".note-followed");
 
 export function render() {
   S.session = fitSession(S.session, S.working.sermon);
@@ -154,6 +167,9 @@ export function render() {
   body.classList.toggle("pinned", S.session.pinned && innerWidth >= 1100 && body.classList.contains("panel-open"));
   $("btnDet").classList.toggle("on", body.classList.contains("panel-open"));
   const stage = $("stage");
+  hideContext();
+  // items with context or a link must sit above the side tap zones
+  body.classList.toggle("on-extra", slide.type === "item" && slide.points.some((point) => pointContext(point) || pointNote(point)));
   stage.replaceChildren();
   appendNodes(stage, [slideNode(slide)]);
   if (!end) renderPanel(slide);

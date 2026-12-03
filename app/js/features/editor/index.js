@@ -15,6 +15,7 @@ import { bindTime, fitCanvas, refreshMinutes, renderSlideArea } from "./canvas.j
 import { barPreviewNode, bindDesign, designOpen, fillBarPreview, refreshDesign, setDesign, setTimers, timersOpen } from "./design.js";
 import { bindDrag, endDrag, onRailClick, onThumbKey } from "./drag.js";
 import { bindFields, onFieldKeydown } from "./fields.js";
+import { closeContextEditor, openItemMenu } from "./item.js";
 import { bindMenu, closeMenu, menuKey, menuOpen } from "./menu.js";
 import { addNote, addPoint, notesShown, openNoteMenu, refreshNotesToggle } from "./notes.js";
 import { addSlideAfter, applyHistory, deleteAt, duplicateAt, openLayoutMenu, openThumbMenu } from "./slide-ops.js";
@@ -139,6 +140,7 @@ function syncMirrors() {
 
 function onViewKey(e) {
   const target = e.target instanceof Element ? e.target : document.body;
+  if (target.closest("#edContext")) return; // the context box keeps the browser's own editing keys
   const mod = e.ctrlKey || e.metaKey;
   const key = e.key.length === 1 ? e.key.toLowerCase() : e.key;
   if (e.key === "Escape") {
@@ -247,6 +249,8 @@ function bindEditor() {
   });
   on($("edCanvas"), "click", (e) => {
     if (e.target.closest("#edAddPoint")) addPoint();
+    const item = e.target.closest(".ed-item-menu");
+    if (item) return S.menuState && S.menuState.anchor === item ? closeMenu({ focus: true }) : openItemMenu(item);
   });
   on(matchMedia("(min-width: 760px)"), "change", () => {
     thumbList().setAttribute("aria-orientation", wide() ? "vertical" : "horizontal");
@@ -277,6 +281,7 @@ export function renderEditor() {
 
 /** The editor's slides are only in the page while the editor is shown, so other views never find them. */
 function clearEditor() {
+  closeContextEditor();
   document.querySelectorAll("#edDesign .ed-bar-preview, #edTimers .ed-bar-preview").forEach((node) => node.remove());
   quietly(() => {
     thumbList().replaceChildren();

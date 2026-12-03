@@ -28,6 +28,14 @@ function subscribe(channel, callback) {
   return () => ipcRenderer.removeListener(channel, listener);
 }
 
+// The main process reports full screen as soon as the page loads, before the app's modules are listening: keep the
+// latest value here, so a late subscriber still gets it.
+/** @type {boolean | null} */
+let fullScreen = null;
+ipcRenderer.on("window:fullscreen", (_event, value) => {
+  fullScreen = value === true;
+});
+
 contextBridge.exposeInMainWorld("lighthouseDesktop", {
   version: String(info.version || ""),
   platform: process.platform,
@@ -78,7 +86,11 @@ contextBridge.exposeInMainWorld("lighthouseDesktop", {
   },
   window: {
     /** The window entered or left full screen (macOS hides the traffic lights there): called with a boolean. */
-    onFullScreen: (callback) => subscribe("window:fullscreen", callback),
+    onFullScreen: (callback) => {
+      const unsubscribe = subscribe("window:fullscreen", callback);
+      if (fullScreen !== null && typeof callback === "function") callback(fullScreen);
+      return unsubscribe;
+    },
   },
   prefs: {
     get: (key) => invoke("prefs:get", key),

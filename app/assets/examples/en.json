@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "id": "sermon-example",
   "title": "No VIP section in the King’s house",
   "passage": "James 2:1-13",
@@ -79,8 +79,15 @@
       "minutes": 3.5,
       "points": [
         "Ask them to open to Jas 2:1-13",
-        "*The Man in the High Castle*",
-        "Front lift and service lift · VIP section"
+        {
+          "text": "*The Man in the High Castle*",
+          "note": "series"
+        },
+        {
+          "text": "Front lift and service lift · VIP section",
+          "context": "Everyday ways of ranking people. The heart does the same with its own **measuring stick**.",
+          "note": "church"
+        }
       ],
       "details": [
         {
@@ -88,6 +95,7 @@
           "text": "James 2:1-13"
         },
         {
+          "id": "series",
           "label": "The series",
           "paragraphs": [
             "The series *The Man in the High Castle* is set in an alternate world where Germany and Japan won the Second World War. The United States has been split between them: Japan on the west coast and Germany on the east coast.",
@@ -96,6 +104,7 @@
           ]
         },
         {
+          "id": "church",
           "label": "In the church",
           "paragraphs": [
             "Perhaps, when we arrive at church, we treat people differently because of how they look, their social standing or their wealth.",

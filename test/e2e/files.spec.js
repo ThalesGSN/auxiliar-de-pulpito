@@ -103,7 +103,7 @@ test("[N-10.1] Salvar arquivo from the editor downloads the working copy in cano
   const body = fs.readFileSync(await download.path(), "utf8");
   const parsed = JSON.parse(body);
   expect(parsed.title).toBe("Meu sermão baixado");
-  expect(parsed.schemaVersion).toBe(1);
+  expect(parsed.schemaVersion).toBe(2); // the example has item context and note links
   expect(Object.keys(parsed)).toEqual(["schemaVersion", "id", "title", "passage", "reading", "slides"]);
   expect(body).toBe(JSON.stringify(parsed, null, 2) + "\n");
   await expect(page.locator("#editorStatus")).toHaveText("Arquivo “meu-sermao-baixado.srm” gerado para download.");

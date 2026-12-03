@@ -195,6 +195,15 @@ test("[i18n] the English example file validates (0 errors, 0 warnings), is canon
   assert.equal(C.serializeSermon(r.sermon), text, "byte-for-byte");
 });
 
+test("[context] both examples show item context and links to notes, on the same items", () => {
+  const shape = (text) =>
+    C.readSermonText(text).sermon.slides.flatMap((slide, i) =>
+      (slide.points ?? []).flatMap((point, j) => (typeof point === "string" ? [] : [[i, j, Boolean(point.context), Boolean(point.note)]]))
+    );
+  assert.deepEqual(shape(exampleText()), [[2, 1, false, true], [2, 2, true, true]]);
+  assert.deepEqual(shape(enExampleText()), shape(exampleText()));
+});
+
 test("[i18n] the English example has its own id, which isExampleSermon also recognises; the Portuguese id is unchanged", () => {
   const { sermon } = C.readSermonText(enExampleText());
   assert.equal(sermon.id, "sermon-example");

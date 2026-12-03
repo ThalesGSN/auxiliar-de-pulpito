@@ -593,16 +593,59 @@
                     "attrs": {},
                     "children": [
                       {
-                        "tag": "em",
-                        "attrs": {},
-                        "text": "The Man in the High Castle"
+                        "tag": "span",
+                        "attrs": {
+                          "class": "item-body"
+                        },
+                        "children": [
+                          {
+                            "tag": "button",
+                            "attrs": {
+                              "class": "item-link",
+                              "data-link": "serie"
+                            },
+                            "children": [
+                              {
+                                "tag": "em",
+                                "attrs": {},
+                                "text": "The Man in the High Castle"
+                              }
+                            ]
+                          }
+                        ]
                       }
                     ]
                   },
                   {
                     "tag": "li",
                     "attrs": {},
-                    "text": "Elevador social e de serviço · área VIP"
+                    "children": [
+                      {
+                        "tag": "span",
+                        "attrs": {
+                          "class": "item-body"
+                        },
+                        "children": [
+                          {
+                            "tag": "button",
+                            "attrs": {
+                              "class": "item-link",
+                              "data-link": "igreja"
+                            },
+                            "text": "Elevador social e de serviço · área VIP"
+                          },
+                          {
+                            "tag": "button",
+                            "attrs": {
+                              "aria-label": "Mostrar contexto",
+                              "class": "item-mark",
+                              "tabindex": "-1"
+                            },
+                            "text": "i"
+                          }
+                        ]
+                      }
+                    ]
                   }
                 ]
               }
@@ -674,51 +717,71 @@
                 "text": "Tiago 2.1-13"
               },
               {
-                "tag": "h3",
-                "attrs": {},
-                "text": "A série"
-              },
-              {
-                "tag": "p",
-                "attrs": {},
-                "text": "A série (O Homem do Castelo Alto) se passa num mundo alternativo, onde a Alemanha e o Japão venceram a Segunda Guerra Mundial. Os Estados Unidos foram divididos entre os dois: o Japão na costa oeste e a Alemanha na costa leste.",
+                "tag": "div",
+                "attrs": {
+                  "class": "note-block",
+                  "data-note": "serie",
+                  "tabindex": "-1"
+                },
                 "children": [
                   {
-                    "tag": "em",
+                    "tag": "h3",
                     "attrs": {},
-                    "text": "The Man in the High Castle"
+                    "text": "A série"
+                  },
+                  {
+                    "tag": "p",
+                    "attrs": {},
+                    "text": "A série (O Homem do Castelo Alto) se passa num mundo alternativo, onde a Alemanha e o Japão venceram a Segunda Guerra Mundial. Os Estados Unidos foram divididos entre os dois: o Japão na costa oeste e a Alemanha na costa leste.",
+                    "children": [
+                      {
+                        "tag": "em",
+                        "attrs": {},
+                        "text": "The Man in the High Castle"
+                      }
+                    ]
+                  },
+                  {
+                    "tag": "p",
+                    "attrs": {},
+                    "text": "Além da premissa intrigante, chama a atenção a forma como as pessoas são tratadas. Do lado alemão, os princípios de pureza racial foram aplicados e não há pobreza nem minorias. Do lado japonês, os princípios raciais não são aplicados, mas o respeito social às castas familiares e aos japoneses mais ricos é nítido."
+                  },
+                  {
+                    "tag": "p",
+                    "attrs": {},
+                    "text": "Os cargos, a pureza racial e o dinheiro regem essa sociedade. É muito parecido com o contexto do Novo Testamento e não muito diferente da nossa realidade atual."
                   }
                 ]
               },
               {
-                "tag": "p",
-                "attrs": {},
-                "text": "Além da premissa intrigante, chama a atenção a forma como as pessoas são tratadas. Do lado alemão, os princípios de pureza racial foram aplicados e não há pobreza nem minorias. Do lado japonês, os princípios raciais não são aplicados, mas o respeito social às castas familiares e aos japoneses mais ricos é nítido."
-              },
-              {
-                "tag": "p",
-                "attrs": {},
-                "text": "Os cargos, a pureza racial e o dinheiro regem essa sociedade. É muito parecido com o contexto do Novo Testamento e não muito diferente da nossa realidade atual."
-              },
-              {
-                "tag": "h3",
-                "attrs": {},
-                "text": "Na igreja"
-              },
-              {
-                "tag": "p",
-                "attrs": {},
-                "text": "Talvez, ao chegar à igreja, tratemos as pessoas de forma diferente com base na aparência, no status social ou na riqueza."
-              },
-              {
-                "tag": "p",
-                "attrs": {},
-                "text": "Ninguém aqui gosta de pensar que trata os outros de forma desigual. Mas o coração humano tem uma régua automática: subconscientemente, medimos as pessoas pela aparência e pelo que elas podem nos dar. O mundo funciona assim: há elevador social e elevador de serviço, área VIP e fila do lado de fora. O problema começa quando essa régua entra pela porta da igreja."
-              },
-              {
-                "tag": "p",
-                "attrs": {},
-                "text": "Tiago escreve sua carta exatamente nesse contexto, a cristãos que estavam fazendo isso."
+                "tag": "div",
+                "attrs": {
+                  "class": "note-block",
+                  "data-note": "igreja",
+                  "tabindex": "-1"
+                },
+                "children": [
+                  {
+                    "tag": "h3",
+                    "attrs": {},
+                    "text": "Na igreja"
+                  },
+                  {
+                    "tag": "p",
+                    "attrs": {},
+                    "text": "Talvez, ao chegar à igreja, tratemos as pessoas de forma diferente com base na aparência, no status social ou na riqueza."
+                  },
+                  {
+                    "tag": "p",
+                    "attrs": {},
+                    "text": "Ninguém aqui gosta de pensar que trata os outros de forma desigual. Mas o coração humano tem uma régua automática: subconscientemente, medimos as pessoas pela aparência e pelo que elas podem nos dar. O mundo funciona assim: há elevador social e elevador de serviço, área VIP e fila do lado de fora. O problema começa quando essa régua entra pela porta da igreja."
+                  },
+                  {
+                    "tag": "p",
+                    "attrs": {},
+                    "text": "Tiago escreve sua carta exatamente nesse contexto, a cristãos que estavam fazendo isso."
+                  }
+                ]
               }
             ]
           }
@@ -769,16 +832,59 @@
                     "attrs": {},
                     "children": [
                       {
-                        "tag": "em",
-                        "attrs": {},
-                        "text": "The Man in the High Castle"
+                        "tag": "span",
+                        "attrs": {
+                          "class": "item-body"
+                        },
+                        "children": [
+                          {
+                            "tag": "button",
+                            "attrs": {
+                              "class": "item-link",
+                              "data-link": "serie"
+                            },
+                            "children": [
+                              {
+                                "tag": "em",
+                                "attrs": {},
+                                "text": "The Man in the High Castle"
+                              }
+                            ]
+                          }
+                        ]
                       }
                     ]
                   },
                   {
                     "tag": "li",
                     "attrs": {},
-                    "text": "Elevador social e de serviço · área VIP"
+                    "children": [
+                      {
+                        "tag": "span",
+                        "attrs": {
+                          "class": "item-body"
+                        },
+                        "children": [
+                          {
+                            "tag": "button",
+                            "attrs": {
+                              "class": "item-link",
+                              "data-link": "igreja"
+                            },
+                            "text": "Elevador social e de serviço · área VIP"
+                          },
+                          {
+                            "tag": "button",
+                            "attrs": {
+                              "aria-label": "Mostrar contexto",
+                              "class": "item-mark",
+                              "tabindex": "-1"
+                            },
+                            "text": "i"
+                          }
+                        ]
+                      }
+                    ]
                   }
                 ]
               }
@@ -850,51 +956,71 @@
                 "text": "Tiago 2.1-13"
               },
               {
-                "tag": "h3",
-                "attrs": {},
-                "text": "A série"
-              },
-              {
-                "tag": "p",
-                "attrs": {},
-                "text": "A série (O Homem do Castelo Alto) se passa num mundo alternativo, onde a Alemanha e o Japão venceram a Segunda Guerra Mundial. Os Estados Unidos foram divididos entre os dois: o Japão na costa oeste e a Alemanha na costa leste.",
+                "tag": "div",
+                "attrs": {
+                  "class": "note-block",
+                  "data-note": "serie",
+                  "tabindex": "-1"
+                },
                 "children": [
                   {
-                    "tag": "em",
+                    "tag": "h3",
                     "attrs": {},
-                    "text": "The Man in the High Castle"
+                    "text": "A série"
+                  },
+                  {
+                    "tag": "p",
+                    "attrs": {},
+                    "text": "A série (O Homem do Castelo Alto) se passa num mundo alternativo, onde a Alemanha e o Japão venceram a Segunda Guerra Mundial. Os Estados Unidos foram divididos entre os dois: o Japão na costa oeste e a Alemanha na costa leste.",
+                    "children": [
+                      {
+                        "tag": "em",
+                        "attrs": {},
+                        "text": "The Man in the High Castle"
+                      }
+                    ]
+                  },
+                  {
+                    "tag": "p",
+                    "attrs": {},
+                    "text": "Além da premissa intrigante, chama a atenção a forma como as pessoas são tratadas. Do lado alemão, os princípios de pureza racial foram aplicados e não há pobreza nem minorias. Do lado japonês, os princípios raciais não são aplicados, mas o respeito social às castas familiares e aos japoneses mais ricos é nítido."
+                  },
+                  {
+                    "tag": "p",
+                    "attrs": {},
+                    "text": "Os cargos, a pureza racial e o dinheiro regem essa sociedade. É muito parecido com o contexto do Novo Testamento e não muito diferente da nossa realidade atual."
                   }
                 ]
               },
               {
-                "tag": "p",
-                "attrs": {},
-                "text": "Além da premissa intrigante, chama a atenção a forma como as pessoas são tratadas. Do lado alemão, os princípios de pureza racial foram aplicados e não há pobreza nem minorias. Do lado japonês, os princípios raciais não são aplicados, mas o respeito social às castas familiares e aos japoneses mais ricos é nítido."
-              },
-              {
-                "tag": "p",
-                "attrs": {},
-                "text": "Os cargos, a pureza racial e o dinheiro regem essa sociedade. É muito parecido com o contexto do Novo Testamento e não muito diferente da nossa realidade atual."
-              },
-              {
-                "tag": "h3",
-                "attrs": {},
-                "text": "Na igreja"
-              },
-              {
-                "tag": "p",
-                "attrs": {},
-                "text": "Talvez, ao chegar à igreja, tratemos as pessoas de forma diferente com base na aparência, no status social ou na riqueza."
-              },
-              {
-                "tag": "p",
-                "attrs": {},
-                "text": "Ninguém aqui gosta de pensar que trata os outros de forma desigual. Mas o coração humano tem uma régua automática: subconscientemente, medimos as pessoas pela aparência e pelo que elas podem nos dar. O mundo funciona assim: há elevador social e elevador de serviço, área VIP e fila do lado de fora. O problema começa quando essa régua entra pela porta da igreja."
-              },
-              {
-                "tag": "p",
-                "attrs": {},
-                "text": "Tiago escreve sua carta exatamente nesse contexto, a cristãos que estavam fazendo isso."
+                "tag": "div",
+                "attrs": {
+                  "class": "note-block",
+                  "data-note": "igreja",
+                  "tabindex": "-1"
+                },
+                "children": [
+                  {
+                    "tag": "h3",
+                    "attrs": {},
+                    "text": "Na igreja"
+                  },
+                  {
+                    "tag": "p",
+                    "attrs": {},
+                    "text": "Talvez, ao chegar à igreja, tratemos as pessoas de forma diferente com base na aparência, no status social ou na riqueza."
+                  },
+                  {
+                    "tag": "p",
+                    "attrs": {},
+                    "text": "Ninguém aqui gosta de pensar que trata os outros de forma desigual. Mas o coração humano tem uma régua automática: subconscientemente, medimos as pessoas pela aparência e pelo que elas podem nos dar. O mundo funciona assim: há elevador social e elevador de serviço, área VIP e fila do lado de fora. O problema começa quando essa régua entra pela porta da igreja."
+                  },
+                  {
+                    "tag": "p",
+                    "attrs": {},
+                    "text": "Tiago escreve sua carta exatamente nesse contexto, a cristãos que estavam fazendo isso."
+                  }
+                ]
               }
             ]
           }

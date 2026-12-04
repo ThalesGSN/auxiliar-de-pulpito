@@ -556,10 +556,10 @@ uses `files.open()`, `#btnLibExport` uses `files.saveAs()`.
 | --- | --- |
 | `section#download` | The download section. |
 | `#downloadButtons` | Contains the four OS links as direct children, in this order without JS: `#dlMacArm`, `#dlMacIntel`, `#dlWindows`, `#dlLinux`. |
-| `#dlMacArm` | `data-os="mac"`, href `https://github.com/ThalesGSN/lighthouse-app/releases/download/v2.1.3/Lighthouse-Sermons-mac-arm64.dmg` |
-| `#dlMacIntel` | `data-os="mac"`, href `…/releases/download/v2.1.3/Lighthouse-Sermons-mac-x64.dmg` |
-| `#dlWindows` | `data-os="windows"`, href `…/releases/download/v2.1.3/Lighthouse-Sermons-win-x64.exe` |
-| `#dlLinux` | `data-os="linux"`, href `…/releases/download/v2.1.3/Lighthouse-Sermons-linux-x86_64.AppImage` |
+| `#dlMacArm` | `data-os="mac"`, href `https://github.com/ThalesGSN/lighthouse-app/releases/download/v2.1.4/Lighthouse-Sermons-mac-arm64.dmg` |
+| `#dlMacIntel` | `data-os="mac"`, href `…/releases/download/v2.1.4/Lighthouse-Sermons-mac-x64.dmg` |
+| `#dlWindows` | `data-os="windows"`, href `…/releases/download/v2.1.4/Lighthouse-Sermons-win-x64.exe` |
+| `#dlLinux` | `data-os="linux"`, href `…/releases/download/v2.1.4/Lighthouse-Sermons-linux-x86_64.AppImage` |
 | `#dlAll` | href `https://github.com/ThalesGSN/lighthouse-app/releases`, text "Todas as versões" / "All releases". |
 | `#downloadMobileNote` | Hidden on computers; visible on phones and tablets: says the desktop app is for computers (PT contains "computador", EN contains "computer") and points to the web app. |
 
